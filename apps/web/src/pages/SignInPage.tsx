@@ -65,6 +65,11 @@ export function SignInPage() {
           void submit().then(focusInvalid);
         }}
       >
+        {auth.status === 'anonymous' && auth.signedOut === 'deleted' && (
+          <Alert tone="info">
+            Your account was deleted. A notice is on its way to your email address.
+          </Alert>
+        )}
         {auth.status === 'anonymous' && auth.signedOut === 'failed' && (
           <Alert>
             You are signed out here, but the server could not be reached to end the session.{' '}

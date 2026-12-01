@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { api } from '../api/client';
 import { call, describeFailure, failedField } from '../api/errors';
 import { useAuth } from '../auth';
@@ -19,8 +19,8 @@ const NO_ERRORS: FieldErrors = { current: null, next: null };
 
 // The signed-in person's own account: who they are, a new password
 // (confirmed with the current one; every other session is signed out, this
-// one carries on in the new session the API answers with), and, where email
-// works, a new address (confirmed from that address).
+// one carries on in the new session the API answers with), where email works
+// a new address (confirmed from that address), and the account's deletion.
 export function AccountPage() {
   const auth = useAuth();
   const capabilities = useCapabilities();
@@ -114,6 +114,7 @@ export function AccountPage() {
         </button>
       </form>
       {capabilities?.emailChange === true && <ChangeEmailForm currentEmail={user.email} />}
+      <DeleteAccountForm isAdmin={user.role === 'admin'} />
     </section>
   );
 }
@@ -210,6 +211,100 @@ function ChangeEmailForm({ currentEmail }: { currentEmail: string }) {
       />
       <button type="submit" disabled={submitting}>
         {submitting ? 'Sending…' : 'Change email'}
+      </button>
+    </form>
+  );
+}
+
+// Deletes the account for good, at once (docs/adr/0012-account-deletion.md):
+// the password confirms it is the owner, and the box that it is meant. The
+// API deletes everything the account owns and signs every session out; this
+// page then leaves for sign-in (the session store), which says so.
+function DeleteAccountForm({ isAdmin }: { isAdmin: boolean }) {
+  const auth = useAuth();
+  const { formRef, focusInvalid } = useFocusFirstInvalid();
+  const confirmId = useId();
+  const [password, setPassword] = useState('');
+  const [confirmed, setConfirmed] = useState(false);
+  const [errors, setErrors] = useState<{ password: string | null; confirm: string | null }>({
+    password: null,
+    confirm: null,
+  });
+  const [failure, setFailure] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  async function submit() {
+    const found = {
+      password: password.length === 0 ? 'Enter your password.' : null,
+      confirm: confirmed ? null : 'Confirm that you want to delete your account.',
+    };
+    setErrors(found);
+    if (found.password !== null || found.confirm !== null) return;
+    setSubmitting(true);
+    setFailure(null);
+    const result = await auth.deleteAccount(password);
+    if (result.ok) return;
+    setSubmitting(false);
+    const { status } = result.failure;
+    if (status === 403) {
+      setErrors({ password: 'Your password is not correct.', confirm: null });
+    } else if (status === 409 && isAdmin) {
+      setFailure(
+        'You are the only administrator. Make another account an administrator before deleting yours.',
+      );
+    } else if (status === 409) {
+      setFailure('Your password was changed in another session meanwhile. Sign in again with it.');
+    } else {
+      setFailure(describeFailure(result.failure));
+    }
+  }
+
+  return (
+    <form
+      className="stack auth-form"
+      noValidate
+      aria-labelledby="delete-heading"
+      ref={formRef}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit().then(focusInvalid);
+      }}
+    >
+      <h2 id="delete-heading">Delete your account</h2>
+      <p>
+        Your account and everything in it are deleted at once and for good: this cannot be undone.
+        Every session of your account is signed out, and a notice goes to your email address.
+      </p>
+      {failure !== null && <Alert>{failure}</Alert>}
+      <PasswordField
+        label="Password"
+        autoComplete="current-password"
+        value={password}
+        onChange={setPassword}
+        error={errors.password}
+      />
+      <div className="field">
+        <label className="checkbox" htmlFor={confirmId}>
+          <input
+            id={confirmId}
+            type="checkbox"
+            checked={confirmed}
+            aria-invalid={errors.confirm !== null}
+            aria-describedby={errors.confirm === null ? undefined : `${confirmId}-error`}
+            onChange={(event) => {
+              setConfirmed(event.target.checked);
+            }}
+          />{' '}
+          I understand that my account is deleted for good.
+        </label>
+        {errors.confirm !== null && (
+          <p id={`${confirmId}-error`} className="field-error">
+            {errors.confirm}
+          </p>
+        )}
+      </div>
+      <button type="submit" className="danger" disabled={submitting}>
+        {submitting ? 'Deleting…' : 'Delete account'}
       </button>
     </form>
   );

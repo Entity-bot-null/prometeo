@@ -1,0 +1,6 @@
+{
+  "$comment": "The targets this project keeps (docs/monorepo.md). Written by `pnpm prometeo init`; read by `pnpm prometeo status` and `check`.",
+  "name": "prometeo",
+  "profile": "full",
+  "targets": ["api", "web", "mobile", "landing", "audit"]
+}

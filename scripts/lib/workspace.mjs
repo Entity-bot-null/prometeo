@@ -70,7 +70,7 @@ export function hasPackage(folder, root = ROOT) {
 }
 
 /**
- * @typedef {{ name?: string; version?: string; scripts?: Record<string, string> }} Manifest
+ * @typedef {{ name?: string; version?: string; scripts?: Record<string, string>; [field: string]: unknown }} Manifest
  * @typedef {{ dir: string; name: string; manifest: Manifest }} WorkspacePackage
  *   `dir`: its folder relative to the root, with forward slashes (apps/<name>)
  */

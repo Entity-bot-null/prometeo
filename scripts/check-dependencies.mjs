@@ -23,11 +23,15 @@
 //    and the client whose code it generates) resolve to one version wherever
 //    the workspace uses them, so an update cannot move one of them alone
 //    (scripts/release-sets.mjs).
+// 5. Catalog: every dependency two or more packages use is declared once, in
+//    the default catalog of pnpm-workspace.yaml, and as `catalog:` in each
+//    package.json, so one edit updates it everywhere (scripts/catalog.mjs).
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import { parseAllDocuments } from 'yaml';
 
+import { catalogProblems } from './catalog.mjs';
 import {
   checkInstallSettings,
   parseWorkspaceYaml,
@@ -159,6 +163,23 @@ try {
   const settings = checkInstallSettings(workspace, policy.installSettings, today);
   problems.push(...settings.problems);
   for (const advisory of settings.advisories) console.warn(advisory);
+  // The catalog: shared dependencies at one version (scripts/catalog.mjs).
+  const importers = [
+    {
+      dir: '',
+      manifest: JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')),
+    },
+    ...workspacePackages().map(({ dir, manifest }) => ({ dir, manifest })),
+  ];
+  const catalog = workspace.catalog;
+  problems.push(
+    ...catalogProblems(
+      importers,
+      /** @type {Record<string, string>} */ (
+        typeof catalog === 'object' && catalog !== null && !Array.isArray(catalog) ? catalog : {}
+      ),
+    ),
+  );
 } catch (error) {
   if (!(error instanceof WorkspaceYamlError)) throw error;
   problems.push(

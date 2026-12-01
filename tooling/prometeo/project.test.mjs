@@ -21,6 +21,7 @@ import {
   matchesWildcard,
   mentions,
   planInit,
+  previewProfile,
   projectFiles,
   readManifest,
   resolveTargets,
@@ -162,6 +163,20 @@ describe('planInit and applyPlan', () => {
     assert.throws(() => planInit(root, ['web', 'landing']), /web needs api/);
     applyPlan(root, planInit(root, ['audit']), { profile: 'audit' });
     assert.throws(() => planInit(root, ['audit', 'landing']), /no longer has landing/);
+  });
+});
+
+describe('previewProfile', () => {
+  it('reports what a shaped copy would refer to, leaving the project alone', () => {
+    const root = fixture();
+    writeFileSync(join(root, 'notes.md'), 'Built with apps/mobile in mind.\n');
+    const findings = previewProfile(root, ['api', 'web', 'landing'], 'web');
+    assert.deepEqual(
+      findings.map(({ file, message }) => `${file}: ${message}`),
+      ['notes.md: refers to apps/mobile, which was dropped'],
+    );
+    assert.equal(existsSync(join(root, 'apps/mobile/package.json')), true);
+    assert.equal(readManifest(root).profile, 'full');
   });
 });
 

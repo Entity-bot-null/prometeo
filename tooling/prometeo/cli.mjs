@@ -8,6 +8,7 @@
 //   pnpm prometeo init --targets api,web [options] the same, with an explicit target list
 //   pnpm prometeo remove <target> [options]        drop one more target
 //   pnpm prometeo check                            find what refers to a dropped target
+//   pnpm prometeo check --profile <name>           the same, for a copy shaped to a profile
 //
 // Options: --name <package name> (init: the root package's new name),
 // --dry-run (print the plan, change nothing), --yes (no confirmation),
@@ -19,7 +20,14 @@ import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-import { applyPlan, checkProject, planInit, readManifest, resolveTargets } from './project.mjs';
+import {
+  applyPlan,
+  checkProject,
+  planInit,
+  previewProfile,
+  readManifest,
+  resolveTargets,
+} from './project.mjs';
 import { isTargetName, PROFILE_DESCRIPTIONS, PROFILES, TARGET_NAMES, TARGETS } from './targets.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -29,7 +37,7 @@ const USAGE = `Usage:
   pnpm prometeo status
   pnpm prometeo init (--profile <name> | --targets <a,b>) [--name <package>] [--dry-run] [--yes] [--force] [--no-install]
   pnpm prometeo remove <target> [--dry-run] [--yes] [--force] [--no-install]
-  pnpm prometeo check`;
+  pnpm prometeo check [--profile <name> | --targets <a,b>]`;
 
 /**
  * @param {string} message
@@ -200,9 +208,17 @@ async function main() {
       printStatus();
       return;
     case 'check': {
-      const findings = checkProject(ROOT);
+      const shaped = values.profile !== undefined || values.targets !== undefined;
+      const choice = shaped ? resolveTargets(values) : undefined;
+      const findings = choice
+        ? previewProfile(ROOT, choice.kept, choice.profile)
+        : checkProject(ROOT);
       if (findings.length === 0) {
-        process.stdout.write('The project is consistent with prometeo.json.\n');
+        process.stdout.write(
+          choice
+            ? `A project shaped to ${choice.profile} would be consistent.\n`
+            : 'The project is consistent with prometeo.json.\n',
+        );
         return;
       }
       reportFindings(findings);

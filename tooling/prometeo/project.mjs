@@ -3,7 +3,18 @@
 // that nothing left refers to them. Every function takes the project's root,
 // so the tests run them on throwaway copies.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 
 import { hasMarkers, isMarkdown, scanMarkers, stripMarkers } from './markers.mjs';
@@ -434,4 +445,27 @@ export function checkProject(root) {
     });
   }
   return findings;
+}
+
+/**
+ * What a project shaped to `kept` would still refer to: the project's files
+ * copied to a throwaway folder, shaped there, and checked. The project itself
+ * is left alone.
+ * @param {string} root
+ * @param {readonly TargetName[]} kept
+ * @param {string} profile
+ * @returns {Finding[]}
+ */
+export function previewProfile(root, kept, profile) {
+  const copy = mkdtempSync(join(tmpdir(), `prometeo-${profile}-`));
+  try {
+    for (const file of projectFiles(root)) {
+      mkdirSync(dirname(join(copy, file)), { recursive: true });
+      cpSync(join(root, file), join(copy, file));
+    }
+    applyPlan(copy, planInit(copy, kept), { profile });
+    return checkProject(copy);
+  } finally {
+    rmSync(copy, { recursive: true, force: true });
+  }
 }

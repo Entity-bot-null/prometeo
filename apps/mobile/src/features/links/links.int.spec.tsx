@@ -187,7 +187,7 @@ describe('ConfirmSignUpScreen', () => {
   }
 
   it('creates the account and signs it in', async () => {
-    fetchStub.on('POST /api/auth/sign-ups/confirm', () => ok(sessionFixture('new')));
+    fetchStub.on('POST /api/mobile/auth/sign-ups/confirm', () => ok(sessionFixture('new')));
     await renderWithProviders(<ConfirmSignUpScreen />);
     await confirm();
     expect(await screen.findByTestId('confirm-sign-up-done')).toBeOnTheScreen();
@@ -204,7 +204,7 @@ describe('ConfirmSignUpScreen', () => {
   });
 
   it('sends from the keyboard', async () => {
-    fetchStub.on('POST /api/auth/sign-ups/confirm', () => ok(sessionFixture('new')));
+    fetchStub.on('POST /api/mobile/auth/sign-ups/confirm', () => ok(sessionFixture('new')));
     await renderWithProviders(<ConfirmSignUpScreen />);
     await userEvent.type(screen.getByLabelText('Password'), PASSWORD);
     await sendWithKeyboard(['Password'], '/sign-ups/confirm');
@@ -216,7 +216,7 @@ describe('ConfirmSignUpScreen', () => {
     [403, 'Sign-up is closed', /This server does not take new accounts any more\./],
     [503, 'Maintenance', /on our side/],
   ])('answers %i in the user’s words', async (status, message, shown) => {
-    fetchStub.on('POST /api/auth/sign-ups/confirm', () => failure(status, message));
+    fetchStub.on('POST /api/mobile/auth/sign-ups/confirm', () => failure(status, message));
     await renderWithProviders(<ConfirmSignUpScreen />);
     await confirm();
     expect(await screen.findByText(shown)).toBeOnTheScreen();
@@ -224,7 +224,7 @@ describe('ConfirmSignUpScreen', () => {
   });
 
   it('says the link cannot be used when the server refuses it', async () => {
-    fetchStub.on('POST /api/auth/sign-ups/confirm', () => failure(404, 'Not found'));
+    fetchStub.on('POST /api/mobile/auth/sign-ups/confirm', () => failure(404, 'Not found'));
     await renderWithProviders(<ConfirmSignUpScreen />);
     await confirm();
     expect(await screen.findByTestId('link-invalid')).toBeOnTheScreen();
@@ -252,7 +252,9 @@ describe('AcceptInvitationScreen', () => {
 
   it('creates the account with a name and a password, and signs it in', async () => {
     const invited = { ...user, id: 'user-invited', name: 'Invited Person', role: 'admin' as const };
-    fetchStub.on('POST /api/auth/invitations/accept', () => ok(sessionFixture('inv', invited)));
+    fetchStub.on('POST /api/mobile/auth/invitations/accept', () =>
+      ok(sessionFixture('inv', invited)),
+    );
     await renderWithProviders(<AcceptInvitationScreen />);
     await accept();
     expect(await screen.findByTestId('accept-invitation-done')).toBeOnTheScreen();
@@ -268,7 +270,7 @@ describe('AcceptInvitationScreen', () => {
   });
 
   it('puts field errors under their fields, and says an existing account for the form', async () => {
-    fetchStub.on('POST /api/auth/invitations/accept', () =>
+    fetchStub.on('POST /api/mobile/auth/invitations/accept', () =>
       failure(400, 'name: invalid', [{ path: 'name', message: 'Between 1 and 100 characters' }]),
     );
     const view = await renderWithProviders(<AcceptInvitationScreen />);
@@ -277,7 +279,7 @@ describe('AcceptInvitationScreen', () => {
     await view.unmount();
 
     linkTokens.keep('accept-invitation', TOKEN);
-    fetchStub.on('POST /api/auth/invitations/accept', () =>
+    fetchStub.on('POST /api/mobile/auth/invitations/accept', () =>
       failure(409, 'An account with this address exists'),
     );
     await renderWithProviders(<AcceptInvitationScreen />);
@@ -286,7 +288,7 @@ describe('AcceptInvitationScreen', () => {
   });
 
   it('moves through the fields with the keyboard, and sends from the last one', async () => {
-    fetchStub.on('POST /api/auth/invitations/accept', () => ok(sessionFixture('inv')));
+    fetchStub.on('POST /api/mobile/auth/invitations/accept', () => ok(sessionFixture('inv')));
     await renderWithProviders(<AcceptInvitationScreen />);
     await userEvent.type(screen.getByLabelText('Name'), 'Invited Person');
     await typePasswords('Password');
@@ -294,14 +296,14 @@ describe('AcceptInvitationScreen', () => {
   });
 
   it('says another failure for the whole form', async () => {
-    fetchStub.on('POST /api/auth/invitations/accept', () => failure(503, 'Maintenance'));
+    fetchStub.on('POST /api/mobile/auth/invitations/accept', () => failure(503, 'Maintenance'));
     await renderWithProviders(<AcceptInvitationScreen />);
     await accept();
     expect(await screen.findByRole('alert')).toHaveTextContent(/on our side/);
   });
 
   it('says the link cannot be used when the invitation was revoked or replaced', async () => {
-    fetchStub.on('POST /api/auth/invitations/accept', () => failure(404, 'Not found'));
+    fetchStub.on('POST /api/mobile/auth/invitations/accept', () => failure(404, 'Not found'));
     await renderWithProviders(<AcceptInvitationScreen />);
     await accept();
     expect(await screen.findByTestId('link-invalid')).toBeOnTheScreen();
@@ -451,7 +453,7 @@ describe('a link that ends every session of the account', () => {
       await signInForTest(fetchStub);
       linkTokens.keep(name, TOKEN);
       fetchStub.on(route, () => noContent());
-      fetchStub.on('POST /api/auth/refresh', () => failure(401, 'Invalid refresh token'));
+      fetchStub.on('POST /api/mobile/auth/refresh', () => failure(401, 'Invalid refresh token'));
       await renderWithProviders(<LinkScreen />);
       await submit();
       expect(await screen.findByTestId(`${name}-done`)).toBeOnTheScreen();
@@ -471,7 +473,7 @@ describe('a link that ends every session of the account', () => {
       await signInForTest(fetchStub);
       linkTokens.keep(name, TOKEN);
       fetchStub.on(route, () => noContent());
-      fetchStub.on('POST /api/auth/refresh', () => ok(sessionFixture('2')));
+      fetchStub.on('POST /api/mobile/auth/refresh', () => ok(sessionFixture('2')));
       await renderWithProviders(<LinkScreen />);
       await submit();
       expect(await screen.findByTestId(`${name}-done`)).toBeOnTheScreen();

@@ -11,13 +11,15 @@ export async function signInForTest(
   fetchStub: StubbedFetch,
   as: Partial<typeof user> = {},
 ): Promise<void> {
-  fetchStub.on('POST /api/auth/sign-in', () => ok(sessionFixture('test', { ...user, ...as })));
+  fetchStub.on('POST /api/mobile/auth/sign-in', () =>
+    ok(sessionFixture('test', { ...user, ...as })),
+  );
   await session.signIn({ email: user.email, password: 'password' });
 }
 
 /** Ends the session so the next test starts signed out, with nothing in memory. */
 export async function endTestSession(fetchStub: StubbedFetch): Promise<void> {
-  fetchStub.on('POST /api/auth/logout', () => noContent());
+  fetchStub.on('POST /api/mobile/auth/logout', () => noContent());
   await session.signOut();
   useSessionStore.setState({ status: 'signedOut', endedBy: null });
 }

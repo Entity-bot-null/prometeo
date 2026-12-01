@@ -137,13 +137,13 @@ describe('SettingsScreen', () => {
       jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue(granted);
       return Promise.resolve(granted);
     });
-    fetchStub.on('PUT /api/devices/:installationId', () => noContent());
+    fetchStub.on('PUT /api/mobile/devices/:installationId', () => noContent());
     await renderWithProviders(<SettingsScreen />);
     await userEvent.press(await screen.findByRole('button', { name: 'Allow' }));
     await waitFor(() => {
       expect(
         fetchStub.requests.filter(
-          (request) => request.method === 'PUT' && request.url.includes('/api/devices/'),
+          (request) => request.method === 'PUT' && request.url.includes('/api/mobile/devices/'),
         ),
       ).toHaveLength(1);
     });

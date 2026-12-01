@@ -13,7 +13,7 @@ describe('analytics', () => {
     const provider = fakeProvider();
     const tracker = createAnalytics(provider, () => false);
     tracker.track('sign_in', { method: 'password' });
-    tracker.screen('/items');
+    tracker.screen('/settings');
     tracker.identify('user-1');
     tracker.reset();
     expect(provider.track).not.toHaveBeenCalled();
@@ -26,18 +26,18 @@ describe('analytics', () => {
     const provider = fakeProvider();
     const tracker = createAnalytics(provider, () => true);
     tracker.track('theme_changed', { theme: 'dark' });
-    tracker.screen('/items/[id]');
+    tracker.screen('/admin/users');
     tracker.identify('user-1');
     expect(provider.track).toHaveBeenCalledWith('theme_changed', { theme: 'dark' });
-    expect(provider.screen).toHaveBeenCalledWith('/items/[id]');
+    expect(provider.screen).toHaveBeenCalledWith('/admin/users');
     expect(provider.identify).toHaveBeenCalledWith('user-1');
   });
 
   it('reads consent from the preferences', () => {
     const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
     usePreferences.setState({ ...DEFAULT_PREFERENCES, analyticsConsent: 'granted' });
-    analytics.track('item_created', {});
-    expect(log).toHaveBeenCalledWith('[app] analytics: item_created', '');
+    analytics.track('onboarding_completed', {});
+    expect(log).toHaveBeenCalledWith('[app] analytics: onboarding_completed', '');
     usePreferences.setState(DEFAULT_PREFERENCES);
   });
 

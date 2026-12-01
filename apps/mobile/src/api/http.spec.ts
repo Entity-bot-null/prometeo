@@ -15,7 +15,7 @@ import {
   REQUEST_ID_HEADER,
 } from './http';
 
-function request(path = '/api/items', init?: RequestInit): Request {
+function request(path = '/api/users', init?: RequestInit): Request {
   return new Request(`https://api.example.com${path}`, init);
 }
 
@@ -89,13 +89,16 @@ describe('createHttp', () => {
       .mockResolvedValueOnce(respond(401))
       .mockResolvedValueOnce(respond(200));
     const response = await createHttp({ fetch, auth: handlers })(
-      request('/api/items', { method: 'POST', body: JSON.stringify({ title: 'x' }) }),
+      request('/api/admin/invitations', {
+        method: 'POST',
+        body: JSON.stringify({ role: 'member' }),
+      }),
     );
     expect(response.status).toBe(200);
     expect(handlers.refreshAfterRejection).toHaveBeenCalledWith('token-1');
     const replay = fetch.mock.calls[1]?.[0];
     expect(replay?.headers.get('Authorization')).toBe('Bearer token-2');
-    expect(await replay?.text()).toBe('{"title":"x"}');
+    expect(await replay?.text()).toBe('{"role":"member"}');
   });
 
   it('never loops: a second 401 is the answer', async () => {
@@ -175,12 +178,12 @@ describe('createHttp', () => {
     setErrorReporter(reporter);
     const fetch = jest.fn((_request: Request) => Promise.resolve(respond(503)));
     await createHttp({ fetch })(
-      request('/api/items?q=secret', { headers: { [REQUEST_ID_HEADER]: 'r1' } }),
+      request('/api/users?q=secret', { headers: { [REQUEST_ID_HEADER]: 'r1' } }),
     );
     expect(reporter.addBreadcrumb).toHaveBeenCalledWith({
       category: 'network',
       level: 'error',
-      message: 'GET /api/items',
+      message: 'GET /api/users',
       data: { status: 503, requestId: 'r1' },
     });
     setErrorReporter(disabledReporter);
@@ -189,7 +192,7 @@ describe('createHttp', () => {
 
 describe('pathOf', () => {
   it('drops origin, query and fragment', () => {
-    expect(pathOf('https://api.example.com/api/items?q=1#x')).toBe('/api/items');
+    expect(pathOf('https://api.example.com/api/users?q=1#x')).toBe('/api/users');
     expect(pathOf('https://api.example.com')).toBe('/');
   });
 });

@@ -13,7 +13,7 @@ pnpm db:up                         start PostgreSQL 18 alone (docker compose, se
                                    127.0.0.1:5452; `pnpm dev` starts it too, with Redis and Mailpit
 pnpm db:migrate --name <name>      create a migration from the schema changes, apply every pending
                                    one, regenerate the Prisma client (asks for a name if omitted)
-pnpm db:seed                       development accounts and example items (Seeds, below)
+pnpm db:seed                       development accounts (Seeds, below)
 pnpm db:down                       stop the project's containers (docker compose down); the data
                                    stays in the db_data volume
 ```
@@ -37,7 +37,7 @@ are for this machine only, and the port is published on loopback only.
 - **Uniqueness and normalization:** unique columns hold normalized values (emails trimmed and
   lowercased before every write and lookup).
 - **Deletes:** choose `onDelete` deliberately for every relation: `Cascade` for owned rows
-  (sessions, items, one-time tokens, a user's queued messages), `Restrict` for referenced records,
+  (sessions, one-time tokens, a user's queued messages), `Restrict` for referenced records,
   `SetNull` for optional pointers (`invitations.invited_by_id`, `sessions.replaced_by_id`). Deleting
   an account relies on these cascades
   ([adr/0012-account-deletion.md](adr/0012-account-deletion.md)).
@@ -64,16 +64,8 @@ The migrations, in order:
 
 | Migration                               | What it changes                                                                                                                                                                                                                                                                                                           |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `20261003050918_init`                   | `Role` enum; `users`; `sessions` (refresh token families: `family_id`, `family_expires_at`, `token_hash`, `revoked_at`, `rotated`), deleted with their user                                                                                                                                                               |
-| `20261013000421_add_mail_outbox`        | `MailKind` (`test`) and `MailStatus` enums; `mail_messages`, the outbox, with CHECK constraints for its states                                                                                                                                                                                                            |
-| `20261013005913_add_password_recovery`  | `users.security_version`; `account_tokens` (one-time link tokens, `password_reset`); `MailKind` `password_reset`, `password_changed`                                                                                                                                                                                      |
-| `20261013020841_add_sign_up`            | `sign_ups` (sign-ups waiting for their address to be confirmed); `MailKind` `sign_up_confirmation`, `sign_up_existing`                                                                                                                                                                                                    |
-| `20261013023843_add_email_change`       | `account_tokens.target_email`; purposes `email_change`, `email_revert`; `MailKind` `email_change_confirmation`, `email_change_existing`, `email_changed`                                                                                                                                                                  |
-| `20261013030755_add_invitations`        | `invitations` (`invited_by_id` set to null when the inviter is deleted); `MailKind` `invitation`                                                                                                                                                                                                                          |
-| `20261021190000_add_session_rotation`   | `sessions.replaced_by_id` (unique, the session a rotation created, set to null when that one is deleted) and `sessions.superseded`: the 30-second reuse window of renewals                                                                                                                                                |
-| `20261021190100_add_items`              | `items`, the example resource: owner (deleted with it), `title` up to 120, `description` up to 2000, `idempotency_key` and `request_hash`; unique `(owner_id, idempotency_key)`; index `(owner_id, created_at DESC, id DESC)`                                                                                             |
-| `20261021190200_add_account_deletion`   | `MailKind` `account_deleted`, the notice sent when an account is deleted                                                                                                                                                                                                                                                  |
-| `20261022051210_add_push_notifications` | `DevicePlatform`, `PushTokenKind`, `PushKind` (`password_changed`) and `PushStatus` enums; `devices` (one per installation and one per push token, deleted with their user) and `push_messages`, the push outbox (deleted with their user or device), with CHECK constraints for the token's form and the outbox's states |
+| `20261201000000_identity_baseline` | the identity schema, squashed from the app template's migrations (`20261003050918_init` to `20261026193200_keep_link_copies_of_invitations`): enums `Role`, `MailKind`, `MailStatus`, `AccountTokenPurpose`, `DevicePlatform`, `PushTokenKind`, `PushKind`, `PushStatus`; tables `users`, `sessions`, `mail_messages`, `account_tokens`, `sign_ups`, `invitations`, `devices`, `push_messages`, with their CHECK constraints; the rights on `_prisma_migrations` revoked from every role but its owner |
+| `20261201000100_bind_sessions_to_their_client` | `SessionClient` enum (`browser`, `mobile`); `sessions.client`, required, no default: a refresh token works only for the client that started its family ([ADR 0014](adr/0014-one-api-for-browser-and-mobile-sessions.md)) |
 
 Rules:
 
@@ -173,8 +165,7 @@ Comments and strings anywhere in a statement do not hide a step. Prisma writes `
 `pnpm db:migrate --name <name> --create-only`, write `ADD VALUE IF NOT EXISTS` in its SQL, then run
 `pnpm db:migrate` to apply it (editing a migration already applied to your database makes
 `migrate dev` ask to reset it). A Prisma change that removes an enum value writes several of
-them (retype the column, rename the types, drop the old one), each with its reason. Removing the
-example `items` table, once a project's own features replace it, is a contract step too. Expand
+them (retype the column, rename the types, drop the old one), each with its reason. Expand
 steps (new tables and what they get in the same migration, nullable columns, columns with a
 default, indexes, looser constraints) need nothing, except a foreign key that does not give way to
 an existing table. The check reads plain statements, not SQL inside a `DO` block, a function or
@@ -233,16 +224,12 @@ there instead of on a developer's machine. In CI, the integration job runs Postg
 
 ## Seeds
 
-`apps/api/src/seed/seed.ts`, run by `pnpm db:seed`, is idempotent (users upserted by email, items by
-their fixed ids; a re-run resets them and removes the items the member created since, so the app's
-end-to-end flows start from the same list; other accounts and their data stay):
+`apps/api/src/seed/seed.ts`, run by `pnpm db:seed`, is idempotent (users upserted by email; a re-run
+resets their name, role and password, so the app's end-to-end flows start from the same accounts;
+other accounts and their data stay):
 
 - `admin@example.com` / `admin-password` (admin) and `member@example.com` / `member-password`
-  (member);
-- 45 items for the member, `Item 1` to `Item 45` ("Example item number N."), created hourly from
-  2026-01-01T00:00Z (`Item 45` is the newest), with fixed ids
-  `00000000-0000-7000-8000-0000000000NN`: the fixtures of the app's Maestro flows
-  (`apps/mobile/.maestro`).
+  (member).
 
 Its accounts have public passwords, so `pnpm db:seed` refuses `NODE_ENV=production` and any database
 whose host is not this machine (`localhost`, `127.0.0.1`, `::1`), the URL's `host` and `hostaddr`

@@ -29,16 +29,16 @@ describe('startSentry', () => {
   it('reports with level and tags, breadcrumbs and an opaque user id', () => {
     const reporter = startSentry({ dsn: DSN, environment: 'production', tracesSampleRate: 0 });
     const error = new Error('boom');
-    reporter.capture(error, { level: 'fatal', tags: { feature: 'items' } });
+    reporter.capture(error, { level: 'fatal', tags: { feature: 'admin' } });
     expect(sdk.captureException).toHaveBeenCalledWith(error);
     reporter.addBreadcrumb({
       category: 'network',
-      message: 'GET /api/items',
+      message: 'GET /api/users',
       data: { status: 500 },
     });
     expect(sdk.addBreadcrumb).toHaveBeenCalledWith({
       category: 'network',
-      message: 'GET /api/items',
+      message: 'GET /api/users',
       level: 'info',
       data: { status: 500 },
     });
@@ -57,7 +57,7 @@ describe('scrubEvent', () => {
       exception: { values: [{ type: 'Error', value: `Bearer ${'t'.repeat(20)}` }] },
       request: {
         method: 'POST',
-        url: 'https://api.example.com/api/auth/sign-in?redirect=x',
+        url: 'https://api.example.com/api/mobile/auth/sign-in?redirect=x',
         headers: { Authorization: 'Bearer abc' },
         cookies: { session: 'abc' },
         data: { password: 'hunter2' },
@@ -77,7 +77,7 @@ describe('scrubEvent', () => {
     expect(event.exception?.values?.[0]?.value).toBe(`Bearer ${REDACTED}`);
     expect(event.request).toEqual({
       method: 'POST',
-      url: 'https://api.example.com/api/auth/sign-in',
+      url: 'https://api.example.com/api/mobile/auth/sign-in',
     });
     expect(event.user).toEqual({ id: 'user-1' });
     expect(event.extra).toEqual({ refreshToken: REDACTED });
@@ -96,7 +96,7 @@ describe('scrubEvent', () => {
 
 describe('transactions (performance tracing on)', () => {
   const TRACE = { trace_id: 'a'.repeat(32), span_id: 'b'.repeat(16) };
-  const SEARCH = 'https://api.example.com/api/items?limit=20&offset=0&q=groceries';
+  const SEARCH = 'https://api.example.com/api/users?limit=20&offset=0&q=lovelace';
 
   /** A span of a request, as the SDK records it (see the first test below). */
   function requestSpan(type: 'fetch' | 'xhr') {
@@ -108,14 +108,14 @@ describe('transactions (performance tracing on)', () => {
       timestamp: 2,
       op: 'http.client',
       origin: 'auto.http.browser' as const,
-      description: 'GET https://api.example.com/api/items',
+      description: 'GET https://api.example.com/api/users',
       data: {
         url: SEARCH,
         type,
         'http.method': 'GET',
         'http.url': SEARCH,
         'server.address': 'api.example.com',
-        'http.query': '?limit=20&offset=0&q=groceries',
+        'http.query': '?limit=20&offset=0&q=lovelace',
         'sentry.op': 'http.client',
         'sentry.origin': 'auto.http.browser',
       },
@@ -137,60 +137,60 @@ describe('transactions (performance tracing on)', () => {
     startSentry({ dsn: DSN, environment: 'production', tracesSampleRate: 0.2 });
     const event = await sent({
       type: 'transaction',
-      transaction: 'ItemsScreen',
+      transaction: 'UsersScreen',
       contexts: { trace: { ...TRACE, op: 'ui.action' } },
       spans: [requestSpan('fetch'), requestSpan('xhr')],
     });
 
-    expect(JSON.stringify(event)).not.toContain('groceries');
+    expect(JSON.stringify(event)).not.toContain('lovelace');
     expect(event?.spans?.map((span) => span.data)).toEqual(
       (['fetch', 'xhr'] as const).map((type) => ({
-        url: 'https://api.example.com/api/items',
+        url: 'https://api.example.com/api/users',
         type,
         'http.method': 'GET',
-        'http.url': 'https://api.example.com/api/items',
+        'http.url': 'https://api.example.com/api/users',
         'server.address': 'api.example.com',
         'sentry.op': 'http.client',
         'sentry.origin': 'auto.http.browser',
       })),
     );
-    expect(event?.spans?.[0]?.description).toBe('GET https://api.example.com/api/items');
+    expect(event?.spans?.[0]?.description).toBe('GET https://api.example.com/api/users');
   });
 
   it('scrubs the rest of a transaction as it scrubs an error report', async () => {
     startSentry({ dsn: DSN, environment: 'production', tracesSampleRate: 1 });
     const event = await sent({
       type: 'transaction',
-      transaction: 'GET /api/items?q=groceries',
+      transaction: 'GET /api/users?q=lovelace',
       request: {
-        url: 'https://api.example.com/api/items?q=groceries',
+        url: 'https://api.example.com/api/users?q=lovelace',
         headers: { Authorization: 'Bearer abc' },
       },
       user: { id: 'user-1', email: 'a@example.com' },
       extra: { refreshToken: 'refresh-secret-1' },
       contexts: {
-        trace: { ...TRACE, data: { url: '/api/items?q=groceries', 'http.fragment': '#top' } },
+        trace: { ...TRACE, data: { url: '/api/users?q=lovelace', 'http.fragment': '#top' } },
       },
       spans: [
         {
           ...requestSpan('fetch'),
-          description: 'search https://api.example.com/api/items?q=groceries for a@example.com',
+          description: 'search https://api.example.com/api/users?q=lovelace for a@example.com',
           data: {},
         },
       ],
       breadcrumbs: [{ category: 'console', message: 'debug password=hunter2' }],
     });
 
-    expect(event?.transaction).toBe('GET /api/items');
-    expect(event?.request).toEqual({ url: 'https://api.example.com/api/items' });
+    expect(event?.transaction).toBe('GET /api/users');
+    expect(event?.request).toEqual({ url: 'https://api.example.com/api/users' });
     expect(event?.user).toEqual({ id: 'user-1' });
     expect(event?.extra).toEqual({ refreshToken: REDACTED });
-    expect(event?.contexts?.trace?.data).toEqual({ url: '/api/items' });
+    expect(event?.contexts?.trace?.data).toEqual({ url: '/api/users' });
     expect(event?.spans?.[0]?.description).toBe(
-      `search https://api.example.com/api/items for ${REDACTED_EMAIL}`,
+      `search https://api.example.com/api/users for ${REDACTED_EMAIL}`,
     );
     expect(event?.breadcrumbs).toEqual([]);
-    expect(JSON.stringify(event)).not.toMatch(/groceries|refresh-secret-1|a@example\.com|hunter2/);
+    expect(JSON.stringify(event)).not.toMatch(/lovelace|refresh-secret-1|a@example\.com|hunter2/);
   });
 });
 
@@ -201,12 +201,17 @@ describe('scrubBreadcrumb', () => {
       scrubBreadcrumb({
         category: 'navigation',
         message: 'to a@example.com',
-        data: { from: '/items?q=private', to: '/settings', request_body: 'x', response_body: 'y' },
+        data: {
+          from: '/admin/users?q=private',
+          to: '/settings',
+          request_body: 'x',
+          response_body: 'y',
+        },
       }),
     ).toEqual({
       category: 'navigation',
       message: `to ${REDACTED_EMAIL}`,
-      data: { from: '/items', to: '/settings' },
+      data: { from: '/admin/users', to: '/settings' },
     });
   });
 });

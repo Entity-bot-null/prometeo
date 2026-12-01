@@ -28,9 +28,9 @@ describe('reportError', () => {
 
   it('reports unexpected errors with their kind and status', () => {
     const error = new AppError('server', 'HTTP 500', { status: 500 });
-    reportError(error, { tags: { feature: 'items' } });
+    reportError(error, { tags: { feature: 'admin' } });
     expect(reporter.capture).toHaveBeenCalledWith(error, {
-      tags: { 'error.kind': 'server', 'http.status': 500, feature: 'items' },
+      tags: { 'error.kind': 'server', 'http.status': 500, feature: 'admin' },
     });
   });
 

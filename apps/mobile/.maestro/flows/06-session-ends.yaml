@@ -1,7 +1,9 @@
 # The server ends the session while the app is in use:
 #   - the access token stops working early (the API refuses it): the app
 #     renews it with the API and sends the refused request again, body
-#     included, without the user noticing;
+#     included, without the user noticing. The request is a password change
+#     with a wrong current password: the API's answer is about the password
+#     the resent body carried, and nothing changes;
 #   - the whole session is revoked (signed out everywhere, password changed:
 #     the API ends it and refuses its renewal): the next request ends it on
 #     the device, and the sign-in screen says why;
@@ -14,45 +16,48 @@ env:
   # REQUIERE CONFIGURACIÓN: the e2e variant of app.config.ts (<identifier>.e2e, <scheme>-e2e).
   APP_ID: com.example.templateapp.e2e
 ---
+- assertVisible: Hello, Member
+- tapOn: Settings
 - assertVisible:
-    id: items-list
+    id: settings-screen
 - tapOn:
-    id: items-new
+    id: settings-change-password
 - assertVisible:
-    id: new-item-screen
+    id: change-password-screen
 - tapOn:
-    id: new-item-title
-- inputText: Saved after a renewal
+    id: change-password-current
+- inputText: not the current password
+- tapOn:
+    id: change-password-new
+- inputText: a passphrase never saved
+- tapOn:
+    id: change-password-repeat
+- inputText: a passphrase never saved
 - hideKeyboard
 - runScript:
     file: ../scripts/e2e-proxy.js
     env:
       CONTROL: sessions/expire
 - tapOn:
-    id: new-item-submit
-# The sheet closes only once the server created the item.
+    id: change-password-submit
 - extendedWaitUntil:
-    notVisible:
-      id: new-item-screen
+    visible: The current password is wrong.
     timeout: 15000
-- assertVisible: Saved after a renewal
-- assertNotVisible: Saving…
+- assertNotVisible:
+    id: sign-in-screen
 
 - runScript:
     file: ../scripts/e2e-proxy.js
     env:
       CONTROL: sessions/revoke
-# Any request now: a search.
+# Any request now: the same form, sent again.
 - tapOn:
-    id: items-search
-- inputText: Item 4
+    id: change-password-submit
 - extendedWaitUntil:
     visible:
       id: sign-in-screen
     timeout: 15000
 - assertVisible: Your session has ended. Sign in again to continue.
-# The search was still being typed when the session ended: its last
-# characters can land in the sign-in form, which opened meanwhile.
 - tapOn:
     id: sign-in-email
 - eraseText
@@ -65,10 +70,8 @@ env:
 - tapOn:
     id: sign-in-submit
 - extendedWaitUntil:
-    visible:
-      id: items-list
+    visible: Hello, Member
     timeout: 15000
-- assertVisible: Saved after a renewal
 
 - runScript:
     file: ../scripts/e2e-proxy.js
@@ -91,6 +94,5 @@ env:
 - tapOn:
     id: sign-in-submit
 - extendedWaitUntil:
-    visible:
-      id: items-list
+    visible: Hello, Member
     timeout: 15000

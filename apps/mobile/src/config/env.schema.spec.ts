@@ -71,7 +71,7 @@ describe('parsePublicEnv', () => {
   });
 
   it('checks flag overrides and the environment name, naming every problem', () => {
-    expect(() => parsePublicEnv({ ...base, EXPO_PUBLIC_FLAGS: 'newItemForm=yes' })).toThrow(
+    expect(() => parsePublicEnv({ ...base, EXPO_PUBLIC_FLAGS: 'someFlag=yes' })).toThrow(
       /EXPO_PUBLIC_FLAGS/,
     );
     expect(() =>
@@ -85,15 +85,15 @@ describe('parsePublicEnv', () => {
         parsePublicEnv({
           ...base,
           EXPO_PUBLIC_APP_ENV: environment,
-          EXPO_PUBLIC_FLAGS: 'newItemForm=false',
+          EXPO_PUBLIC_FLAGS: 'someFlag=false',
         }).EXPO_PUBLIC_FLAGS,
-      ).toBe('newItemForm=false');
+      ).toBe('someFlag=false');
     }
     expect(() =>
       parsePublicEnv({
         ...base,
         EXPO_PUBLIC_APP_ENV: 'production',
-        EXPO_PUBLIC_FLAGS: 'newItemForm=false',
+        EXPO_PUBLIC_FLAGS: 'someFlag=false',
       }),
     ).toThrow(/EXPO_PUBLIC_FLAGS: development and staging builds only/);
     // An empty value is unset (EAS and .env files), so production accepts it.

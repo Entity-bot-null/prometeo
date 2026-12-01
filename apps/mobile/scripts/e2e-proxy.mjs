@@ -21,7 +21,7 @@
 // Control endpoints, for the flows (.maestro/scripts/e2e-proxy.js) and for
 // curl -X POST; never sent to the API, not in the contract:
 //
-//   POST /__e2e/faults {"route":"POST /api/auth/sign-in","status":429}
+//   POST /__e2e/faults {"route":"POST /api/mobile/auth/sign-in","status":429}
 //        every request to that route (method and path, no query string) gets
 //        that status and the API's error envelope instead of reaching the
 //        API, until the faults are cleared; status 0 closes the connection
@@ -196,13 +196,13 @@ export function createE2eProxy({
   /** Ends on the API every session the proxy has seen. */
   async function revokeSessions() {
     for (const refreshToken of refreshTokens) {
-      const answer = await forward(api, '/api/auth/logout', {
+      const answer = await forward(api, '/api/mobile/auth/logout', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: Buffer.from(JSON.stringify({ refreshToken })),
       });
       if (answer.status < 200 || answer.status >= 300) {
-        throw new Error(`POST /api/auth/logout: HTTP ${String(answer.status)}`);
+        throw new Error(`POST /api/mobile/auth/logout: HTTP ${String(answer.status)}`);
       }
     }
     for (const token of accessTokens) expired.add(token);

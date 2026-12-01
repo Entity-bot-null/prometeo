@@ -1,6 +1,6 @@
 # Links from outside the app: an accepted one opens its screen, anything
 # else lands on the home screen (src/lib/links.ts). A link that starts the
-# app opens its screen with the list below it, to go back to.
+# app opens its screen with the home screen to go back to.
 appId: ${APP_ID}
 name: Deep links
 env:
@@ -8,47 +8,42 @@ env:
   APP_ID: com.example.templateapp.e2e
   SCHEME: templateapp-e2e
 ---
-- openLink: ${SCHEME}://items/00000000-0000-7000-8000-000000000003
+- openLink: ${SCHEME}://settings
 - extendedWaitUntil:
     visible:
-      id: item-detail-screen
+      id: settings-screen
     timeout: 10000
-- assertVisible: Example item number 3.
 
-# Opened from the item's screen, so landing on the home screen is visible.
+# Opened from Settings, so landing on the home screen is visible.
 - openLink: ${SCHEME}://admin/delete-everything
 - extendedWaitUntil:
-    visible:
-      id: items-list
+    visible: Hello, Member
     timeout: 10000
 - assertNotVisible:
-    id: item-detail-screen
+    id: settings-screen
 
-# A known route with an id the allowlist refuses (markup): home as well.
-- openLink: ${SCHEME}://items/00000000-0000-7000-8000-000000000003
+# A known route with something the allowlist refuses after it (markup): home as well.
+- openLink: ${SCHEME}://settings
 - extendedWaitUntil:
     visible:
-      id: item-detail-screen
+      id: settings-screen
     timeout: 10000
-- openLink: ${SCHEME}://items/%3Cscript%3E
+- openLink: ${SCHEME}://settings/%3Cscript%3E
 - extendedWaitUntil:
-    visible:
-      id: items-list
+    visible: Hello, Member
     timeout: 10000
 - assertNotVisible:
-    id: item-detail-screen
+    id: settings-screen
 
-# The link starts the app: the session is restored first, then the item
-# opens, with the list below it (the anchor of src/app/(app)/_layout.tsx).
+# The link starts the app: the session is restored first, then its screen
+# opens, with the home screen to go back to.
 - stopApp
-- openLink: ${SCHEME}://items/00000000-0000-7000-8000-000000000005
+- openLink: ${SCHEME}://settings
 - extendedWaitUntil:
     visible:
-      id: item-detail-screen
+      id: settings-screen
     timeout: 15000
-- assertVisible: Example item number 5.
 - back
 - extendedWaitUntil:
-    visible:
-      id: items-list
+    visible: Hello, Member
     timeout: 10000

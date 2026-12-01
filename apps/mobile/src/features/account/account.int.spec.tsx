@@ -29,7 +29,7 @@ const NEW = 'a brand new passphrase';
 let fetchStub: StubbedFetch;
 
 beforeEach(async () => {
-  fetchStub = stubFetch({ 'POST /api/auth/logout': () => noContent() });
+  fetchStub = stubFetch({ 'POST /api/mobile/auth/logout': () => noContent() });
   jest.spyOn(console, 'log').mockImplementation(() => undefined);
   await signInForTest(fetchStub);
 });
@@ -72,17 +72,17 @@ describe('ChangePasswordScreen', () => {
   }
 
   it('changes it, and this phone carries on with the session the API answers', async () => {
-    fetchStub.on('POST /api/account/password', () => ok(sessionFixture('renewed')));
+    fetchStub.on('POST /api/mobile/account/password', () => ok(sessionFixture('renewed')));
     const onDone = jest.fn();
     await renderWithProviders(<ChangePasswordScreen onDone={onDone} />);
     await change();
     expect(await screen.findByTestId('change-password-done')).toBeOnTheScreen();
     expect(screen.getByRole('alert')).toHaveTextContent(/Every other device/);
-    expect(await bodyOf(sent('/api/account/password')[0]!)).toEqual({
+    expect(await bodyOf(sent('/api/mobile/account/password')[0]!)).toEqual({
       currentPassword: CURRENT,
       newPassword: NEW,
     });
-    expect(sent('/api/account/password')[0]!.headers.get('Authorization')).toBe(
+    expect(sent('/api/mobile/account/password')[0]!.headers.get('Authorization')).toBe(
       'Bearer access-test',
     );
     await expect(session.getAccessToken()).resolves.toBe('access-renewed');
@@ -93,7 +93,7 @@ describe('ChangePasswordScreen', () => {
   });
 
   it('moves through the fields with the keyboard, and sends from the last one', async () => {
-    fetchStub.on('POST /api/account/password', () => ok(sessionFixture('renewed')));
+    fetchStub.on('POST /api/mobile/account/password', () => ok(sessionFixture('renewed')));
     await renderWithProviders(<ChangePasswordScreen onDone={jest.fn()} />);
     const typing = userEvent.setup();
     await typing.type(screen.getByLabelText('Current password'), CURRENT);
@@ -101,18 +101,20 @@ describe('ChangePasswordScreen', () => {
     await typing.type(screen.getByLabelText('Repeat the new password'), NEW);
     await sendWithKeyboard(
       ['Current password', 'New password', 'Repeat the new password'],
-      '/api/account/password',
+      '/api/mobile/account/password',
     );
   });
 
   it('puts a wrong current password and a refused new one under their fields', async () => {
-    fetchStub.on('POST /api/account/password', () => failure(403, 'The current password is wrong'));
+    fetchStub.on('POST /api/mobile/account/password', () =>
+      failure(403, 'The current password is wrong'),
+    );
     const view = await renderWithProviders(<ChangePasswordScreen onDone={jest.fn()} />);
     await change();
     expect(await screen.findByText('The current password is wrong.')).toBeOnTheScreen();
     await view.unmount();
 
-    fetchStub.on('POST /api/account/password', () =>
+    fetchStub.on('POST /api/mobile/account/password', () =>
       failure(400, 'newPassword: too easy', [
         {
           path: 'newPassword',
@@ -130,11 +132,11 @@ describe('ChangePasswordScreen', () => {
     await renderWithProviders(<ChangePasswordScreen onDone={jest.fn()} />);
     await change({ password: 'short', repeat: 'short' });
     expect(await screen.findByText('Use at least 15 characters.')).toBeOnTheScreen();
-    expect(sent('/api/account/password')).toHaveLength(0);
+    expect(sent('/api/mobile/account/password')).toHaveLength(0);
   });
 
   it('says the rest for the whole form', async () => {
-    fetchStub.on('POST /api/account/password', () =>
+    fetchStub.on('POST /api/mobile/account/password', () =>
       failure(409, 'The password changed meanwhile'),
     );
     await renderWithProviders(<ChangePasswordScreen onDone={jest.fn()} />);
@@ -242,7 +244,7 @@ describe('DeleteAccountScreen', () => {
     expect(await bodyOf(sent('/api/account/deletion')[0]!)).toEqual({ password: CURRENT });
     await expect(secureStorage.getItem(STORAGE_KEYS.refreshToken)).resolves.toBeNull();
     // The server ended every session itself: nothing is left to revoke.
-    expect(sent('/api/auth/logout')).toHaveLength(0);
+    expect(sent('/api/mobile/auth/logout')).toHaveLength(0);
   });
 
   it('sends nothing when the user cancels, or without the password', async () => {

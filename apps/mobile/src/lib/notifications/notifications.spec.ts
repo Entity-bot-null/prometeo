@@ -50,18 +50,18 @@ describe('notifications', () => {
       return { remove: jest.fn() };
     });
     notifications.getLastNotificationResponse.mockReturnValue(
-      tap('launch', { url: 'templateapp://items/7' }),
+      tap('launch', { url: 'templateapp://settings' }),
     );
     await renderHook(() => {
       useNotificationNavigation();
     });
-    expect(router.push).toHaveBeenCalledWith('/items/7');
+    expect(router.push).toHaveBeenCalledWith('/settings');
 
     listener?.(tap('n1', { url: 'https://evil.example/admin' }));
     listener?.(tap('n2', { url: 42 }));
-    listener?.(tap('n3', { url: '/items/9' }));
-    listener?.(tap('n3', { url: '/items/9' }));
-    expect(jest.mocked(router.push).mock.calls).toEqual([['/items/7'], ['/items/9']]);
+    listener?.(tap('n3', { url: '/' }));
+    listener?.(tap('n3', { url: '/' }));
+    expect(jest.mocked(router.push).mock.calls).toEqual([['/settings'], ['/']]);
   });
 
   // What the API sends for a changed password (apps/api/src/infrastructure/push/push.templates.ts).

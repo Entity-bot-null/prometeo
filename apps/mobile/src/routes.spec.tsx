@@ -1,8 +1,7 @@
 import { screen, userEvent } from '@testing-library/react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 
 import { ErrorBoundary } from '@/app/_layout';
-import ItemRoute from '@/app/(app)/items/[id]';
 import NotFoundRoute from '@/app/+not-found';
 import { redirectSystemPath } from '@/app/+native-intent';
 import { linkTokens } from '@/auth/linkTokens';
@@ -18,16 +17,9 @@ import { renderWithProviders } from '@/test/render';
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
   router: { replace: jest.fn() },
-  useLocalSearchParams: jest.fn(),
 }));
 
 describe('routes', () => {
-  it('validates the item id from the URL before using it', async () => {
-    jest.mocked(useLocalSearchParams).mockReturnValue({ id: '../../etc' });
-    await renderWithProviders(<ItemRoute />);
-    expect(screen.getByText('Item not found')).toBeOnTheScreen();
-  });
-
   it('offers a way home from the not-found screen', async () => {
     await renderWithProviders(<NotFoundRoute />);
     await userEvent.press(screen.getByRole('button', { name: 'Go to the home screen' }));
@@ -35,7 +27,7 @@ describe('routes', () => {
   });
 
   it('rewrites incoming links through the allowlist, never throwing', () => {
-    expect(redirectSystemPath({ path: 'templateapp://items/42', initial: true })).toBe('/items/42');
+    expect(redirectSystemPath({ path: 'templateapp://settings', initial: true })).toBe('/settings');
     expect(redirectSystemPath({ path: 'templateapp://admin', initial: false })).toBe('/');
   });
 

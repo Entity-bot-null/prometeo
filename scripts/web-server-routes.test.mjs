@@ -79,6 +79,7 @@ function stagedRoutes(apps, narrowed = '') {
   }
 }
 
+// prometeo:begin landing
 /** The landing's languages (apps/landing/src/i18n/locales.ts): the default one, then the others. */
 function landingLanguages() {
   const source = read('apps/landing/src/i18n/locales.ts');
@@ -88,7 +89,9 @@ function landingLanguages() {
   assert.ok(fallback !== undefined && all.includes(fallback), 'DEFAULT_LOCALE is one of LOCALES');
   return { fallback, others: all.filter((code) => code !== fallback) };
 }
+// prometeo:end landing
 
+// prometeo:begin web,mobile
 /** The screens the API's emails link to: `${appUrl}/<screen>`. */
 function emailedScreens() {
   const linked = new Set();
@@ -102,6 +105,7 @@ function emailedScreens() {
   assert.ok(linked.size > 0, 'the emails link to screens of the app');
   return linked;
 }
+// prometeo:end web,mobile
 
 describe('which routes the image serves, by the apps the repository holds', () => {
   test('every profile with a landing or a web app (docs/monorepo.md#profiles)', () => {
@@ -154,6 +158,7 @@ describe('which routes the image serves, by the apps the repository holds', () =
   });
 });
 
+// prometeo:begin landing
 describe('the landing', { skip: !hasApp('landing') && 'no apps/landing' }, () => {
   test('an unknown address is answered with the not-found page of its language', () => {
     const { others } = landingLanguages();
@@ -193,7 +198,9 @@ describe('the landing', { skip: !hasApp('landing') && 'no apps/landing' }, () =>
     );
   });
 });
+// prometeo:end landing
 
+// prometeo:begin web
 describe('the web app', { skip: !hasApp('web') && 'no apps/web' }, () => {
   const web = route('web');
 
@@ -227,7 +234,9 @@ describe('the web app', { skip: !hasApp('web') && 'no apps/web' }, () => {
     },
   );
 });
+// prometeo:end web
 
+// prometeo:begin mobile
 describe('the mobile app', { skip: !hasApp('mobile') && 'no apps/mobile' }, () => {
   test('without a web app, its links are answered with the open-in-app page, at their own address', () => {
     const page = route('open-in-app');
@@ -284,6 +293,7 @@ describe('the mobile app', { skip: !hasApp('mobile') && 'no apps/mobile' }, () =
     },
   );
 });
+// prometeo:end mobile
 
 describe('every location that serves content carries the security headers', () => {
   const files = {

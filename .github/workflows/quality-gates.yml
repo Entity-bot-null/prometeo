@@ -253,9 +253,9 @@ jobs:
       - run: pnpm build
       - run: pnpm perf:check
 
+  # prometeo:begin api
   # ---- The product API (apps/api) ---------------------------------------------
 
-  # prometeo:begin api
   integration-api:
     name: Integration tests (API + PostgreSQL + Redis + Mailpit)
     needs: [plan, tool-images]
@@ -357,9 +357,9 @@ jobs:
           retention-days: 14
   # prometeo:end landing
 
+  # prometeo:begin web
   # ---- The web app (apps/web) -------------------------------------------------
 
-  # prometeo:begin web
   e2e-web:
     name: End-to-end tests (web app)
     needs: [plan, tool-images]
@@ -423,9 +423,9 @@ jobs:
           retention-days: 14
   # prometeo:end web
 
+  # prometeo:begin mobile
   # ---- The mobile app (apps/mobile) -------------------------------------------
 
-  # prometeo:begin mobile
   mobile:
     name: Expo doctor and native projects
     needs: plan
@@ -452,9 +452,9 @@ jobs:
         run: pnpm exec expo prebuild --no-install --platform all
   # prometeo:end mobile
 
+  # prometeo:begin audit
   # ---- Audit Hub (apps/audit-api, apps/audit-panel, packages/audit-*) --------
 
-  # prometeo:begin audit
   integration-audit:
     name: Integration tests (Audit Hub API + PostgreSQL + Redis + Mailpit)
     needs: [plan, tool-images]

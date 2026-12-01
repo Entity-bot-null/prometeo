@@ -4,7 +4,9 @@
 // entrypoint runs it, against valid and invalid runtime settings:
 //   - the public web image (deploy/web-image/nginx), for the landing, the web
 //     app and the mobile app's link files;
+// prometeo:begin audit
 //   - Audit Hub's panel image (apps/audit-panel/nginx).
+// prometeo:end audit
 // The values end up inside nginx strings (default.conf.template and the
 // routes) and inside JSON (/release.json, app-config.json, the mobile app's
 // link files from 19-app-links.sh): a newline, a quote, a backslash or a `$`
@@ -17,7 +19,9 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+// prometeo:begin web,mobile
 import { hasApp } from './lib/workspace.mjs';
+// prometeo:end web,mobile
 
 /** A POSIX sh: on PATH, or on Windows the one Git ships (the hooks run with it). */
 function findShell() {
@@ -29,6 +33,7 @@ function findShell() {
 }
 const SH = findShell();
 
+// prometeo:begin mobile
 const FINGERPRINT = Array.from({ length: 32 }, (_, index) =>
   index.toString(16).toUpperCase().padStart(2, '0'),
 ).join(':');
@@ -40,6 +45,7 @@ const APP_IDENTITY = {
   ANDROID_PACKAGE: 'com.example.templateapp',
   ANDROID_SHA256_CERT_FINGERPRINTS: FINGERPRINT,
 };
+// prometeo:end mobile
 
 /** @typedef {Record<string, string>} Settings */
 
@@ -144,6 +150,7 @@ function commonChecks({ validate, assertRefused }) {
   });
 }
 
+// prometeo:begin web,audit
 /**
  * The checks of a single-page app's runtime configuration.
  * @param {ReturnType<typeof validator>} image
@@ -182,6 +189,7 @@ function spaChecks({ validate, assertRefused }) {
     assertRefused('WEB_VITALS_SAMPLE_RATE', '2');
   });
 }
+// prometeo:end web,audit
 
 const web = validator('deploy/web-image/nginx/18-validate-runtime-config.sh', {
   ...COMMON,
@@ -227,10 +235,13 @@ describe(
 
     commonChecks(web);
 
+    // prometeo:begin web
     describe('the web app', { skip: !hasApp('web') && 'no apps/web' }, () => {
       spaChecks(web);
     });
+    // prometeo:end web
 
+    // prometeo:begin mobile
     describe("the mobile app's identity", { skip: !hasApp('mobile') && 'no apps/mobile' }, () => {
       test('accepts a full identity, with several certificates', () => {
         assert.deepEqual(validate(APP_IDENTITY), { status: 0, stderr: '' });
@@ -285,9 +296,11 @@ describe(
         }
       });
     });
+    // prometeo:end mobile
   },
 );
 
+// prometeo:begin audit
 const panel = validator('apps/audit-panel/nginx/18-validate-runtime-config.sh', {
   ...COMMON,
   ...SPA,
@@ -304,3 +317,4 @@ describe(
     spaChecks(panel);
   },
 );
+// prometeo:end audit

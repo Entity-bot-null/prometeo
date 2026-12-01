@@ -1,16 +1,26 @@
 # The public web image (published as `web`): the product's site behind
 # nginx, one origin for everything public (same-origin refresh cookie, no
 # CORS). Which apps it serves depends on which the repository holds
-# (stage.sh): the landing at / and /es/ (apps/landing), the web app at /app/
-# (apps/web), the files that let the phones open /app/* in the mobile app at
-# /.well-known/ and, without the web app, the landing's open-in-app page at
-# /app/* (apps/mobile); /api is forwarded to the API in every case. The build
-# context is the repository root:
+# (stage.sh); /api is forwarded to the API in every case:
+# prometeo:begin landing
+#   the landing (apps/landing) at / and /es/;
+# prometeo:end landing
+# prometeo:begin web
+#   the web app (apps/web) at /app/;
+# prometeo:end web
+# prometeo:begin mobile
+#   the files that let the phones open /app/* in the mobile app (apps/mobile)
+#   at /.well-known/ and, without the web app, the landing's open-in-app page
+#   at /app/*.
+# prometeo:end mobile
+# The build context is the repository root:
 #   docker build -f deploy/web-image/Dockerfile -t web .
 # APP_ORIGIN (the site's public origin) is required; API_UPSTREAM (default
 # http://api:3000) is where /api goes; the others are optional
-# (docs/environment.md#web-variables). Audit Hub's panel has its own image
-# (apps/audit-panel/Dockerfile).
+# (docs/environment.md#web-variables).
+# prometeo:begin audit
+# Audit Hub's panel has its own image (apps/audit-panel/Dockerfile).
+# prometeo:end audit
 #
 # No `# syntax=` line: BuildKit's built-in Dockerfile frontend reads this file
 # (cache mounts, COPY --chmod), so no parser image is pulled by a moving tag;
@@ -33,7 +43,7 @@ WORKDIR /repo
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm fetch
 COPY . .
-# Installs and builds whichever of apps/landing and apps/web exist, then
+# Installs and builds whichever of the landing and the web app exist, then
 # assembles the files, nginx templates, header snippets and start scripts of
 # the routes they need into /stage. WEB_IMAGE_APPS is for tests only: it
 # narrows the apps to the ones it lists (stage.sh); deployments leave it

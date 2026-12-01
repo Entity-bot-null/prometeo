@@ -2,7 +2,7 @@
   "name": "prometeo",
   "version": "0.1.0",
   "private": true,
-  "description": "Prometeo: one monorepo for web, mobile and audit projects. A NestJS API with its React SPA (apps/web), its Expo app (apps/mobile) and its public site (apps/landing), plus Audit Hub (apps/audit-api, apps/audit-panel, packages/audit-*), with architecture, quality, security, testing and delivery wired in from day 0. Each project keeps only the apps of its profile (pnpm prometeo init).",
+  "description": "Prometeo: one monorepo for web, mobile and audit projects: a NestJS API with its React web app, its Expo mobile app and its public site, plus Audit Hub, with architecture, quality, security, testing and delivery wired in from day 0. Each project keeps only the apps of its profile (pnpm prometeo init).",
   "packageManager": "pnpm@12.5.1",
   "engines": {
     "node": "^24.15.0 || >=26.0.0"

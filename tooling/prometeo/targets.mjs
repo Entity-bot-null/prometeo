@@ -191,6 +191,19 @@ export const JSON_EDITS = Object.freeze([
   },
 ]);
 
+/**
+ * Files that name every target by design, never searched for references to
+ * a dropped one (their markers are still checked): the CLI itself, and the CI
+ * planner, which maps every app the template knows to its jobs and plans only
+ * those a project holds (scripts/ci/plan.mjs), with its tests.
+ * @type {readonly string[]}
+ */
+export const REFERENCE_EXEMPT = Object.freeze([
+  'tooling/prometeo/',
+  'scripts/ci/plan.mjs',
+  'scripts/ci/plan.test.mjs',
+]);
+
 /** @type {Readonly<Record<string, readonly TargetName[]>>} */
 export const PROFILES = Object.freeze({
   web: ['api', 'web', 'landing'],

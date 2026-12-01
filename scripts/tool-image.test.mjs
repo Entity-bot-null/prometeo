@@ -10,10 +10,14 @@ import { buildContexts, ensureImage, pullableImage, toolImage } from './tool-ima
  * panel's.
  */
 const SERVER_DOCKERFILES = [
+  // prometeo:begin api
   'apps/api/Dockerfile',
+  // prometeo:end api
   'deploy/web-image/Dockerfile',
+  // prometeo:begin audit
   'apps/audit-api/Dockerfile',
   'apps/audit-panel/Dockerfile',
+  // prometeo:end audit
 ].filter((file) => existsSync(new URL(`../${file}`, import.meta.url)));
 
 const DIGEST = `@sha256:${'a'.repeat(64)}`;

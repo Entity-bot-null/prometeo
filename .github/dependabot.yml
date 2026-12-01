@@ -34,7 +34,7 @@ updates:
     open-pull-requests-limit: 10
     # The Expo SDK fixes the versions of React, React Native, the Expo
     # modules and the libraries with native code: they move together, in an
-    # SDK upgrade (`pnpm --filter mobile exec expo install expo@^<next> --fix`,
+    # SDK upgrade (`expo install expo@^<next> --fix` in the mobile app,
     # docs/releases.md#expo-sdk-upgrades), never one by one. Patch releases
     # within the SDK's ranges still come here; expo-doctor in CI rejects
     # anything the SDK does not support.

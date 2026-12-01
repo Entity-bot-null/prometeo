@@ -2,9 +2,16 @@
 // dashboards and alert rules of observability/ are code, and are checked like
 // code (docs/observability.md#dashboards-and-alerts-as-code).
 //
-// observability/ holds one set of files per API job (SETS below): the
-// product API's (apps/api, job "api"), the Web Vitals the web app reports
-// through it (apps/web), and Audit Hub's (apps/audit-api, job "audit-api").
+// observability/ holds one set of files per API job (SETS below):
+// prometeo:begin api
+//   the product API's (apps/api, job "api");
+// prometeo:end api
+// prometeo:begin web
+//   the Web Vitals the web app reports through it (apps/web);
+// prometeo:end web
+// prometeo:begin audit
+//   Audit Hub's (apps/audit-api, job "audit-api").
+// prometeo:end audit
 // A file belongs to the set its name starts with; a set is checked when its
 // app exists (scripts/lib/workspace.mjs), and its files must not outlive the
 // app (pnpm prometeo init deletes them with it). For each set:

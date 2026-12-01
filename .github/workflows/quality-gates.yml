@@ -117,6 +117,8 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm format:check
+      # Every relative link and anchor of the Markdown resolves.
+      - run: pnpm docs:check
       - run: pnpm lint
       # Includes the contract checks: each client's generated types match its
       # API's contract in openapi/ (each API's side is its drift spec, in the
@@ -253,9 +255,9 @@ jobs:
       - run: pnpm build
       - run: pnpm perf:check
 
+  # prometeo:begin api
   # ---- The product API (apps/api) ---------------------------------------------
 
-  # prometeo:begin api
   integration-api:
     name: Integration tests (API + PostgreSQL + Redis + Mailpit)
     needs: [plan, tool-images]
@@ -357,9 +359,9 @@ jobs:
           retention-days: 14
   # prometeo:end landing
 
+  # prometeo:begin web
   # ---- The web app (apps/web) -------------------------------------------------
 
-  # prometeo:begin web
   e2e-web:
     name: End-to-end tests (web app)
     needs: [plan, tool-images]
@@ -423,9 +425,9 @@ jobs:
           retention-days: 14
   # prometeo:end web
 
+  # prometeo:begin mobile
   # ---- The mobile app (apps/mobile) -------------------------------------------
 
-  # prometeo:begin mobile
   mobile:
     name: Expo doctor and native projects
     needs: plan
@@ -452,9 +454,9 @@ jobs:
         run: pnpm exec expo prebuild --no-install --platform all
   # prometeo:end mobile
 
+  # prometeo:begin audit
   # ---- Audit Hub (apps/audit-api, apps/audit-panel, packages/audit-*) --------
 
-  # prometeo:begin audit
   integration-audit:
     name: Integration tests (Audit Hub API + PostgreSQL + Redis + Mailpit)
     needs: [plan, tool-images]
@@ -576,15 +578,27 @@ jobs:
             test-results/
           retention-days: 14
 
-  # ---- RESERVED: Audit Hub's connector check ----------------------------------
-  # The audit template's examples.yml (each connector installed in a project of
-  # the other templates, against an Audit Hub of its own) is being replaced by
-  # the Audit Hub work package: its connector check goes here, as a job
-  # `connectors` with `needs: plan` and
-  # `if: needs.plan.outputs.audit == 'true'` (packages/audit-* changed, or
-  # anything every app depends on), no secrets, read-only permissions, actions
-  # pinned by SHA. Until then, the connectors' own unit suites run in the unit
-  # job (packages/audit-*).
+  # Audit Hub's connectors installed in a throwaway copy of this repository's
+  # own product apps, each app's gates run there (docs/audit/adr/0017): a
+  # change to a connector, or to a product app it plugs into, must keep them
+  # installable. Each kind runs where its app exists; none without secrets.
+  connectors:
+    name: Connector check (Audit Hub's connectors in the product apps)
+    needs: plan
+    if: >-
+      needs.plan.outputs.audit == 'true' || needs.plan.outputs.api == 'true' ||
+      needs.plan.outputs.web == 'true' || needs.plan.outputs.mobile == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      # The registry is reached for the Expo connector's expo-crypto, within
+      # the release-delay policy; no other network access.
+      - run: pnpm connector:check
   # prometeo:end audit
 
   # ---- The server images --------------------------------------------------------

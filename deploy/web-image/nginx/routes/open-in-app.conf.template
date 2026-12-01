@@ -1,5 +1,5 @@
-# The app's links without a web app: staged by stage.sh when apps/mobile and
-# apps/landing exist and apps/web does not (with the web app, it serves
+# The app's links without a web app: staged by stage.sh when the mobile app
+# and the landing exist and the web app does not (with the web app, it serves
 # /app/* itself: routes/web.conf).
 #
 # A phone with the app opens these in it (routes/app-links.conf). Anywhere

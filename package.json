@@ -2,7 +2,7 @@
   "name": "prometeo",
   "version": "0.1.0",
   "private": true,
-  "description": "Prometeo: one monorepo for web, mobile and audit projects. A NestJS API with its React SPA (apps/web), its Expo app (apps/mobile) and its public site (apps/landing), plus Audit Hub (apps/audit-api, apps/audit-panel, packages/audit-*), with architecture, quality, security, testing and delivery wired in from day 0. Each project keeps only the apps of its profile (pnpm prometeo init).",
+  "description": "Prometeo: one monorepo for web, mobile and audit projects: a NestJS API with its React web app, its Expo mobile app and its public site, plus Audit Hub, with architecture, quality, security, testing and delivery wired in from day 0. Each project keeps only the apps of its profile (pnpm prometeo init).",
   "packageManager": "pnpm@12.5.1",
   "engines": {
     "node": "^24.15.0 || >=26.0.0"
@@ -10,6 +10,7 @@
   "scripts": {
     "prepare": "husky",
     "prometeo": "node tooling/prometeo/cli.mjs",
+    "profiles:check": "node scripts/ci/profiles.mjs",
     "dev": "node scripts/dev.mjs",
     "dev:demo": "node scripts/dev-demo.mjs",
     "dev:totp": "pnpm --silent --filter audit-api dev:totp",
@@ -38,6 +39,7 @@
     "security": "pnpm audit --audit-level=high && pnpm deps:check && pnpm secrets:scan",
     "sbom:generate": "pnpm sbom --sbom-format cyclonedx --sbom-type application --prod --out dist/sbom/sbom.cdx.json",
     "deps:check": "node scripts/check-dependencies.mjs",
+    "docs:check": "node scripts/check-docs.mjs",
     "secrets:scan": "node scripts/scan-secrets.mjs",
     "sast": "node scripts/sast.mjs",
     "lint:workflows": "node scripts/lint-workflows.mjs",

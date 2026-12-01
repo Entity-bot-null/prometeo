@@ -752,9 +752,9 @@ describe('checkMigrations', () => {
     }
   });
 
-  test('the product API has no contract step at all yet', { skip: !hasApp('api') }, () => {
-    const { acknowledged } = checkMigrations(join(ROOT, 'apps', 'api', 'prisma', 'migrations'));
-    assert.deepEqual(acknowledged, []);
+  test('every contract step of the product API states its reason', { skip: !hasApp('api') }, () => {
+    const { problems } = checkMigrations(join(ROOT, 'apps', 'api', 'prisma', 'migrations'));
+    assert.deepEqual(problems, []);
   });
 
   test('reports each contract step without a reason, with its file and line', () => {

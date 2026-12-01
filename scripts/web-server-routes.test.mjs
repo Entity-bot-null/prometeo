@@ -79,6 +79,7 @@ function stagedRoutes(apps, narrowed = '') {
   }
 }
 
+// prometeo:begin landing
 /** The landing's languages (apps/landing/src/i18n/locales.ts): the default one, then the others. */
 function landingLanguages() {
   const source = read('apps/landing/src/i18n/locales.ts');
@@ -88,7 +89,9 @@ function landingLanguages() {
   assert.ok(fallback !== undefined && all.includes(fallback), 'DEFAULT_LOCALE is one of LOCALES');
   return { fallback, others: all.filter((code) => code !== fallback) };
 }
+// prometeo:end landing
 
+// prometeo:begin web,mobile
 /** The screens the API's emails link to: `${appUrl}/<screen>`. */
 function emailedScreens() {
   const linked = new Set();
@@ -102,34 +105,45 @@ function emailedScreens() {
   assert.ok(linked.size > 0, 'the emails link to screens of the app');
   return linked;
 }
+// prometeo:end web,mobile
+
+/**
+ * The routes this project's image can stage, in order: each route file goes
+ * with its target (pnpm prometeo init), and stage.sh with them, so a project
+ * expects only the routes it can still serve.
+ * @param {string[]} names
+ */
+const servable = (names) =>
+  names.filter((name) => exists(`${IMAGE}/nginx/routes/${name}.conf.template`));
 
 describe('which routes the image serves, by the apps the repository holds', () => {
   test('every profile with a landing or a web app (docs/monorepo.md#profiles)', () => {
     // web: api, web, landing; app: api, mobile, landing; platform and full: all.
-    assert.deepEqual(stagedRoutes(['api', 'web', 'landing']), ['landing', 'web']);
-    assert.deepEqual(stagedRoutes(['api', 'mobile', 'landing']), [
-      'landing',
-      'app-links',
-      'open-in-app',
-    ]);
+    assert.deepEqual(stagedRoutes(['api', 'web', 'landing']), servable(['landing', 'web']));
+    assert.deepEqual(
+      stagedRoutes(['api', 'mobile', 'landing']),
+      servable(['landing', 'app-links', 'open-in-app']),
+    );
     // With the web app, it serves /app/*; the phones still open those links
     // in the mobile app.
-    assert.deepEqual(stagedRoutes(['api', 'web', 'mobile', 'landing']), [
-      'landing',
-      'web',
-      'app-links',
-    ]);
+    assert.deepEqual(
+      stagedRoutes(['api', 'web', 'mobile', 'landing']),
+      servable(['landing', 'web', 'app-links']),
+    );
   });
 
   test('without a landing, the root leads to the web app', () => {
-    assert.deepEqual(stagedRoutes(['api', 'web']), ['no-landing', 'web']);
+    assert.deepEqual(stagedRoutes(['api', 'web']), servable(['no-landing', 'web']));
     assert.match(block(route('no-landing'), 'location = / {'), /return 302 \/app\/;/);
   });
 
   test('a test can build the image of another profile, never with an app the repository lacks', () => {
     const all = ['api', 'web', 'mobile', 'landing'];
-    assert.deepEqual(stagedRoutes(all, 'landing mobile'), ['landing', 'app-links', 'open-in-app']);
-    assert.deepEqual(stagedRoutes(['api', 'landing'], 'landing mobile'), ['landing']);
+    assert.deepEqual(
+      stagedRoutes(all, 'landing mobile'),
+      servable(['landing', 'app-links', 'open-in-app']),
+    );
+    assert.deepEqual(stagedRoutes(['api', 'landing'], 'landing mobile'), servable(['landing']));
   });
 
   test('every route it can stage exists, and none is staged twice', () => {
@@ -154,6 +168,7 @@ describe('which routes the image serves, by the apps the repository holds', () =
   });
 });
 
+// prometeo:begin landing
 describe('the landing', { skip: !hasApp('landing') && 'no apps/landing' }, () => {
   test('an unknown address is answered with the not-found page of its language', () => {
     const { others } = landingLanguages();
@@ -193,7 +208,9 @@ describe('the landing', { skip: !hasApp('landing') && 'no apps/landing' }, () =>
     );
   });
 });
+// prometeo:end landing
 
+// prometeo:begin web
 describe('the web app', { skip: !hasApp('web') && 'no apps/web' }, () => {
   const web = route('web');
 
@@ -227,7 +244,9 @@ describe('the web app', { skip: !hasApp('web') && 'no apps/web' }, () => {
     },
   );
 });
+// prometeo:end web
 
+// prometeo:begin mobile
 describe('the mobile app', { skip: !hasApp('mobile') && 'no apps/mobile' }, () => {
   test('without a web app, its links are answered with the open-in-app page, at their own address', () => {
     const page = route('open-in-app');
@@ -284,6 +303,7 @@ describe('the mobile app', { skip: !hasApp('mobile') && 'no apps/mobile' }, () =
     },
   );
 });
+// prometeo:end mobile
 
 describe('every location that serves content carries the security headers', () => {
   const files = {

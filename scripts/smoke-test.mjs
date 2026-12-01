@@ -8,6 +8,7 @@
 // checkout holds (scripts/lib/workspace.mjs): run it from the commit that was
 // deployed.
 //
+// prometeo:begin api
 // --platform product (the default): the public web image (deploy/web-image)
 // and the product API (apps/api). Through the public URL, what visitors and
 // phones get:
@@ -15,6 +16,8 @@
 //   GET /release.json            200 JSON: the build of the web image; its
 //                                release is --release when given (the
 //                                deployment checks it serves what it rolled out)
+// prometeo:end api
+// prometeo:begin landing
 //   with the landing (apps/landing):
 //   GET /                        200 HTML with the security headers: the
 //                                landing, its links and share picture on this
@@ -22,12 +25,16 @@
 //   GET /og.png                  200 PNG: that picture
 //   GET /es/                     200: the landing in Spanish
 //   GET /<unknown>               404 with the not-found page and the headers
+// prometeo:end landing
+// prometeo:begin web
 //   with the web app (apps/web):
 //   GET /app/                    200 HTML with the web app's headers: its shell
 //   GET /app/app-config.json     200 JSON; its release is --release when given
 //   GET /app/reset-password      200 with the web app's shell, at that address
 //                                (no redirect: an emailed link's token rides
 //                                in its fragment)
+// prometeo:end web
+// prometeo:begin mobile
 //   with the mobile app (apps/mobile), and no web app:
 //   GET /app/reset-password      200 with the open-in-app page, at that
 //                                address, out of search results
@@ -37,6 +44,8 @@
 //                                200 JSON claiming /app/* for the app, never a
 //                                redirect; 404 while the app's identity is not
 //                                set (a failure with --require-app-links)
+// prometeo:end mobile
+// prometeo:begin api
 //   always:
 //   GET /api/<unknown>           404 in the API's envelope with a request id:
 //                                the web server reaches the API and the API
@@ -45,7 +54,9 @@
 //                                handler (an upstream with a path would send
 //                                every call to that path)
 //   GET /api/health/ready        404: the probes stay private
+// prometeo:end api
 //
+// prometeo:begin audit
 // --platform audit: Audit Hub's panel image (apps/audit-panel) and its API
 // (apps/audit-api). Through the public URL:
 //   GET /healthz                 200: the web server serves
@@ -53,6 +64,7 @@
 //   GET /app-config.json         200 JSON; its release is --release when given
 //   GET /api/<unknown>           404 in the API's envelope with a request id
 //   GET /api/health/ready        404: the probes stay private
+// prometeo:end audit
 //
 // On the API itself (--api, from inside the platform's network: the probes
 // are not public), either platform:
@@ -60,7 +72,9 @@
 //   GET /api/health/ready        200; "degraded" (an optional dependency down)
 //                                is reported without failing
 import { parseArgs } from 'node:util';
+// prometeo:begin landing,web,mobile
 import { hasApp } from './lib/workspace.mjs';
+// prometeo:end landing,web,mobile
 
 const TIMEOUT_MS = 10_000;
 
@@ -148,8 +162,7 @@ function json(body) {
 }
 
 /**
- * The headers every page carries (deploy/web-image/nginx/*security-headers.conf,
- * apps/audit-panel/nginx/security-headers.conf).
+ * The headers every page carries (each nginx image's security-headers.conf).
  * @param {Response} response
  */
 function securityHeaders(response) {
@@ -165,6 +178,7 @@ function data(body) {
   return /** @type {Record<string, unknown>} */ (value);
 }
 
+// prometeo:begin mobile
 /**
  * A link file of the app: JSON when the app's identity is set, 404 while it
  * is not, nothing else (Apple and Google refuse a redirect).
@@ -184,7 +198,9 @@ function appLinkFile(response, body, describe) {
   }
   return describe(parse(body));
 }
+// prometeo:end mobile
 
+// prometeo:begin web,audit
 /** A single-page app's app-config.json: its release is --release when given. @param {string} body */
 function runtimeConfig(body) {
   const config = json(body);
@@ -193,6 +209,7 @@ function runtimeConfig(body) {
   }
   return `environment ${String(config.environment)}, release ${String(config.release)}`;
 }
+// prometeo:end web,audit
 
 /** What the API answers through the web server, either platform. @param {string} origin */
 async function apiThroughWebServer(origin) {

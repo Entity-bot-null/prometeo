@@ -130,11 +130,21 @@ export function chooseVersion(name, specs, crossMajor = CROSS_MAJOR) {
  */
 
 /**
- * Whether `name` stays out of the catalog for the importer `dir`.
- * @param {string} name
- * @param {string} dir
+ * Whether a package is an Expo app (it depends on `expo`): `expo install`
+ * decides the versions of its native dependencies, not the catalog.
+ * @param {Record<string, unknown>} manifest
  */
-export function keptOut(name, dir) {
+function isExpoApp(manifest) {
+  const deps = /** @type {Record<string, string> | undefined} */ (manifest['dependencies']);
+  return deps !== undefined && Object.hasOwn(deps, 'expo');
+}
+
+/**
+ * Whether `name` stays out of the catalog for the package with `manifest`.
+ * @param {string} name
+ * @param {Record<string, unknown>} manifest
+ */
+export function keptOut(name, manifest) {
   if (
     Object.keys(KEPT_OUT).some((entry) =>
       entry.endsWith('/') ? name.startsWith(entry) : name === entry,
@@ -142,7 +152,7 @@ export function keptOut(name, dir) {
   ) {
     return true;
   }
-  if (dir !== 'apps/mobile') return false;
+  if (!isExpoApp(manifest)) return false;
   return (
     MOBILE_KEPT_OUT.includes(name) ||
     name === 'expo' ||
@@ -171,7 +181,7 @@ export function sharedDependencies(importers, catalog) {
     for (const field of FIELDS) {
       const deps = /** @type {Record<string, string> | undefined} */ (manifest[field]);
       for (const [name, declared] of Object.entries(deps ?? {})) {
-        if (declared.startsWith('workspace:') || keptOut(name, dir)) continue;
+        if (declared.startsWith('workspace:') || keptOut(name, manifest)) continue;
         const spec = declared === 'catalog:' ? (catalog[name] ?? declared) : declared;
         users.set(name, [...(users.get(name) ?? []), { dir, field, spec }]);
       }
@@ -316,11 +326,13 @@ if (isCli) {
     for (const problem of problems) console.error(problem);
     if (problems.length > 0) process.exit(1);
     writeFileSync(workspaceFile, writeCatalogBlock(workspace, catalog));
-    for (const { dir, file, manifest } of importers) {
+    for (const { file, manifest } of importers) {
       for (const field of FIELDS) {
         const deps = /** @type {Record<string, string> | undefined} */ (manifest[field]);
         for (const name of Object.keys(deps ?? {})) {
-          if (deps && catalog[name] !== undefined && !keptOut(name, dir)) deps[name] = 'catalog:';
+          if (deps && catalog[name] !== undefined && !keptOut(name, manifest)) {
+            deps[name] = 'catalog:';
+          }
         }
       }
       writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);

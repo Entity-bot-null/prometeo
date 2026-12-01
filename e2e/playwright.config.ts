@@ -1,5 +1,8 @@
 import { defineConfig, devices, type PlaywrightTestConfig } from '@playwright/test';
+// prometeo:begin landing
 import { LANDING_URL } from './support/landing.js';
+// prometeo:end landing
+// prometeo:begin mobile
 import {
   TEST_APP_IDENTITY,
   WEB_IMAGE_APPS,
@@ -7,21 +10,30 @@ import {
   WEB_IMAGE_RELEASE,
   WEB_IMAGE_URL,
 } from './support/web-image.js';
+// prometeo:end mobile
 
 // The browser suites (`pnpm test:e2e` passes --config): a real browser against
 // each public surface, one suite per folder, each with the servers it needs.
 // A project keeps the suites of its apps only (docs/monorepo.md: e2e/landing,
 // e2e/web and e2e/audit go with their targets; shared helpers in
 // e2e/support/).
+// prometeo:begin landing
 //   landing    the built landing (apps/landing), on its preview server
+// prometeo:end landing
+// prometeo:begin mobile
 //   app-links  the public web image (deploy/web-image) a project without a web
 //              app gets, for what only its web server does: the open-in-app
 //              page at the mobile app's links and the files that let the
 //              phones claim them (Docker)
+// prometeo:end mobile
+// prometeo:begin web
 //   web        the built web app (apps/web) and the product API, on the API's
 //              own database (`<db>_e2e`, reseeded every run)
+// prometeo:end web
+// prometeo:begin audit
 //   audit      Audit Hub's built panel (apps/audit-panel) and API, on its own
 //              database (`audit_e2e`, reseeded every run)
+// prometeo:end audit
 // E2E_SUITES (comma-separated) runs some of them only, and starts only their
 // servers: `E2E_SUITES=landing,app-links pnpm test:e2e` (CI runs each suite
 // in a job of its own). Needs `pnpm build`, the development services for the

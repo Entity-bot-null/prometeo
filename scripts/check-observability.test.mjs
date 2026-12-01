@@ -410,13 +410,19 @@ describe('unscopedSelectors', () => {
 test('every file of observability/ belongs to the set its name starts with', () => {
   /** @type {[string, string | undefined][]} */
   const cases = [
+    // prometeo:begin api
     ['api-service.json', 'api'],
     ['api-slo.test.yaml', 'api'],
+    // prometeo:end api
+    // prometeo:begin web
     ['web-vitals.json', 'web'],
     ['web-vitals-alerts.yaml', 'web'],
+    // prometeo:end web
+    // prometeo:begin audit
     ['audit-api-service.json', 'audit-api'],
     ['audit-hub-alerts.yaml', 'audit-api'],
     ['audit-web-vitals.json', 'audit-api'],
+    // prometeo:end audit
     ['mobile.json', undefined],
   ];
   for (const [file, app] of cases) assert.equal(setOf(file)?.app, app, file);

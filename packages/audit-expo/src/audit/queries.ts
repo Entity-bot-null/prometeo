@@ -7,7 +7,7 @@ import {
 import type { AuditTransport } from './audit.ports';
 import type { AnsweredSecurityPrompt, PromptAnswer, SecurityPrompt } from './contract';
 
-// The account's security as server state (docs/MOBILE_ARCHITECTURE.md#state):
+// The account's security as server state (docs/mobile-architecture.md#state):
 // TanStack Query queries over the API's routes, cached like the app's own and
 // cleared with them at sign-out (queryClient.clear()).
 

@@ -1,0 +1,18 @@
+# TLS at the edge (docs/deploy-vps.md): Caddy obtains and renews the
+# certificate for APP_DOMAIN, Audit Hub's own host name, by itself (ports 80
+# and 443 must reach the server and the domain's DNS must point at it),
+# redirects HTTP to HTTPS and adds HSTS, the one security header the panel's
+# image leaves to the TLS proxy.
+#
+# Every path of APP_DOMAIN goes to the panel's image as it came, without a
+# redirect: the connected applications post their events to /api/ (a
+# redirect would drop or replay a POST), and the panel's addresses stay its
+# own. Never add a redir or a rewrite here; scripts/deploy-vps.test.mjs checks
+# it.
+{$APP_DOMAIN} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	# Caddy ignores any X-Forwarded-For the client sends and sets it to the
+	# address that connected (no trusted_proxies configured).
+	reverse_proxy panel:8080
+}

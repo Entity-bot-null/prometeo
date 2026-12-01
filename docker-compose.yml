@@ -1,22 +1,32 @@
 # Local development: `pnpm dev` starts PostgreSQL, Redis and Mailpit
-# (`pnpm services:up`), then the API and the landing on the host. `pnpm db:up`
-# starts PostgreSQL alone. The mobile app runs apart (`pnpm start`,
+# (`pnpm services:up`), then the apps of the repository on the host. `pnpm
+# db:up` starts PostgreSQL alone. The mobile app runs apart (`pnpm start`,
 # `pnpm android`).
 #
-# The ports are the web template's plus 10 (docs/adr/0002-pnpm-monorepo.md),
-# so both templates run on one machine at once; the project name keeps their
-# containers and volumes apart.
+# One PostgreSQL holds every database of the repository: the product API's
+# (`app`) and Audit Hub's (`audit`), with their test databases
+# (deploy/local/db-init.sh). Redis and Mailpit are shared too: each API keeps
+# its own key prefix, and every test writes to addresses of its own.
+#
+# The ports differ from the three original templates' (docs/monorepo.md#rules-every-change-follows),
+# so all can run on one machine at once; each is overridable from the root
+# .env (.env.example). The project name keeps the containers and volumes
+# apart.
 #
 # Optional, started only when asked for (docs/architecture.md):
 #   docker compose --profile observability up -d   OpenTelemetry backend + Grafana (development)
 #
-# Production-like stack built from the Dockerfiles (profile "stack"):
-# migrations, then the API behind the web server at http://localhost:8090 (the
-# landing at /, the app's links at /app/*, the API at /api).
+# Production-like stacks built from the Dockerfiles. Not deployments: no TLS,
+# local credentials, nothing published beyond loopback. They read their
+# secrets from the root .env (.env.example).
 #   docker compose --profile stack up --build
-# Reads JWT_ACCESS_SECRET from a root .env (see .env.example). Not a
-# deployment: no TLS, local credentials, nothing published beyond loopback.
-name: template-app
+#       the product: migrations, then the API behind the public web image at
+#       http://localhost:8090 (the landing at /, the web app or the mobile
+#       app's links at /app/, the API at /api)
+#   docker compose --profile audit-stack up --build
+#       Audit Hub: its migrations, then its API behind the panel's image at
+#       http://localhost:8091
+name: prometeo
 
 services:
   db:
@@ -30,9 +40,11 @@ services:
       # Local development only. Published on loopback only.
       POSTGRES_PASSWORD: app
     ports:
-      - '127.0.0.1:${DB_PORT:-5452}:5432'
+      - '127.0.0.1:${DB_PORT:-5470}:5432'
     volumes:
       - db_data:/var/lib/postgresql
+      # The other databases, created with the volume (read-only).
+      - ./deploy/local/db-init.sh:/docker-entrypoint-initdb.d/10-databases.sh:ro
     healthcheck:
       # TCP on purpose: during the first initdb the server listens on the
       # Unix socket only, which would pass a socket check and then restart.
@@ -42,12 +54,12 @@ services:
       retries: 20
       start_period: 20s
 
-  # Development mail catcher (docs/manual.md): every message the API sends
+  # Development mail catcher (docs/manual.md): every message the APIs send
   # locally lands here, nothing leaves the machine. Its web UI lists them; the
-  # integration specs and the app's end-to-end flows against the real API read
+  # integration specs and the end-to-end flows against the real APIs read
   # them through its API. Published on loopback only, and never part of a
   # deployment: it accepts mail from anyone who can reach it, without
-  # authentication or TLS, so the API refuses an SMTP server without TLS in
+  # authentication or TLS, so the APIs refuse an SMTP server without TLS in
   # production (MAIL_SMTP_URL). Messages live in memory: they are gone after
   # `docker compose down`. Chaos (MP_ENABLE_CHAOS) only arms Mailpit's API to
   # inject SMTP errors on demand (the outbox specs do, then disarm it).
@@ -59,14 +71,79 @@ services:
       MP_ENABLE_CHAOS: 'true'
       MP_SMTP_DISABLE_RDNS: 'true'
     ports:
-      - '127.0.0.1:${MAILPIT_SMTP_PORT:-1045}:1025'
-      - '127.0.0.1:${MAILPIT_UI_PORT:-8045}:8025'
+      - '127.0.0.1:${MAILPIT_SMTP_PORT:-1070}:1025'
+      - '127.0.0.1:${MAILPIT_UI_PORT:-8070}:8025'
     healthcheck:
       test: ['CMD', '/mailpit', 'readyz']
       interval: 5s
       timeout: 3s
       retries: 20
       start_period: 5s
+
+  # Redis for shared rate limits, cache, locks and idempotency
+  # (docs/architecture.md#redis), started with the database, as in a
+  # deployment. The applications still run without it (they degrade), so the
+  # adapters' fallbacks keep their tests. Secure defaults: a password
+  # (REDIS_PASSWORD in the root .env; "app" when unset, local development only,
+  # like the database's), published on loopback only and on 6470, not Redis's
+  # 6379, so it does not collide with a Redis installed on the machine. It runs
+  # as the redis user, keeps its data (AOF, fsync every second) and evicts only
+  # keys that have a TTL when full: every key the template writes has one, so
+  # future keys without a TTL (queues) are never dropped. `exec` makes
+  # redis-server PID 1: SIGTERM reaches it and it saves before exiting.
+  redis:
+    image: redis:8-alpine@sha256:71885d8cc6e42f2bc0aa2eb853bfc4be200b5108a46ac50e117ae1df0531fb80
+    restart: unless-stopped
+    user: redis
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-app}
+    command:
+      - sh
+      - -c
+      - |
+        test -n "$$REDIS_PASSWORD" || { echo 'REDIS_PASSWORD is empty: set it in the root .env (openssl rand -hex 24)' >&2; exit 1; }
+        printf 'requirepass %s\n' "$$REDIS_PASSWORD" > /tmp/redis.conf
+        exec redis-server /tmp/redis.conf --appendonly yes --appendfsync everysec --maxmemory 256mb --maxmemory-policy volatile-lru
+    ports:
+      - '127.0.0.1:${REDIS_PORT:-6470}:6379'
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      # The password reaches redis-cli through its environment, not its arguments.
+      test: ['CMD-SHELL', 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    stop_grace_period: 10s
+
+  # Optional, development only: an OpenTelemetry backend on this machine
+  # (collector, Prometheus, Tempo, Loki and Grafana in one image), to see the
+  # APIs' traces and metrics before choosing a provider. Then, in each API's
+  # .env: OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4378, and Grafana at
+  # http://localhost:3072 (anonymous admin: loopback only, never deploy this
+  # service). docs/observability.md#local-backend.
+  otel-lgtm:
+    profiles: [observability]
+    image: grafana/otel-lgtm:0.39.0@sha256:4c8056c9c05fcb3c8fd93800e85334bfd79b4d0271b47a54a121a64af41fe1fe
+    ports:
+      - '127.0.0.1:${OTLP_HTTP_PORT:-4378}:4318'
+      - '127.0.0.1:${GRAFANA_PORT:-3072}:3000'
+      - '127.0.0.1:${PROMETHEUS_PORT:-9170}:9090'
+    # Every dashboard and alert rule of observability/ (the product's and
+    # Audit Hub's), read-only: Grafana shows the dashboards in the folder
+    # "Application", Prometheus evaluates the rules
+    # (docs/observability.md#dashboards-and-alerts-as-code).
+    volumes:
+      - ./observability/prometheus/prometheus.yaml:/otel-lgtm/prometheus.yaml:ro
+      - ./observability/prometheus/rules:/otel-lgtm/rules:ro
+      - ./observability/grafana/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/application.yaml:ro
+      - ./observability/grafana/dashboards:/otel-lgtm/application-dashboards:ro
+
+  # prometeo:begin api
+  # ---- The product, production-like (profile "stack") ----------------------
+  # Reads JWT_ACCESS_SECRET from the root .env: the API refuses to boot
+  # without it.
 
   migrate:
     profiles: [stack]
@@ -95,23 +172,29 @@ services:
       # Empty when unset: the API then refuses to boot and names the variable.
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-}
       APP_ENVIRONMENT: stack
-      # Redis below, as in a deployment: shared rate limits, cache, locks and
+      # Redis above, as in a deployment: shared rate limits, cache, locks and
       # idempotency, and a readiness that fails without it. STACK_REDIS_URL
       # points the stack at another Redis.
       REDIS_URL: ${STACK_REDIS_URL:-redis://:${REDIS_PASSWORD:-app}@redis:6379}
+      REDIS_KEY_PREFIX: 'app:'
       RATE_LIMIT_STORE: ${STACK_RATE_LIMIT_STORE:-redis}
       CACHE_STORE: ${STACK_CACHE_STORE:-redis}
       REDIS_REQUIRED: 'true'
+      OTEL_SERVICE_NAME: api
+      # prometeo:end api
+      # prometeo:begin mobile
       # The oldest app versions the API serves (semver; unset: any).
       MOBILE_MIN_VERSION_IOS: ${STACK_MOBILE_MIN_VERSION_IOS:-}
       MOBILE_MIN_VERSION_ANDROID: ${STACK_MOBILE_MIN_VERSION_ANDROID:-}
+      # Push notifications to a phone with a build that points at the stack.
+      PUSH_ENABLED: ${STACK_PUSH_ENABLED:-false}
+      EXPO_ACCESS_TOKEN: ${STACK_EXPO_ACCESS_TOKEN:-}
+      # prometeo:end mobile
+      # prometeo:begin api
       # Optional integrations, off unless set in the root .env (.env.example):
       # with the observability profile, STACK_OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-lgtm:4318.
       SENTRY_DSN: ${STACK_SENTRY_DSN:-}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${STACK_OTEL_EXPORTER_OTLP_ENDPOINT:-}
-      # Push notifications to a phone with a build that points at the stack.
-      PUSH_ENABLED: ${STACK_PUSH_ENABLED:-false}
-      EXPO_ACCESS_TOKEN: ${STACK_EXPO_ACCESS_TOKEN:-}
     depends_on:
       db:
         condition: service_healthy
@@ -119,90 +202,120 @@ services:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
+  # prometeo:end api
 
-  # The web image (apps/landing/Dockerfile): the landing, the app's links and
-  # their files, and /api forwarded to the API above. The app's identity for
-  # those files comes from the root .env when set (STACK_APPLE_TEAM_ID...);
-  # without it they answer 404, as an unconfigured deployment does.
+  # prometeo:begin landing,web
+  # The public web image (deploy/web-image/Dockerfile): whichever of the
+  # landing, the web app and the mobile app's links the repository holds, and
+  # /api forwarded to the API above.
   web:
     profiles: [stack]
     build:
       context: .
-      dockerfile: apps/landing/Dockerfile
+      dockerfile: deploy/web-image/Dockerfile
       args:
         APP_RELEASE: ${APP_RELEASE:-local}
     environment:
       API_UPSTREAM: http://api:3000
       # The address the stack is opened at: the landing's absolute links.
       APP_ORIGIN: http://localhost:${STACK_PORT:-8090}
+      # prometeo:end landing,web
+      # prometeo:begin web
+      APP_ENVIRONMENT: stack
+      WEB_SENTRY_DSN: ${STACK_WEB_SENTRY_DSN:-}
+      # prometeo:end web
+      # prometeo:begin mobile
+      # The mobile app's identity for the link files, from the root .env when
+      # set; without it they answer 404, as an unconfigured deployment does.
       APPLE_TEAM_ID: ${STACK_APPLE_TEAM_ID:-}
       IOS_BUNDLE_ID: ${STACK_IOS_BUNDLE_ID:-}
       ANDROID_PACKAGE: ${STACK_ANDROID_PACKAGE:-}
       ANDROID_SHA256_CERT_FINGERPRINTS: ${STACK_ANDROID_SHA256_CERT_FINGERPRINTS:-}
+      # prometeo:end mobile
+      # prometeo:begin landing,web
     ports:
       - '127.0.0.1:${STACK_PORT:-8090}:8080'
     depends_on:
       api:
         condition: service_healthy
+  # prometeo:end landing,web
 
-  # Redis for shared rate limits, cache, locks and idempotency
-  # (docs/architecture.md#redis), started with the database, as in a
-  # deployment. The application still runs without it (it degrades), so the
-  # adapters' fallbacks keep their tests. Secure defaults: a password
-  # (REDIS_PASSWORD in the root .env; "app" when unset, local development only,
-  # like the database's), published on loopback only and on 6399, not Redis's
-  # 6379, so it does not collide with a Redis installed on the machine. It runs
-  # as the redis user, keeps its data (AOF, fsync every second) and evicts only
-  # keys that have a TTL when full: every key the template writes has one, so
-  # future keys without a TTL (queues) are never dropped. `exec` makes
-  # redis-server PID 1: SIGTERM reaches it and it saves before exiting.
-  redis:
-    image: redis:8-alpine@sha256:71885d8cc6e42f2bc0aa2eb853bfc4be200b5108a46ac50e117ae1df0531fb80
-    restart: unless-stopped
-    user: redis
+  # prometeo:begin audit
+  # ---- Audit Hub, production-like (profile "audit-stack") ------------------
+  # Its own database (`audit`, on the server above), its own secrets from the
+  # root .env (AUDIT_JWT_ACCESS_SECRET, AUDIT_SECRETS_KEY, AUDIT_INTEGRITY_KEY:
+  # the API refuses to boot without them), its own Redis key prefix.
+
+  audit-migrate:
+    profiles: [audit-stack]
+    build:
+      context: .
+      dockerfile: apps/audit-api/Dockerfile
+      target: migrate
     environment:
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-app}
-    command:
-      - sh
-      - -c
-      - |
-        test -n "$$REDIS_PASSWORD" || { echo 'REDIS_PASSWORD is empty: set it in the root .env (openssl rand -hex 24)' >&2; exit 1; }
-        printf 'requirepass %s\n' "$$REDIS_PASSWORD" > /tmp/redis.conf
-        exec redis-server /tmp/redis.conf --appendonly yes --appendfsync everysec --maxmemory 256mb --maxmemory-policy volatile-lru
-    ports:
-      - '127.0.0.1:${REDIS_PORT:-6399}:6379'
-    volumes:
-      - redis_data:/data
-    healthcheck:
-      # The password reaches redis-cli through its environment, not its arguments.
-      test: ['CMD-SHELL', 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
-      interval: 5s
-      timeout: 3s
-      retries: 20
-      start_period: 5s
-    stop_grace_period: 10s
+      DATABASE_URL: postgresql://app:app@db:5432/audit
+    depends_on:
+      db:
+        condition: service_healthy
 
-  # Optional, development only: an OpenTelemetry backend on this machine
-  # (collector, Prometheus, Tempo, Loki and Grafana in one image), to see the
-  # API's traces and metrics before choosing a provider. Then, in
-  # apps/api/.env: OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4328, and
-  # Grafana at http://localhost:3011 (anonymous admin: loopback only, never
-  # deploy this service). docs/observability.md#local-backend.
-  otel-lgtm:
-    profiles: [observability]
-    image: grafana/otel-lgtm:0.39.0@sha256:4c8056c9c05fcb3c8fd93800e85334bfd79b4d0271b47a54a121a64af41fe1fe
+  audit-api:
+    profiles: [audit-stack]
+    build:
+      context: .
+      dockerfile: apps/audit-api/Dockerfile
+      args:
+        APP_RELEASE: ${APP_RELEASE:-local}
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://app:app@db:5432/audit
+      # One proxy hop: the panel's container, which replaces X-Forwarded-For.
+      TRUST_PROXY: '1'
+      # Empty when unset: the API then refuses to boot and names the variable.
+      JWT_ACCESS_SECRET: ${AUDIT_JWT_ACCESS_SECRET:-}
+      # Encrypts Audit Hub's stored secrets (docs/audit/adr); required like the one above.
+      AUDIT_SECRETS_KEY: ${AUDIT_SECRETS_KEY:-}
+      # Signs the audit log's integrity seals (docs/audit/adr); required like the ones above.
+      AUDIT_INTEGRITY_KEY: ${AUDIT_INTEGRITY_KEY:-}
+      APP_ENVIRONMENT: stack
+      # The Redis above, under its own prefix; AUDIT_STACK_REDIS_URL points
+      # the stack at another Redis, AUDIT_STACK_RATE_LIMIT_STORE=memory and
+      # AUDIT_STACK_CACHE_STORE=memory at the in-process stores.
+      REDIS_URL: ${AUDIT_STACK_REDIS_URL:-redis://:${REDIS_PASSWORD:-app}@redis:6379}
+      REDIS_KEY_PREFIX: 'audit:'
+      RATE_LIMIT_STORE: ${AUDIT_STACK_RATE_LIMIT_STORE:-redis}
+      CACHE_STORE: ${AUDIT_STACK_CACHE_STORE:-redis}
+      OTEL_SERVICE_NAME: audit-api
+      # Optional integrations, off unless set in the root .env (.env.example):
+      # with the observability profile, AUDIT_STACK_OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-lgtm:4318.
+      SENTRY_DSN: ${AUDIT_STACK_SENTRY_DSN:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${AUDIT_STACK_OTEL_EXPORTER_OTLP_ENDPOINT:-}
+    depends_on:
+      db:
+        condition: service_healthy
+      audit-migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  # Audit Hub's panel image (apps/audit-panel/Dockerfile), with /api forwarded
+  # to Audit Hub's API above.
+  audit-panel:
+    profiles: [audit-stack]
+    build:
+      context: .
+      dockerfile: apps/audit-panel/Dockerfile
+      args:
+        APP_RELEASE: ${APP_RELEASE:-local}
+    environment:
+      API_UPSTREAM: http://audit-api:3000
+      APP_ENVIRONMENT: stack
+      WEB_SENTRY_DSN: ${AUDIT_STACK_WEB_SENTRY_DSN:-}
     ports:
-      - '127.0.0.1:${OTLP_HTTP_PORT:-4328}:4318'
-      - '127.0.0.1:${GRAFANA_PORT:-3011}:3000'
-      - '127.0.0.1:${PROMETHEUS_PORT:-9100}:9090'
-    # The dashboards and alert rules of observability/, read-only: Grafana
-    # shows them in the folder "Application", Prometheus evaluates the rules
-    # (docs/observability.md#dashboards-and-alerts-as-code).
-    volumes:
-      - ./observability/prometheus/prometheus.yaml:/otel-lgtm/prometheus.yaml:ro
-      - ./observability/prometheus/rules:/otel-lgtm/rules:ro
-      - ./observability/grafana/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/application.yaml:ro
-      - ./observability/grafana/dashboards:/otel-lgtm/application-dashboards:ro
+      - '127.0.0.1:${AUDIT_STACK_PORT:-8091}:8080'
+    depends_on:
+      audit-api:
+        condition: service_healthy
+  # prometeo:end audit
 
 volumes:
   db_data:

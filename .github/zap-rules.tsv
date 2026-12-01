@@ -1,3 +1,7 @@
+# OWASP ZAP rule levels of the product's surface (the public web image and the
+# product API: .github/workflows/dast.yml): id, FAIL/WARN/IGNORE, (why). ZAP
+# skips lines that start with #, and a later line for the same rule replaces
+# an earlier one. Audit Hub's surface has its own: zap-rules-audit.tsv.
 10020	FAIL	(Missing Anti-clickjacking Header: X-Frame-Options or CSP frame-ancestors)
 10021	FAIL	(X-Content-Type-Options Header Missing)
 10038	FAIL	(Content Security Policy Header Not Set)
@@ -20,7 +24,10 @@
 10106	WARN	(HTTP Only Site: the local stack is plain HTTP; TLS is the edge's, deploy/vps/Caddyfile)
 100000	WARN	(A Server Error response code: the stack runs without email, so password recovery answers its documented 503)
 100001	WARN	(Unexpected Content-Type: the API scan also requests the landing's pages, answered as HTML by design)
-10010	FAIL	(Cookie No HttpOnly Flag: nothing sets a cookie; sessions are tokens the app keeps, docs/adr/0007-mobile-sessions-with-refresh-tokens-in-the-body.md)
+10010	FAIL	(Cookie No HttpOnly Flag: the mobile app's sessions are tokens it keeps, docs/adr/0007-mobile-sessions-with-refresh-tokens-in-the-body.md; with the web app, the next line replaces this one)
+# prometeo:begin web
+10010	WARN	(Cookie No HttpOnly Flag: the web app's has_session cookie is readable on purpose, docs/security.md; read after the line above, it replaces it)
+# prometeo:end web
 10096	IGNORE	(Timestamp Disclosure: hashed asset names and epoch-like numbers in the stylesheets)
 10027	WARN	(Information Disclosure - Suspicious Comments: the landing ships no JavaScript; a comment in its HTML is worth a look)
 10109	IGNORE	(Modern Web Application: informational)

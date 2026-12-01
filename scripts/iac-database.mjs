@@ -1,5 +1,6 @@
-// `pnpm iac:database`: creates the application's database roles and the
-// database `app` on the managed PostgreSQL that infra/terraform/digitalocean
+// `pnpm iac:database`: creates the application's database roles and its
+// database (Terraform's database_name: `app` for the product, `audit` for
+// Audit Hub) on the managed PostgreSQL that infra/terraform/digitalocean
 // provisioned (docs/deploy-vps.md#provision-with-terraform-digitalocean), by
 // running infra/terraform/digitalocean/database/roles.sql on the server, the
 // only machine the database accepts. Run it from the repository root, with
@@ -48,20 +49,34 @@ export function scramSha256Verifier(
   return `SCRAM-SHA-256$${iterations}:${salt.toString('base64')}$${storedKey.toString('base64')}:${serverKey.toString('base64')}`;
 }
 
+/** A database name roles.sql may create: lowercase, as Terraform's database_name allows. */
+const DATABASE_NAME = /^[a-z][a-z0-9_]{0,30}$/;
+
 /**
- * The psql input that applies roles.sql: the two verifiers as the variables
- * the script reads, then the script.
- * @param {{ migratorPassword: string; runtimePassword: string; sql?: string }} input
+ * The psql input that applies roles.sql: the two verifiers and the
+ * database's name as the variables the script reads, then the script.
+ * @param {{
+ *   migratorPassword: string;
+ *   runtimePassword: string;
+ *   databaseName?: string;
+ *   sql?: string;
+ * }} input
  */
 export function rolesScript({
   migratorPassword,
   runtimePassword,
+  databaseName = 'app',
   sql = readFileSync(ROLES_SQL, 'utf8'),
 }) {
-  // Base64, digits, $ and : only: nothing to escape inside psql's quotes.
+  if (!DATABASE_NAME.test(databaseName)) {
+    throw new Error(`Not a database name roles.sql may create: ${databaseName}`);
+  }
+  // Base64, digits, $ and : only, and a plain identifier: nothing to escape
+  // inside psql's quotes.
   return [
     `\\set migrator_password '${scramSha256Verifier(migratorPassword)}'`,
     `\\set runtime_password '${scramSha256Verifier(runtimePassword)}'`,
+    `\\set database_name '${databaseName}'`,
     sql,
   ].join('\n');
 }
@@ -83,6 +98,8 @@ export function connection(outputs) {
     return entry.value;
   };
   const admin = new URL(value('database_admin_url'));
+  const migrator = new URL(value('database_migrator_url'));
+  const runtime = new URL(value('database_runtime_url'));
   const ssh = value('ssh_admin');
   const settings = {
     ssh,
@@ -90,16 +107,24 @@ export function connection(outputs) {
     port: admin.port || '5432',
     user: decodeURIComponent(admin.username),
     database: admin.pathname.replace(/^\//, ''),
+    // The application's database: the one both roles' connection strings name.
+    databaseName: migrator.pathname.replace(/^\//, ''),
     adminPassword: decodeURIComponent(admin.password),
-    migratorPassword: decodeURIComponent(new URL(value('database_migrator_url')).password),
-    runtimePassword: decodeURIComponent(new URL(value('database_runtime_url')).password),
+    migratorPassword: decodeURIComponent(migrator.password),
+    runtimePassword: decodeURIComponent(runtime.password),
   };
+  if (runtime.pathname !== migrator.pathname) {
+    throw new Error(
+      'The migrator and runtime connection strings of the Terraform outputs name different databases.',
+    );
+  }
   const plain = {
     ssh: /^[a-z_][a-z0-9_-]*@[0-9.]+$/,
     host: /^[a-z0-9.-]+$/,
     port: /^[0-9]{1,5}$/,
     user: /^[a-z_][a-z0-9_]*$/,
     database: /^[a-z_][a-z0-9_]*$/,
+    databaseName: DATABASE_NAME,
   };
   for (const [key, pattern] of Object.entries(plain)) {
     const field = /** @type {keyof typeof plain} */ (key);
@@ -176,6 +201,6 @@ if (isCli) {
     process.exit(1);
   }
   console.log(
-    'Done: the database app (owner app_migrator) and the role app_runtime. Their connection strings: terraform output -raw database_migrator_url / database_runtime_url.',
+    `Done: the database ${settings.databaseName} (owner app_migrator) and the role app_runtime. Their connection strings: terraform output -raw database_migrator_url / database_runtime_url.`,
   );
 }

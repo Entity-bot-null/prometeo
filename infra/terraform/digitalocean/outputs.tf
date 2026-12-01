@@ -31,6 +31,7 @@ output "github_environment_variables" {
   description = "The variables of this environment in GitHub (Settings, Environments): docs/deploy-vps.md#7-github-settings."
   value = {
     DEPLOY_HOST = var.domain
+    DEPLOY_PATH = var.deploy_path
     PUBLIC_URL  = "https://${var.domain}"
   }
 }
@@ -52,13 +53,13 @@ output "database_admin_url" {
 }
 
 output "database_migrator_url" {
-  description = "DATABASE_URL of /srv/app/migrate.env: the app_migrator role, over the private network, TLS required."
+  description = "DATABASE_URL of migrate.env in deploy_path: the app_migrator role, over the private network, TLS required."
   value       = local.database_url.app_migrator
   sensitive   = true
 }
 
 output "database_runtime_url" {
-  description = "DATABASE_URL of /srv/app/api.env: the app_runtime role, over the private network, TLS required."
+  description = "DATABASE_URL of api.env in deploy_path: the app_runtime role, over the private network, TLS required."
   value       = local.database_url.app_runtime
   sensitive   = true
 }

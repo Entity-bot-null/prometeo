@@ -1,6 +1,7 @@
-# The built SPA, plus /api forwarded to the API, so the browser sees a single
-# origin. ${API_UPSTREAM} and the other ${...} below are substituted when the
-# container starts (templates of the official nginx image), after
+# Audit Hub's panel image (apps/audit-panel/Dockerfile): the built SPA, plus
+# /api forwarded to Audit Hub's API (apps/audit-api), so the browser sees a
+# single origin. ${API_UPSTREAM} and the other ${...} below are substituted
+# when the container starts (templates of the official nginx image), after
 # 18-validate-runtime-config.sh checked them; nginx's own $variables are left
 # alone.
 
@@ -32,6 +33,10 @@ server {
     root /usr/share/nginx/html;
     server_tokens off;
     access_log /var/log/nginx/access.log app;
+    # Redirects name a path, never an address built from this request: the
+    # browser resolves it against the address it used. An absolute one would
+    # carry this container's port (8080) and the Host header a client chose.
+    absolute_redirect off;
 
     location = /healthz {
         access_log off;
@@ -39,7 +44,8 @@ server {
         return 200 "ok\n";
     }
 
-    # Deployment settings the app reads at runtime (src/monitoring/runtimeConfig.ts):
+    # Deployment settings the app reads at runtime
+    # (apps/audit-panel/src/monitoring/runtimeConfig.ts):
     # one image, many environments. Public, like the bundle: never a secret.
     location = /app-config.json {
         include /etc/nginx/snippets/security-headers.conf;
@@ -53,11 +59,13 @@ server {
     location ^~ /api/ {
         # The API's probes are for the orchestrator, which reaches the API
         # directly; from outside, this server's /healthz answers. In any
-        # letter case: the API matches routes case-insensitively.
+        # letter case: the API matches routes case-insensitively. Answered
+        # like an unknown route of the API: its JSON envelope.
         location ~* ^/api/health/ {
-            # nginx's own 404 page is HTML: it gets the headers too.
             include /etc/nginx/snippets/security-headers.conf;
-            return 404;
+            add_header Cache-Control "no-store" always;
+            default_type application/json;
+            return 404 '{"data":null,"message":"Not found"}';
         }
 
         # Through a variable, so the resolver above is used on every request.

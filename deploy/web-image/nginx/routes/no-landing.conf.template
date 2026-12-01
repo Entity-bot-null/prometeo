@@ -1,0 +1,12 @@
+# Without a landing (apps/landing): staged by stage.sh when apps/landing does
+# not exist. The site's root leads to the web app (routes/web.conf); any
+# other address the routes leave answers 404, with the security headers.
+location = / {
+    include /etc/nginx/snippets/security-headers.conf;
+    return 302 /app/;
+}
+
+location / {
+    include /etc/nginx/snippets/security-headers.conf;
+    return 404;
+}

@@ -108,6 +108,11 @@ run "server_matches_the_guide" {
   }
 
   assert {
+    condition     = output.github_environment_variables.DEPLOY_PATH == "/srv/app"
+    error_message = "The product's server keeps its files in /srv/app, the Deploy workflow's default DEPLOY_PATH."
+  }
+
+  assert {
     condition = alltrue([
       for setting in ["PermitRootLogin no", "PasswordAuthentication no", "KbdInteractiveAuthentication no", "AllowUsers ${var.admin_username} deploy"] :
       strcontains(one([for file in yamldecode(digitalocean_droplet.app.user_data).write_files : file.content if file.path == "/etc/ssh/sshd_config.d/10-hardening.conf"]), setting)
@@ -178,6 +183,89 @@ run "server_matches_the_guide" {
     )
     error_message = "The uptime check, its alerts and the six resource alerts must target this environment."
   }
+}
+
+# Audit Hub's server (deploy/audit-vps): the same module, its own folder and
+# database.
+run "audit_hub_server" {
+  command = apply
+  # Its own state: in the product's, the server above exists already, and its
+  # user data is never changed in place (main.tf, ignore_changes).
+  state_key = "audit_hub"
+
+  variables {
+    project_name  = "acme-audit-hub"
+    domain        = "audit.staging.example.com"
+    deploy_path   = "/srv/audit-hub"
+    database_name = "audit"
+  }
+
+  assert {
+    condition = (
+      strcontains(yamldecode(digitalocean_droplet.app.user_data).runcmd[0], "install -d -m 755 -o deploy -g deploy /srv/audit-hub\n") &&
+      !strcontains(yamldecode(digitalocean_droplet.app.user_data).runcmd[0], "/srv/app")
+    )
+    error_message = "runcmd must give the deploy user deploy_path, and no other folder."
+  }
+
+  assert {
+    condition = (
+      startswith(output.database_migrator_url, "postgresql://app_migrator:") &&
+      endswith(output.database_migrator_url, "/audit?sslmode=require&uselibpqcompat=true") &&
+      startswith(output.database_runtime_url, "postgresql://app_runtime:") &&
+      endswith(output.database_runtime_url, "/audit?sslmode=require&uselibpqcompat=true")
+    )
+    error_message = "The connection strings must name database_name, with the roles Audit Hub's migrations name."
+  }
+
+  assert {
+    condition = (
+      output.github_environment_variables.DEPLOY_PATH == "/srv/audit-hub" &&
+      output.github_environment_variables.DEPLOY_HOST == "audit.staging.example.com" &&
+      output.github_environment_variables.PUBLIC_URL == "https://audit.staging.example.com"
+    )
+    error_message = "The GitHub environment's variables must name Audit Hub's host, URL and folder."
+  }
+}
+
+run "refuses_a_deploy_path_outside_srv" {
+  command = plan
+
+  variables {
+    deploy_path = "/home/deploy/app"
+  }
+
+  expect_failures = [var.deploy_path]
+}
+
+run "refuses_a_deploy_path_with_shell_characters" {
+  command = plan
+
+  variables {
+    deploy_path = "/srv/app; reboot"
+  }
+
+  expect_failures = [var.deploy_path]
+}
+
+run "refuses_a_reserved_database_name" {
+  command = plan
+
+  variables {
+    database_name = "defaultdb"
+  }
+
+  expect_failures = [var.database_name]
+}
+
+run "refuses_a_database_name_that_needs_quoting" {
+  command = plan
+
+  variables {
+    database_name = "Audit-Hub"
+  }
+
+  expect_failures = [var.database_name]
 }
 
 run "dns_left_to_the_provider" {

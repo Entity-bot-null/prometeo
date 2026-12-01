@@ -1,0 +1,56 @@
+name: Deploy Audit Hub
+run-name: Deploy Audit Hub ${{ inputs.ref }} to audit-${{ inputs.environment }}
+
+# Audit Hub's deployment (docs/ci-cd.md#deployment): its API
+# (apps/audit-api), its migration job and its panel's image
+# (apps/audit-panel), to Audit Hub's own server (deploy/audit-vps,
+# docs/deploy-vps.md) or the platform its release job is written for. An
+# independent platform: its own GitHub environments (audit-staging and
+# audit-production, each with its own reviewers, DEPLOY_HOST, PUBLIC_URL,
+# DEPLOY_SSH_KEY and DEPLOY_KNOWN_HOSTS), its own server and database, its
+# own images. The work is the reusable deploy-server.yml, as for the
+# product (deploy.yml). Set the repository variable AUDIT_DEPLOY_TARGET=vps
+# for the reference target (DEPLOY_TARGET when it is unset). A rollback is a
+# deployment of an earlier commit or release tag.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment (audit-staging or audit-production)
+        type: choice
+        options: [staging, production]
+        required: true
+      ref:
+        description: What to deploy, on main (branch, release tag or commit SHA)
+        type: string
+        required: true
+        default: main
+
+concurrency:
+  group: deploy-audit-${{ inputs.environment }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Audit Hub
+    uses: ./.github/workflows/deploy-server.yml
+    permissions:
+      contents: read
+      actions: read # the image records of earlier runs
+      packages: write # push the images to ghcr.io with this run's token
+    with:
+      environment: audit-${{ inputs.environment }}
+      ref: ${{ inputs.ref }}
+      deploy-target: ${{ vars.AUDIT_DEPLOY_TARGET || vars.DEPLOY_TARGET }}
+      # The order deploy/audit-vps/deploy.sh takes: the API, its migration
+      # job, the panel's web server.
+      images: >-
+        [{"image": "audit-api", "dockerfile": "apps/audit-api/Dockerfile", "target": "runtime"},
+        {"image": "audit-api-migrate", "dockerfile": "apps/audit-api/Dockerfile", "target": "migrate"},
+        {"image": "audit-panel", "dockerfile": "apps/audit-panel/Dockerfile", "target": "runtime"}]
+      deploy-dir: deploy/audit-vps
+      default-deploy-path: /srv/audit-hub
+      smoke-platform: audit

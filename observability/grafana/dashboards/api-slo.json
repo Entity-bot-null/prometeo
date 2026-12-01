@@ -2,7 +2,7 @@
   "uid": "app-slo",
   "title": "API SLOs",
   "description": "Availability and latency SLOs of the API: SLI, error budget and burn rates over the windows the alerts use (docs/alerting.md#slis-and-slos).",
-  "tags": ["application", "api", "slo"],
+  "tags": ["application", "product", "api", "slo"],
   "editable": true,
   "graphTooltip": 1,
   "timezone": "browser",
@@ -16,8 +16,8 @@
   "links": [
     {
       "type": "dashboards",
-      "title": "Application dashboards",
-      "tags": ["application"],
+      "title": "Product dashboards",
+      "tags": ["product"],
       "asDropdown": false,
       "includeVars": true,
       "keepTime": true,
@@ -66,10 +66,10 @@
         },
         "query": {
           "qryType": 1,
-          "query": "label_values(slo:sli_error:ratio_rate5m, job)",
+          "query": "label_values(slo:sli_error:ratio_rate5m{job=\"api\"}, job)",
           "refId": "PrometheusVariableQueryEditor-VariableQuery"
         },
-        "definition": "label_values(slo:sli_error:ratio_rate5m, job)",
+        "definition": "label_values(slo:sli_error:ratio_rate5m{job=\"api\"}, job)",
         "current": {},
         "hide": 0,
         "refresh": 2,

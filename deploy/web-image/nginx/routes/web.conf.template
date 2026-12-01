@@ -1,0 +1,62 @@
+# The web app (apps/web), a single-page app built with its base at /app/.
+# Staged by stage.sh when apps/web exists. It serves every /app/* address,
+# the app's links included: a phone with the mobile app installed opens those
+# links in it (routes/app-links.conf), any browser gets this app.
+
+location = /app {
+    include /etc/nginx/snippets/spa-security-headers.conf;
+    return 301 /app/$is_args$args;
+}
+
+location ^~ /app/ {
+    # Deployment settings the app reads at runtime
+    # (apps/web/src/monitoring/runtimeConfig.ts): one image, many
+    # environments. Public, like the bundle: never a secret.
+    location = /app/app-config.json {
+        include /etc/nginx/snippets/spa-security-headers.conf;
+        add_header Cache-Control "no-store" always;
+        default_type application/json;
+        return 200 '{"environment":"${APP_ENVIRONMENT}","release":"${APP_RELEASE}","sentryDsn":"${WEB_SENTRY_DSN}","sentrySampleRate":"${WEB_SENTRY_SAMPLE_RATE}","webVitalsSampleRate":"${WEB_VITALS_SAMPLE_RATE}"}';
+    }
+
+    # Hashed build output: immutable, cached for a year. ^~ keeps the regex
+    # location below from taking these requests. Not on errors (no `always`):
+    # a 404 for an asset must never be cached for a year.
+    location ^~ /app/assets/ {
+        include /etc/nginx/snippets/spa-security-headers.conf;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        try_files $uri =404;
+    }
+
+    # A path that looks like a file must exist: never answer index.html for
+    # a missing asset. The extension must start with a letter, so a route
+    # such as /app/releases/v1.2 still reaches the app.
+    location ~* "\.[a-z][a-z0-9]{1,9}$" {
+        include /etc/nginx/snippets/spa-security-headers.conf;
+        try_files $uri =404;
+    }
+
+    # The app's entry point, always revalidated so a deployment is picked up
+    # at once. Exact match: it wins over the regex location above, also when
+    # reached through the fallback below.
+    location = /app/index.html {
+        include /etc/nginx/snippets/spa-security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+    }
+
+    # Every other path under /app/ is a client-side route, answered with the
+    # entry point.
+    include /etc/nginx/snippets/spa-security-headers.conf;
+    add_header Cache-Control "no-cache" always;
+    try_files $uri /app/index.html;
+}
+
+# Links sent before the app moved under /app/ keep working: the screens
+# emails link to redirect there, the query string kept (the token rides in
+# the fragment, which browsers keep across a redirect). The longest-lived of
+# those links, an invitation, works for 7 days; a project that never served
+# the app at the root can delete this location.
+location ~ "^/(sign-in|forgot-password|reset-password|accept-invitation|confirm-sign-up|confirm-email-change|revert-email-change)/?$" {
+    include /etc/nginx/snippets/spa-security-headers.conf;
+    return 301 /app/$1$is_args$args;
+}

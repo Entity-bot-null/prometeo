@@ -16,7 +16,7 @@
 // --log writes one line per request to that file instead of the terminal.
 //
 //   E2E_PROXY_PORT=4010                 port (127.0.0.1 only)
-//   E2E_API_URL=http://127.0.0.1:3010   the API it passes requests to
+//   E2E_API_URL=http://127.0.0.1:3070   the API it passes requests to
 //
 // Control endpoints, for the flows (.maestro/scripts/e2e-proxy.js) and for
 // curl -X POST; never sent to the API, not in the contract:
@@ -362,7 +362,7 @@ export function parseArgs(args) {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const { logFile, command } = parseArgs(process.argv.slice(2));
   const port = Number(process.env.E2E_PROXY_PORT ?? 4010);
-  const apiUrl = process.env.E2E_API_URL ?? 'http://127.0.0.1:3010';
+  const apiUrl = process.env.E2E_API_URL ?? 'http://127.0.0.1:3070';
   if (logFile !== undefined) mkdirSync(dirname(logFile), { recursive: true });
   const log =
     logFile === undefined

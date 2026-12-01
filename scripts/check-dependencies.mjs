@@ -44,7 +44,7 @@ const problems = [];
 // --- Sources ---------------------------------------------------------------
 
 const lockfile = readFileSync(new URL('../pnpm-lock.yaml', import.meta.url), 'utf8');
-/** The folders of the workspace's own packages (apps/api, packages/eslint-config, ...). */
+/** The folders of the workspace's own packages (apps/<name>, packages/<name>). */
 const workspaceDirs = new Set(workspacePackages().map((pkg) => pkg.dir));
 /** @type {string | undefined} */
 let current;
@@ -55,7 +55,7 @@ let checked = 0;
 const locked = new Set();
 for (const line of lockfile.split('\n')) {
   // Package keys sit at two spaces of indentation: "  name@version:", and so
-  // do the importers' folders ("  apps/api:", "  .:").
+  // do the importers' folders ("  apps/<name>:", "  .:").
   const key = /^ {2}'?([^\s'][^']*?)'?:\s*$/.exec(line);
   if (key?.[1] !== undefined) {
     current = key[1];

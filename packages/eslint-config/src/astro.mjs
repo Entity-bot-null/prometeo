@@ -1,4 +1,4 @@
-// An Astro site with Tailwind CSS (apps/landing): components rendered to HTML
+// An Astro site with Tailwind CSS (the landing app): components rendered to HTML
 // at build time in Node.js. Their markup is checked for accessibility (the
 // jsx-a11y rules, as astro/jsx-a11y/*), their types by `astro check` (the
 // package's typecheck), since the TypeScript project service that type-aware

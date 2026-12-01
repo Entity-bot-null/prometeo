@@ -16,6 +16,8 @@ import {
 import { hasApp } from './lib/workspace.mjs';
 
 const APP = { name: 'prometeo', version: '1.2.3' };
+/** An API's .env (apps/<name>/.env), as the messages name it. */
+const envOf = (/** @type {string} */ name) => `apps/${name}/.env`;
 /** @type {(format: unknown, text: string) => string} */
 const plain = (_format, text) => text;
 const DEFAULTS = FALLBACK_COMPOSE_PORTS;
@@ -102,8 +104,8 @@ describe('apiSettings', () => {
         docs: `http://127.0.0.1:${APIS.api.port}/api/docs`,
         port: APIS.api.port,
         database: `localhost:${DEFAULTS.DB_PORT}/app`,
-        redis: 'off (in-process stores; set REDIS_URL in apps/api/.env)',
-        mail: 'off (set MAIL_SMTP_URL in apps/api/.env)',
+        redis: `off (in-process stores; set REDIS_URL in ${envOf('api')})`,
+        mail: `off (set MAIL_SMTP_URL in ${envOf('api')})`,
         warnings: [],
       },
     );
@@ -190,7 +192,7 @@ describe('apiSettings', () => {
     assert.match(
       settings.warnings.join('\n'),
       new RegExp(
-        `MAIL_SMTP_URL in apps/api/\\.env uses port 1025, but pnpm services:up publishes Mailpit on ${DEFAULTS.MAILPIT_SMTP_PORT}`,
+        `MAIL_SMTP_URL in ${envOf('api')} uses port 1025, but pnpm services:up publishes Mailpit on ${DEFAULTS.MAILPIT_SMTP_PORT}`,
       ),
     );
   });
@@ -198,7 +200,7 @@ describe('apiSettings', () => {
   test('mail: off, or an unreadable URL, is said as much', () => {
     assert.equal(
       apiSettings('api', {}, {}, DEFAULTS).mail,
-      'off (set MAIL_SMTP_URL in apps/api/.env)',
+      `off (set MAIL_SMTP_URL in ${envOf('api')})`,
     );
     assert.equal(
       apiSettings('api', { MAIL_SMTP_URL: 'not a url' }, {}, DEFAULTS).mail,
@@ -215,7 +217,7 @@ describe('apiSettings', () => {
     );
     assert.equal(local.redis, `localhost:${DEFAULTS.REDIS_PORT}`);
     assert.deepEqual(local.warnings, [
-      'DATABASE_URL is not set: copy apps/api/.env.example to apps/api/.env',
+      `DATABASE_URL is not set: copy ${envOf('api')}.example to ${envOf('api')}`,
     ]);
     assert.ok(!JSON.stringify(local).includes('secret'));
     const remote = apiSettings(
@@ -233,7 +235,7 @@ describe('apiSettings', () => {
     assert.match(
       settings.warnings.join('\n'),
       new RegExp(
-        `REDIS_URL in apps/api/\\.env uses port 6379, but pnpm services:up publishes Redis on ${DEFAULTS.REDIS_PORT}`,
+        `REDIS_URL in ${envOf('api')} uses port 6379, but pnpm services:up publishes Redis on ${DEFAULTS.REDIS_PORT}`,
       ),
     );
     assert.deepEqual(
@@ -250,7 +252,7 @@ describe('apiSettings', () => {
   test('Redis: off, or an unreadable URL, is said as much; left out when asked', () => {
     assert.equal(
       apiSettings('api', {}, {}, DEFAULTS).redis,
-      'off (in-process stores; set REDIS_URL in apps/api/.env)',
+      `off (in-process stores; set REDIS_URL in ${envOf('api')})`,
     );
     assert.equal(
       apiSettings('api', { REDIS_URL: 'not a url' }, {}, DEFAULTS).redis,
@@ -278,6 +280,7 @@ describe("each API's .env.example", () => {
     );
   }
 
+  // prometeo:begin mobile
   test(
     "the mobile app's row is the product API's port in apps/api/.env.example",
     { skip: !hasApp('api') || !hasApp('mobile') },
@@ -293,6 +296,7 @@ describe("each API's .env.example", () => {
           ([label, value]) => label === 'Mobile app' && value.includes(`localhost:${port}`),
         ),
       );
+      // prometeo:end mobile
     },
   );
 });
@@ -383,8 +387,8 @@ describe('devSettings', () => {
   test('the warnings of every API, each naming its own file', () => {
     const { warnings } = devSettings({ apps: ['api', 'audit-api'], compose: {} });
     assert.deepEqual(warnings, [
-      'DATABASE_URL is not set: copy apps/api/.env.example to apps/api/.env',
-      'DATABASE_URL is not set: copy apps/audit-api/.env.example to apps/audit-api/.env',
+      `DATABASE_URL is not set: copy ${envOf('api')}.example to ${envOf('api')}`,
+      `DATABASE_URL is not set: copy ${envOf('audit-api')}.example to ${envOf('audit-api')}`,
     ]);
   });
 });

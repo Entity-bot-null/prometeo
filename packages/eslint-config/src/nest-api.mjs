@@ -1,4 +1,4 @@
-// A NestJS API (apps/api, apps/audit-api) and the code installed into one
+// A NestJS API (the api and audit-api apps) and the code installed into one
 // (packages/audit-nestjs): configuration read once from the validated env
 // module, no SQL built from strings, and the optional infrastructure (Redis,
 // Sentry, the OpenTelemetry SDK) reached only through its adapters

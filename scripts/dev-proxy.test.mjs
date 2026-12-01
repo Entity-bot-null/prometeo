@@ -139,6 +139,7 @@ for (const app of ['web', 'audit-panel']) {
   });
 }
 
+// prometeo:begin landing
 // The site's dev server (apps/landing/astro.config.mjs) is its single entry in
 // development: /api to the API, with the Host the browser sent; every other
 // path stays the site's, the app's links (/app/*) included (the web image
@@ -208,3 +209,4 @@ describe(
     });
   },
 );
+// prometeo:end landing

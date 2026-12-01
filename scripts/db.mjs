@@ -1,5 +1,5 @@
 // `pnpm db:migrate`, `pnpm db:deploy`, `pnpm db:seed`: the database commands
-// of an API (apps/api or apps/audit-api), its own scripts run through pnpm.
+// of an API (the api or the audit-api app), its own scripts run through pnpm.
 // With one API in the project it is that one; with both, --app names it.
 //
 //   node scripts/db.mjs migrate [--app api|audit-api] [--name <name>] ...

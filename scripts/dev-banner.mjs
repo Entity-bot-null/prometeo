@@ -1,7 +1,7 @@
 // The box `pnpm dev` prints under the servers' logs once they are up
 // (scripts/dev.mjs): where each dev server of this project is (the site, the
 // web app, the APIs and their docs, the Audit Hub panel), the address the
-// mobile app points at (EXPO_PUBLIC_API_URL in apps/mobile/.env; Metro runs
+// mobile app points at (EXPO_PUBLIC_API_URL in the app's .env; Metro runs
 // apart, `pnpm start`), and the databases, Redis and the mail catcher the APIs
 // use. Only the apps the project has (scripts/lib/workspace.mjs). Read from
 // the settings those processes read (each API's .env, the root .env for the

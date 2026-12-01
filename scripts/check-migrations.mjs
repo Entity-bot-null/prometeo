@@ -40,7 +40,7 @@
 //   node scripts/check-migrations.mjs [<migration.sql>...]
 //
 // Without arguments it reads every migration of each API present
-// (MIGRATION_DIRS: apps/api and apps/audit-api, whichever the profile kept).
+// (migrationDirs: the api and audit-api apps, whichever the profile kept).
 // It runs in `pnpm test:scripts` (CI) and on staged migrations at each commit
 // (lint-staged.config.mjs). Exits 1 when a contract step has no reason.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -65,8 +65,6 @@ export function migrationDirs(root = new URL('../', import.meta.url)) {
     ]),
   );
 }
-
-const MIGRATIONS = fileURLToPath(new URL('../apps/api/prisma/migrations/', import.meta.url));
 
 /** The first migration the tightening rules apply to (by directory name). */
 export const TIGHTENING_FROM = '20261022000000';
@@ -1132,11 +1130,11 @@ export function checkMigrations(dir, labelPrefix = '') {
 
 /**
  * Some migrations only (the commit hook's staged ones): the migrations of
- * `dir` before the first of them tell which domains exist.
+ * `dir` (their folder) before the first of them tell which domains exist.
  * @param {string[]} paths
- * @param {string} [dir]
+ * @param {string} dir
  */
-export function checkStaged(paths, dir = MIGRATIONS) {
+export function checkStaged(paths, dir) {
   const staged = paths.map((path) => ({ path, label: relative(process.cwd(), path) }));
   const first = staged.map(({ path }) => basename(dirname(path))).sort()[0] ?? '';
   const domains = new Set();

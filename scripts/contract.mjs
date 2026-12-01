@@ -3,8 +3,8 @@
 //
 //   1. Audit Hub's event contract (packages/audit-contract): its JSON Schemas,
 //      which the Audit Hub API's contract refers to;
-//   2. each API's OpenAPI document: openapi/api.json from apps/api,
-//      openapi/audit-api.json from apps/audit-api (their openapi:export);
+//   2. each API's OpenAPI document: openapi/api.json from the api app,
+//      openapi/audit-api.json from the audit-api app (their openapi:export);
 //   3. each client's types (src/api/schema.d.ts, their api:types): the web
 //      app's and the mobile app's from openapi/api.json, the Audit Hub panel's
 //      from openapi/audit-api.json.

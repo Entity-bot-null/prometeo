@@ -72,7 +72,7 @@ export function hasPackage(folder, root = ROOT) {
 /**
  * @typedef {{ name?: string; version?: string; scripts?: Record<string, string> }} Manifest
  * @typedef {{ dir: string; name: string; manifest: Manifest }} WorkspacePackage
- *   `dir`: its folder relative to the root, with forward slashes (apps/api)
+ *   `dir`: its folder relative to the root, with forward slashes (apps/<name>)
  */
 
 /**
@@ -108,7 +108,7 @@ export function appHasScript(name, script, root = ROOT) {
 
 /**
  * The workspace package a file belongs to: its folder relative to the root
- * (apps/mobile), or undefined for the repository's own files (scripts/, e2e/,
+ * (apps/<name>, packages/<name>), or undefined for the repository's own files (scripts/, e2e/,
  * the root configuration).
  * @param {string} file a path relative to the root, either slash
  * @param {URL} [root]

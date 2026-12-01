@@ -1,4 +1,4 @@
-// A React single-page app built with Vite (apps/web, apps/audit-panel): the
+// A React single-page app built with Vite (the web and audit-panel apps): the
 // rules of hooks, components that keep Fast Refresh working, browser globals,
 // console output for warnings and errors only, and error tracking that stays
 // optional and lazy (its SDK imported in one place).

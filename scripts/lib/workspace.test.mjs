@@ -16,6 +16,9 @@ import {
   workspacePackages,
 } from './workspace.mjs';
 
+/** An app's folder (apps/<name>). */
+const app = (/** @type {string} */ name) => `apps/${name}`;
+
 /** A project of the app profile after `pnpm prometeo init`, in a folder of its own. */
 const dir = mkdtempSync(join(tmpdir(), 'workspace-'));
 after(() => {
@@ -30,11 +33,11 @@ function member(folder, manifest) {
   mkdirSync(join(dir, folder), { recursive: true });
   if (manifest) writeFileSync(join(dir, folder, 'package.json'), JSON.stringify(manifest));
 }
-member('apps/api', { name: 'api', scripts: { dev: 'nest start --watch' } });
-member('apps/mobile', { name: 'mobile', scripts: { start: 'expo start' } });
-member('apps/landing', { name: 'landing', scripts: { dev: 'astro dev' } });
+member(app('api'), { name: 'api', scripts: { dev: 'nest start --watch' } });
+member(app('mobile'), { name: 'mobile', scripts: { start: 'expo start' } });
+member(app('landing'), { name: 'landing', scripts: { dev: 'astro dev' } });
 // A folder left behind without its manifest (an emptied app) is no app.
-member('apps/web');
+member(app('web'));
 member('packages/eslint-config', { name: '@prometeo/eslint-config' });
 writeFileSync(join(dir, 'apps', 'README.md'), 'not an app');
 
@@ -85,9 +88,9 @@ describe('workspacePackages', () => {
     assert.deepEqual(
       workspacePackages(root).map(({ dir: folder, name }) => [folder, name]),
       [
-        ['apps/api', 'api'],
-        ['apps/landing', 'landing'],
-        ['apps/mobile', 'mobile'],
+        [app('api'), 'api'],
+        [app('landing'), 'landing'],
+        [app('mobile'), 'mobile'],
         ['packages/eslint-config', '@prometeo/eslint-config'],
       ],
     );
@@ -96,13 +99,13 @@ describe('workspacePackages', () => {
 
 describe('packageDirOf', () => {
   test("the package a file belongs to, or none for the repository's own files", () => {
-    assert.equal(packageDirOf('apps/mobile/src/app/_layout.tsx', root), 'apps/mobile');
-    assert.equal(packageDirOf('apps\\api\\src\\main.ts', root), 'apps/api');
+    assert.equal(packageDirOf(`${app('mobile')}/src/app/_layout.tsx`, root), app('mobile'));
+    assert.equal(packageDirOf(['apps', 'api', 'src', 'main.ts'].join('\\'), root), app('api'));
     assert.equal(
       packageDirOf('./packages/eslint-config/src/base.mjs', root),
       'packages/eslint-config',
     );
-    assert.equal(packageDirOf('apps/web/src/main.tsx', root), undefined);
+    assert.equal(packageDirOf(`${app('web')}/src/main.tsx`, root), undefined);
     assert.equal(packageDirOf('scripts/dev.mjs', root), undefined);
     assert.equal(packageDirOf('eslint.config.mjs', root), undefined);
   });

@@ -3,7 +3,7 @@
 // .nvmrc. Besides the shared JavaScript rules, the import rules (what an
 // import names exists, imports first) and the rules of Expo's core set that
 // ESLint's recommended set lacks: Expo's configuration checked these files
-// before the app moved to apps/mobile.
+// before the app moved into its own package.
 //
 // eslint-plugin-import-x: the maintained fork of eslint-plugin-import (same
 // rules, prefixed import-x/), since eslint-plugin-import 2.x supports ESLint 9

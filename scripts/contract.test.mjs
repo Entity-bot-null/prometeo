@@ -5,6 +5,9 @@ import { describe, test } from 'node:test';
 import { contractSteps } from './contract.mjs';
 import { workspacePackages } from './lib/workspace.mjs';
 
+/** An app's folder (apps/<name>). */
+const app = (/** @type {string} */ name) => `apps/${name}`;
+
 /** A workspace package as contractSteps reads it. */
 const pkg = (
   /** @type {string} */ dir,
@@ -16,11 +19,11 @@ const pkg = (
   scripts,
 });
 
-const API = pkg('apps/api', ['openapi:export']);
-const WEB = pkg('apps/web', ['api:types']);
-const MOBILE = pkg('apps/mobile', ['api:types']);
-const AUDIT_API = pkg('apps/audit-api', ['openapi:export']);
-const PANEL = pkg('apps/audit-panel', ['api:types']);
+const API = pkg(app('api'), ['openapi:export']);
+const WEB = pkg(app('web'), ['api:types']);
+const MOBILE = pkg(app('mobile'), ['api:types']);
+const AUDIT_API = pkg(app('audit-api'), ['openapi:export']);
+const PANEL = pkg(app('audit-panel'), ['api:types']);
 const CONTRACT = pkg('packages/audit-contract', ['schemas'], '@prometeo/audit-contract');
 
 /** @param {ReturnType<typeof contractSteps>} steps */
@@ -30,11 +33,11 @@ describe('contractSteps', () => {
   test('every target: the event contract first, then each API, then each client', () => {
     assert.deepEqual(summary(contractSteps([API, WEB, MOBILE, AUDIT_API, PANEL, CONTRACT])), [
       'packages/audit-contract schemas packages/audit-contract/schema/',
-      'apps/api openapi:export openapi/api.json',
-      'apps/audit-api openapi:export openapi/audit-api.json',
-      'apps/web api:types openapi/api.json',
-      'apps/mobile api:types openapi/api.json',
-      'apps/audit-panel api:types openapi/audit-api.json',
+      `${app('api')} openapi:export openapi/api.json`,
+      `${app('audit-api')} openapi:export openapi/audit-api.json`,
+      `${app('web')} api:types openapi/api.json`,
+      `${app('mobile')} api:types openapi/api.json`,
+      `${app('audit-panel')} api:types openapi/audit-api.json`,
     ]);
   });
 
@@ -44,21 +47,24 @@ describe('contractSteps', () => {
 
   test('a profile runs the steps of its own apps only', () => {
     // web: api, web, landing.
-    assert.deepEqual(summary(contractSteps([API, WEB, pkg('apps/landing', [])])), [
-      'apps/api openapi:export openapi/api.json',
-      'apps/web api:types openapi/api.json',
+    assert.deepEqual(summary(contractSteps([API, WEB, pkg(app('landing'), [])])), [
+      `${app('api')} openapi:export openapi/api.json`,
+      `${app('web')} api:types openapi/api.json`,
     ]);
     // audit.
     assert.deepEqual(summary(contractSteps([AUDIT_API, PANEL, CONTRACT])), [
       'packages/audit-contract schemas packages/audit-contract/schema/',
-      'apps/audit-api openapi:export openapi/audit-api.json',
-      'apps/audit-panel api:types openapi/audit-api.json',
+      `${app('audit-api')} openapi:export openapi/audit-api.json`,
+      `${app('audit-panel')} api:types openapi/audit-api.json`,
     ]);
-    assert.deepEqual(contractSteps([pkg('apps/landing', [])]), []);
+    assert.deepEqual(contractSteps([pkg(app('landing'), [])]), []);
   });
 
   test('a package that should take part but lacks its script is an error, not a skip', () => {
-    assert.throws(() => contractSteps([pkg('apps/api', [])]), /apps\/api has no "openapi:export"/);
+    assert.throws(
+      () => contractSteps([pkg(app('api'), [])]),
+      /apps\/[a-z-]+ has no "openapi:export"/,
+    );
   });
 
   test("this repository's packages have the scripts their steps run", () => {

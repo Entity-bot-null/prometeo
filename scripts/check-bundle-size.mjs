@@ -6,7 +6,7 @@
 // the web app, the Audit Hub panel, the landing, whichever the profile kept).
 // Sizes are gzip, what browsers actually download, in kB of 1000 bytes like
 // Vite reports. Run after `pnpm build`; part of `pnpm perf:check` (with the
-// mobile bundle's own check, apps/mobile's perf:check), `pnpm verify` and CI.
+// mobile bundle's own check, the mobile app's perf:check), `pnpm verify` and CI.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -15,6 +15,15 @@ import { parse } from 'parse5';
 import { hasApp } from './lib/workspace.mjs';
 
 /** @typedef {import('parse5').DefaultTreeAdapterMap['parentNode']} ParentNode */
+
+/**
+ * A path in an app's folder (apps/<name>/...).
+ * @param {string} name
+ * @param {string} path
+ */
+function inApp(name, path) {
+  return new URL(`../apps/${name}/${path}`, import.meta.url);
+}
 
 /**
  * Each web app with a budget: its build folder (every file in it is measured
@@ -28,24 +37,24 @@ import { hasApp } from './lib/workspace.mjs';
 export const APPS = [
   {
     name: 'web',
-    dist: new URL('../apps/web/dist/', import.meta.url),
+    dist: inApp('web', 'dist/'),
     assets: 'assets/',
     assetsPath: '/app/assets/',
-    budget: new URL('../apps/web/performance-budget.json', import.meta.url),
+    budget: inApp('web', 'performance-budget.json'),
   },
   {
     name: 'audit-panel',
-    dist: new URL('../apps/audit-panel/dist/', import.meta.url),
+    dist: inApp('audit-panel', 'dist/'),
     assets: 'assets/',
     assetsPath: '/assets/',
-    budget: new URL('../apps/audit-panel/performance-budget.json', import.meta.url),
+    budget: inApp('audit-panel', 'performance-budget.json'),
   },
   {
     name: 'landing',
-    dist: new URL('../apps/landing/dist/', import.meta.url),
+    dist: inApp('landing', 'dist/'),
     assets: '_astro/',
     assetsPath: '/_astro/',
-    budget: new URL('../apps/landing/performance-budget.json', import.meta.url),
+    budget: inApp('landing', 'performance-budget.json'),
     pages: true,
   },
 ];
@@ -116,7 +125,7 @@ export function elementsOf(html, { scripting = false } = {}) {
 
 /**
  * What a page carries that the web server's Content-Security-Policy
- * (apps/landing/nginx/security-headers.conf: default-src 'self', no
+ * (deploy/web-image/nginx/security-headers.conf: default-src 'self', no
  * 'unsafe-inline' (no script at all: script-src 'none'), object-src 'none',
  * base-uri and form-action 'self', images from data: URLs aside) refuses: an inline script or event handler, a
  * `<style>` element or a style attribute, a javascript: URL, an object or an

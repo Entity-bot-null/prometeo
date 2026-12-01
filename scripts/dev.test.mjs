@@ -19,8 +19,10 @@ import {
 } from './dev.mjs';
 import { apps } from './lib/workspace.mjs';
 
-const READY =
-  'apps/api dev: [Nest] 158233  - 12/10/2026, 16:44:24     LOG [NestApplication] Nest application successfully started';
+/** pnpm's prefix of an app's output (apps/<name> dev:). */
+const API = 'api';
+const PREFIX = `apps/${API} dev:`;
+const READY = `${PREFIX} [Nest] 158233  - 12/10/2026, 16:44:24     LOG [NestApplication] Nest application successfully started`;
 
 /** A watcher and how many times it has called back. */
 function counting() {
@@ -34,7 +36,7 @@ function counting() {
 describe('apiReadyWatcher', () => {
   test("calls back on the API's start-up line, with pnpm's prefix", () => {
     const { watch, calls } = counting();
-    watch(`apps/api dev: [Nest] LOG [InstanceLoader] AppModule dependencies initialized\n`);
+    watch(`${PREFIX} [Nest] LOG [InstanceLoader] AppModule dependencies initialized\n`);
     assert.equal(calls(), 0);
     watch(`${READY}\n`);
     assert.equal(calls(), 1);
@@ -53,13 +55,13 @@ describe('apiReadyWatcher', () => {
     const middle = READY.indexOf('successfully');
     watch(READY.slice(0, middle));
     assert.equal(calls(), 0);
-    watch(`${READY.slice(middle)}\napps/api dev: Watching for file changes.\n`);
+    watch(`${READY.slice(middle)}\n${PREFIX} Watching for file changes.\n`);
     assert.equal(calls(), 1);
   });
 
   test('each restart after a change calls back again', () => {
     const { watch, calls } = counting();
-    watch(`${READY}\napps/api dev: File change detected. Starting incremental compilation...\n`);
+    watch(`${READY}\n${PREFIX} File change detected. Starting incremental compilation...\n`);
     watch(`${READY}\n`);
     assert.equal(calls(), 2);
   });

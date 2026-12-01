@@ -81,7 +81,7 @@ export function parseOnly(values) {
 /**
  * A consumer of the servers' output that calls `onReady` for every line that
  * says an API has started. Output comes in chunks that can split a line, and
- * with colors and pnpm's "apps/api dev:" prefix.
+ * with colors and pnpm's "apps/<name> dev:" prefix.
  * @param {() => void} onReady
  */
 export function apiReadyWatcher(onReady) {

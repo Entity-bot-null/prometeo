@@ -1,5 +1,5 @@
-// Writes src/auth/common-passwords.ts of each API present (apps/api,
-// apps/audit-api): the passwords of 15 characters or more that people use
+// Writes src/auth/common-passwords.ts of each API present (the api and
+// audit-api apps): the passwords of 15 characters or more that people use
 // most, which the password policy refuses (src/auth/password-policy.ts,
 // docs/security.md#passwords). Checked locally: a password never leaves the
 // API to be looked up.

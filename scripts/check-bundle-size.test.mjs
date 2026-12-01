@@ -90,6 +90,9 @@ describe('initialAssets and module scripts', () => {
   });
 });
 
+/** A path in an app's folder of a fixture repository (apps/<name>/...). */
+const inApp = (/** @type {string} */ name, /** @type {string} */ path) => `apps/${name}/${path}`;
+
 describe('the command', () => {
   test("measures and reads every file of the builds, the landing's public/ ones and upper-case names included", () => {
     // A copy of the command in a repository of its own: two builds, two budget files.
@@ -118,19 +121,19 @@ describe('the command', () => {
       );
       // The apps of this profile: the web app and the landing, no Audit Hub
       // panel (its build is not looked for).
-      write('apps/web/package.json', '{"name":"web"}');
-      write('apps/landing/package.json', '{"name":"landing"}');
+      write(inApp('web', 'package.json'), '{"name":"web"}');
+      write(inApp('landing', 'package.json'), '{"name":"landing"}');
       write(
-        'apps/web/performance-budget.json',
+        inApp('web', 'performance-budget.json'),
         JSON.stringify({ budgets: [{ name: 'JavaScript', pattern: '\\.m?js$', maxGzipKb: 1 }] }),
       );
       write(
-        'apps/web/dist/index.html',
+        inApp('web', 'dist/index.html'),
         '<script type="module" src="/app/assets/index-a.js"></script>',
       );
-      write('apps/web/dist/assets/index-a.js', 'export {};');
+      write(inApp('web', 'dist/assets/index-a.js'), 'export {};');
       write(
-        'apps/landing/performance-budget.json',
+        inApp('landing', 'performance-budget.json'),
         JSON.stringify({
           budgets: [
             { name: 'JavaScript', pattern: '\\.m?js$', maxGzipKb: 0 },
@@ -138,8 +141,8 @@ describe('the command', () => {
           ],
         }),
       );
-      write('apps/landing/dist/index.html', '<link rel="stylesheet" href="/_astro/a.css">');
-      write('apps/landing/dist/_astro/a.css', '.a{color:red}');
+      write(inApp('landing', 'dist/index.html'), '<link rel="stylesheet" href="/_astro/a.css">');
+      write(inApp('landing', 'dist/_astro/a.css'), '.a{color:red}');
       const clean = run();
       assert.equal(clean.status, 0, clean.stdout + clean.stderr);
       assert.match(clean.stdout, /^web:$/m);
@@ -147,7 +150,7 @@ describe('the command', () => {
       assert.doesNotMatch(clean.stdout + clean.stderr, /audit-panel/);
 
       // An app present without its build fails: it was not built.
-      write('apps/audit-panel/package.json', '{"name":"audit-panel"}');
+      write(inApp('audit-panel', 'package.json'), '{"name":"audit-panel"}');
       const unbuilt = run();
       assert.equal(unbuilt.status, 1);
       assert.match(unbuilt.stderr, /No audit-panel build found in apps\/audit-panel\/dist/);
@@ -155,9 +158,9 @@ describe('the command', () => {
 
       // What public/ copies next to the pages: a script, a stylesheet that
       // imports a font's stylesheet from another site.
-      write('apps/landing/dist/vendor/widget.JS', 'console.log(1);');
+      write(inApp('landing', 'dist/vendor/widget.JS'), 'console.log(1);');
       write(
-        'apps/landing/dist/fonts.css',
+        inApp('landing', 'dist/fonts.css'),
         '@import url("https://fonts.example.net/css2?family=Inter");',
       );
       const refused = run();

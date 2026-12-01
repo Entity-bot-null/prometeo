@@ -1,4 +1,4 @@
-// The API for the web end-to-end suite, started by Playwright (e2e/web/playwright.config.ts):
+// The API for the web end-to-end suite, started by Playwright (the web suite of e2e/playwright.config.ts):
 // prepares `<db>_e2e` on the server DATABASE_URL points to (created when
 // missing, migrated, emptied, seeded with the development accounts), then runs
 // the BUILT API on it in production mode. Run `pnpm build` first.
@@ -89,7 +89,7 @@ const api = spawn(process.execPath, ['dist/main.js'], {
     NODE_ENV: 'production',
     HOST: '127.0.0.1',
     TRUST_PROXY: 'loopback',
-    PORT: process.env.PORT ?? '3170',
+    PORT: process.env.PORT ?? '3100',
   },
   stdio: 'inherit',
 });

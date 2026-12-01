@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { createAccount } from './support/accounts.js';
-import { expect, test } from './support/fixtures.js';
+import { expect, test } from '../support/fixtures.js';
 import { deleteMessagesTo, waitForMessage, withoutMailpit } from './support/mailpit.js';
 
 // Changing the address of an account in a real browser, with the real
@@ -22,8 +22,8 @@ async function signIn(page: Page, email: string, password: string) {
   await page.getByRole('button', { name: 'Sign in' }).click();
 }
 
-const CONFIRM_LINK = /http:\/\/localhost:4170\/app\/confirm-email-change#token=[A-Za-z0-9_-]{43}/;
-const REVERT_LINK = /http:\/\/localhost:4170\/app\/revert-email-change#token=[A-Za-z0-9_-]{43}/;
+const CONFIRM_LINK = /http:\/\/localhost:4173\/app\/confirm-email-change#token=[A-Za-z0-9_-]{43}/;
+const REVERT_LINK = /http:\/\/localhost:4173\/app\/revert-email-change#token=[A-Za-z0-9_-]{43}/;
 
 function linkIn(text: string, link: RegExp): string {
   const found = link.exec(text)?.[0];

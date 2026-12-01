@@ -170,6 +170,7 @@ const outdatedClients = lazy<Counter>(() =>
   }),
 );
 
+// prometeo:begin web
 // Web Vitals the web app reports (telemetry/web-vitals.ts). The buckets hold
 // every rating threshold of web.dev, so the share of good page loads and the
 // p75 compared with a threshold are exact.
@@ -190,6 +191,7 @@ const webVitalLayoutShift = lazy<Histogram>(() =>
     advice: { explicitBucketBoundaries: [0.01, 0.05, 0.1, 0.15, 0.25, 0.5, 1] },
   }),
 );
+// prometeo:end web
 
 // Accounts deleted by their owners (account/account.service.ts): no
 // attributes, never a user.
@@ -280,6 +282,7 @@ export function recordOutdatedClient(platform: 'ios' | 'android'): void {
   outdatedClients().add(1, { 'app.platform': platform });
 }
 
+// prometeo:begin web
 export type WebVitalRating = 'good' | 'needs-improvement' | 'poor';
 
 /**
@@ -302,3 +305,4 @@ export function recordWebVital(
     webVitalDuration().record(value, { ...attributes, 'web_vital.name': name });
   }
 }
+// prometeo:end web

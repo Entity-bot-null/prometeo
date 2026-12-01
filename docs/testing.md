@@ -25,7 +25,7 @@ how to run every level, end-to-end on a device included.
 | End-to-end      | Maestro on an emulator / simulator     | the release build works for a user: the critical journeys, and their failures on a device (offline, 429, 5xx, a session the server ended)                  | `apps/mobile/.maestro/flows/`                                                                                  |
 | API unit        | Vitest                                 | one service, guard, pipe, filter or utility, its dependencies faked                                                                                        | `apps/api/src/**/<name>.spec.ts` next to the code                                                              |
 | API integration | Vitest + supertest                     | the real API over HTTP on a real PostgreSQL; the Redis adapters on a real Redis; the email outbox through a real Mailpit; push through a fake push service | `apps/api/src/**/*.int.spec.ts`                                                                                |
-| Contract        | Vitest spec, typecheck script          | the API's controllers, `openapi/openapi.json` and the app's types agree                                                                                    | `apps/api/src/openapi/openapi.spec.ts`, `apps/mobile/scripts/api-types.mjs --check`                            |
+| Contract        | Vitest spec, typecheck script          | the API's controllers, `openapi/api.json` and the app's types agree                                                                                         | `apps/api/src/openapi/openapi.spec.ts`, `apps/mobile/scripts/api-types.mjs --check`                            |
 | Landing         | Vitest + Astro's container API         | every page in both languages: its texts, its links for search engines, its accessibility basics; the dictionaries and helpers                              | `apps/landing/src/**/*.spec.ts`                                                                                |
 | Web image       | node:test, the real shell scripts      | the image's settings checks, its link files, its routes against the apps they serve                                                                        | `scripts/validate-runtime-config.test.mjs`, `scripts/app-links.test.mjs`, `scripts/web-server-routes.test.mjs` |
 | Browser         | Playwright (Chromium)                  | the built landing as visitors and search engines see it; the web image's app links and their files                                                         | `e2e/` ([below](#browser-end-to-end))                                                                          |
@@ -45,8 +45,8 @@ flakiness.
 pnpm test                                           # every Jest test once
 pnpm test:coverage                                  # with coverage and its thresholds (CI, pnpm verify)
 pnpm --filter mobile test:watch                     # re-run on change
-pnpm --filter mobile test features/items            # the tests under a folder (a pattern of their path)
-pnpm --filter mobile test -t "rolls the optimistic" # tests whose name matches
+pnpm --filter mobile test features/admin            # the tests under a folder (a pattern of their path)
+pnpm --filter mobile test -t "cannot be loaded"     # tests whose name matches
 pnpm test:e2e:mobile                                # Maestro flows, on a running emulator/simulator (see End-to-end)
 pnpm test:e2e:mobile:stack                          # Maestro flows against the real API and Mailpit (see End-to-end)
 pnpm test:scripts                                   # the repository scripts' own tests (node --test), the e2e proxy's included
@@ -56,8 +56,8 @@ pnpm iac:check                                      # Terraform, TFLint, Trivy, 
 pnpm observability:check                            # the dashboards and alert rules, and the rules' unit tests (Docker)
 pnpm test:integration                               # the API on PostgreSQL, Redis and Mailpit (pnpm services:up first)
 pnpm --filter api test:watch                        # the API's unit tests, re-run on change
-pnpm --filter api exec vitest run src/items         # the API's unit tests under a folder
-pnpm --filter api exec vitest run --config vitest.config.int.ts src/items   # one integration folder
+pnpm --filter api exec vitest run src/users         # the API's unit tests under a folder
+pnpm --filter api exec vitest run --config vitest.config.int.ts src/users   # one integration folder
 ```
 
 `pnpm test` and `pnpm test:coverage` run both packages: Jest for the app, Vitest for the API's unit
@@ -80,8 +80,8 @@ Test behavior the user or the caller can observe, never implementation details:
 - **Stub the network, not the code**: integration tests replace `fetch`, nothing else. The screen,
   hooks, query client, HTTP pipeline, session and response validation all run for real, so the test
   breaks when any of them does.
-- **One reason to fail per test**, named after the behavior (`'rolls the optimistic item back and
-shows the field error the server sent'`), with the arrange/act/assert visible.
+- **One reason to fail per test**, named after the behavior (`'says when the account cannot be
+loaded, and loads it again on request'`), with the arrange/act/assert visible.
 - **Test the unhappy paths**: offline, timeout, 401 and renewal, 4xx with field errors, 5xx, empty
   lists, malformed responses. They are where mobile apps break.
 - **No snapshots** of component trees: they fail on every harmless change and pass on real bugs.
@@ -96,19 +96,19 @@ shows the field error the server sent'`), with the arrange/act/assert visible.
 | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `renderWithProviders(ui)`                       | renders with the app's providers (theme, safe area, a fresh `testQueryClient()`)                                                                               |
 | `renderApp(url)`                                | renders the real routes of `apps/mobile/src/app` at a URL, as the app starts: guards and redirects included                                                    |
-| `stubFetch(routes)`                             | replaces `fetch` with a router: `{ 'GET /api/items': () => ok(page(0, 20, 45)) }`; a request no route expects fails the test; `requests` records what was sent |
+| `stubFetch(routes)`                             | replaces `fetch` with a router: `{ 'GET /api/users/me': () => ok(account) }`; a request no route expects fails the test; `requests` records what was sent |
 | `ok(data)`, `failure(status, message, fields?)` | API envelopes                                                                                                                                                  |
 | `deferred()`                                    | a response the test resolves when it wants: assert the loading state in between                                                                                |
 | `bodyOf(request)`                               | the parsed JSON body of a recorded request                                                                                                                     |
 | `signInForTest(stub)`, `endTestSession(stub)`   | a signed-in session (tokens in the mocked secure storage) and its clean end                                                                                    |
-| `fixtures.ts`                                   | `user`, `account`, `tokens()`, `session()`, `item()`, `page()`, typed from the contract: a contract change breaks a stale fixture at compile time              |
+| `fixtures.ts`                                   | `user`, `account`, `session()`, `capabilities`, typed from the contract: a contract change breaks a stale fixture at compile time              |
 
-Example, from `apps/mobile/src/features/items/items.int.spec.tsx`:
+Example, from `apps/mobile/src/features/home/home.int.spec.tsx`:
 
 ```tsx
-fetchStub.on('GET /api/items', () => ok(page(0, 20, 25)));
-await renderWithProviders(<ItemsScreen />);
-expect(await screen.findByText('Item 0')).toBeOnTheScreen();
+fetchStub.on('GET /api/users/me', () => ok({ ...account, name: '  ' }));
+await renderWithProviders(<HomeScreen />);
+expect(await screen.findByRole('header', { name: 'Hello' })).toBeOnTheScreen();
 ```
 
 `renderApp` exists because expo-router's own `renderRouter` targets RNTL 13 (synchronous render,
@@ -169,7 +169,7 @@ over HTTP with supertest:
 Rules on top of [Writing tests](#writing-tests): test through HTTP, never the private details; for
 every protected route, the allowed role, a forbidden role, anonymous and another user's record;
 every race the code claims to handle (two renewals of one token, two deletions of the last two
-administrators, two creates with one `Idempotency-Key`) has a test that runs it for real.
+administrators) has a test that runs it for real.
 
 ## Coverage
 
@@ -250,11 +250,10 @@ previous one's state like a user's first session):
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `01-onboarding-and-sign-in`   | clean install, onboarding, on-device validation, wrong password, too many attempts (429), a connection dropped before the answer, sign-in                                                           |
 | `02-session-survives-restart` | the session restored from secure storage after the app is killed                                                                                                                                    |
-| `03-items`                    | list, search, detail, form validation, create                                                                                                                                                       |
-| `04-server-errors`            | a 5xx while searching: the error state after the automatic retries, and a retry that recovers                                                                                                       |
-| `05-offline`                  | airplane mode: the offline banner (below the status bar) over the saved data, and a search typed offline that runs once the device is back online                                                   |
-| `06-session-ends`             | the server expires the access token (renewed, and the refused create sent again with its body), revokes the session in use (sign-in screen with the reason), and revokes it while the app is closed |
-| `07-deep-links`               | an accepted link opens its screen; an unknown route or a refused id lands on home; a link that starts the app opens its screen with the list below it                                               |
+| `04-server-errors`            | a 5xx when the app starts: the home screen's error state after the automatic retries, and a retry that recovers                                                                                                       |
+| `05-offline`                  | airplane mode: the offline banner (below the status bar) over the data the app has, in every tab, gone once the device is back online                                                   |
+| `06-session-ends`             | the server expires the access token (renewed, and the refused password change sent again with its body), revokes the session in use (sign-in screen with the reason), and revokes it while the app is closed |
+| `07-deep-links`               | an accepted link opens its screen; an unknown route or one the allowlist refuses lands on home; a link that starts the app opens its screen with the home screen below it                                               |
 | `08-sign-out`                 | sign-out with confirmation, still signed out after a restart, and a link into the app lands on sign-in                                                                                              |
 
 The stack suite is one flow, `apps/mobile/.maestro/stack/account-journeys.yaml`, run after the main
@@ -297,7 +296,7 @@ Ctrl+C; `E2E_PROXY_PORT` and `E2E_API_URL` move it), point the development build
 `pnpm start` again), then:
 
 ```sh
-curl -X POST localhost:4010/__e2e/faults -d '{"route":"GET /api/items","status":503}'
+curl -X POST localhost:4010/__e2e/faults -d '{"route":"GET /api/users/me","status":503}'
 curl -X POST localhost:4010/__e2e/faults/clear
 curl -X POST localhost:4010/__e2e/sessions/revoke   # the app's session ends at its next request
 ```
@@ -311,12 +310,11 @@ sent):
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Wrong password, too many attempts (429), no answer | `01-onboarding-and-sign-in`; `SignInScreen.int.spec.tsx` (wrong password, field errors, offline)                                                                                                                  |
 | Offline, back online                               | `05-offline`; `query.spec.ts` (online and focus wiring), `components.spec.tsx` (offline banner), `session.spec.ts` (offline restore)                                                                              |
-| Session expired or revoked while in use            | `06-session-ends`; `http.spec.ts` (one replay after a 401), `session.spec.ts` (shared renewal, refused renewal), `navigation.int.spec.tsx` (a create refused because the session ended)                           |
-| Server errors (5xx)                                | `04-server-errors`; `items.int.spec.tsx` (error with a retry that recovers, missing item told apart from a failure)                                                                                               |
-| Validation errors on create                        | `03-items` (on-device validation); `items.int.spec.tsx` (the server's field errors under their field, the optimistic item rolled back): the client's own limits keep the API's field errors out of a user's reach |
+| Session expired or revoked while in use            | `06-session-ends`; `http.spec.ts` (one replay after a 401), `session.spec.ts` (shared renewal, refused renewal), `navigation.int.spec.tsx` (sign-in once the session ends)                           |
+| Server errors (5xx)                                | `04-server-errors`; `home.int.spec.tsx` (error with a retry that recovers)                                                                                               |
 | Unknown or hostile link                            | `07-deep-links`, `08-sign-out`; `links.spec.ts` (the allowlist), `routes.spec.tsx`, `navigation.int.spec.tsx`                                                                                                     |
 | App killed and restored                            | `02-session-survives-restart`, `06-session-ends`, `07-deep-links`, `08-sign-out`; `session.spec.ts`                                                                                                               |
-| A response that breaks the contract                | `items.int.spec.tsx`, `session.spec.ts`: the API answers by the contract it generates, so only a stubbed `fetch` breaks it on purpose                                                                             |
+| A response that breaks the contract                | `unwrap.spec.ts`, `session.spec.ts`: the API answers by the contract it generates, so only a stubbed `fetch` breaks it on purpose                                                                             |
 
 **In CI**: `.github/workflows/e2e-android.yml` builds the APK with Gradle, starts the API with its
 services (`pnpm services:up`, the migrations, `pnpm db:seed`, the API in development mode on
@@ -364,7 +362,7 @@ The build is the slow part, and is kept short:
 ```sh
 pnpm dev                                        # terminal 1: PostgreSQL, Redis, Mailpit, the API on :3010
 # terminal 2, with the emulator running:
-pnpm db:seed                                    # before every run: the example accounts, the member's 45 items
+pnpm db:seed                                    # before every run: the example accounts
 export APP_VARIANT=e2e EXPO_PUBLIC_APP_ENV=development EXPO_PUBLIC_API_URL=http://localhost:4010
 pnpm --filter mobile exec expo prebuild --platform android --clean --no-install
 (cd apps/mobile/android && ./gradlew assembleRelease -PreactNativeArchitectures=x86_64)
@@ -376,8 +374,8 @@ adb install -r apps/mobile/android/app/build/outputs/apk/release/app-release.apk
 pnpm test:e2e:mobile                            # the proxy in front of the API, then the flows
 ```
 
-`pnpm db:seed` puts the member's 45 items back and removes the ones earlier runs created, so every
-run starts from the same list.
+`pnpm db:seed` resets the example accounts (name, role, password), so every run starts from the
+same accounts.
 
 The variables are exported for both commands: `./gradlew` bundles the JavaScript, with the same
 configuration as the prebuild. In PowerShell use `$env:APP_VARIANT='e2e'` and so on. Afterwards
@@ -418,7 +416,7 @@ it needs no seed beyond the first.
 `localhost` directly. Then, with `pnpm dev` running and `pnpm db:seed`, `pnpm test:e2e:mobile`.
 
 **Writing flows**: target `testID`s (`id:`) and visible text; wait with `extendedWaitUntil`, never
-fixed sleeps; keep the seed's accounts and items (`member@example.com` / `member-password`,
+fixed sleeps; keep the seed's accounts (`member@example.com` / `member-password`,
 `apps/api/src/seed/seed.ts`) as the fixtures. `maestro studio` inspects the screen and records commands.
 
 ## Browser end-to-end

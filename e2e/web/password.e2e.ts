@@ -1,6 +1,6 @@
 import type { Browser, Page } from '@playwright/test';
 import { type Account, createAccount } from './support/accounts.js';
-import { expect, test } from './support/fixtures.js';
+import { expect, test } from '../support/fixtures.js';
 import { deleteMessagesTo, waitForMessage, withoutMailpit } from './support/mailpit.js';
 
 // Password recovery and change in a real browser, with the real messages
@@ -54,7 +54,7 @@ test.describe('with email', () => {
     await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
 
     const text = await waitForMessage(ada.email, 'Reset your App password');
-    const link = /http:\/\/localhost:4170\/app\/reset-password#token=[A-Za-z0-9_-]{43}/.exec(
+    const link = /http:\/\/localhost:4173\/app\/reset-password#token=[A-Za-z0-9_-]{43}/.exec(
       text,
     )?.[0];
     expect(link, 'the reset link in the message').toBeDefined();

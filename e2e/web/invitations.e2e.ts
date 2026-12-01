@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
-import { expect, test } from './support/fixtures.js';
+import { expect, test } from '../support/fixtures.js';
 import { deleteMessagesTo, waitForMessage, withoutMailpit } from './support/mailpit.js';
 
 // Invitations in a real browser, with the real message (Mailpit): an
@@ -9,7 +9,7 @@ import { deleteMessagesTo, waitForMessage, withoutMailpit } from './support/mail
 // The development administrator created by the API seed (apps/api/src/seed/seed.ts).
 const ADMIN = { email: 'admin@example.com', password: 'admin-password' };
 const PASSWORD = 'quiet orchard compass 42';
-const ACCEPT_LINK = /http:\/\/localhost:4170\/app\/accept-invitation#token=[A-Za-z0-9_-]{43}/;
+const ACCEPT_LINK = /http:\/\/localhost:4173\/app\/accept-invitation#token=[A-Za-z0-9_-]{43}/;
 const addresses: string[] = [];
 
 test.afterEach(async () => {

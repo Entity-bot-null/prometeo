@@ -1,4 +1,4 @@
-// The webhook outbox's timing (docs/adr/0013), the mail outbox's pattern.
+// The webhook outbox's timing (docs/audit/adr/0013), the mail outbox's pattern.
 
 /** A worker holds a delivery this long before another may take it over. */
 export const WEBHOOK_LEASE_MS = 60_000;

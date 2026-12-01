@@ -10,8 +10,8 @@ import { JobRunsService } from './job-runs.service.js';
 import { SealerService } from './sealer.service.js';
 import { VerifierService } from './verifier.service.js';
 
-// Sealing, verification and the daily jobs of the audit log (docs/adr/0008),
-// and the check that the API's role cannot change it (docs/adr/0007).
+// Sealing, verification and the daily jobs of the audit log (docs/audit/adr/0008),
+// and the check that the API's role cannot change it (docs/audit/adr/0007).
 @Module({
   imports: [AuthModule],
   controllers: [IntegrityController],

@@ -23,7 +23,7 @@ export interface Removal {
   alertsUnassigned: number;
 }
 
-// What a person may do and see in Audit Hub (docs/security.md#authorization):
+// What a person may do and see in Audit Hub (docs/audit/security.md#authorization):
 // their role, and for auditors and viewers the applications assigned to them;
 // whether their account may sign in; and its removal. A change that ends what
 // was granted (a role change, disabling, removing) raises the account's

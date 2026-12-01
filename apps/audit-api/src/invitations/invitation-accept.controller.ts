@@ -23,7 +23,7 @@ export class InvitationAcceptController {
   @ApiOperation({
     summary: "Accept an invitation with its link's token, choosing a name and a password",
     description:
-      "Creates the account with the invitation's role and applications, and answers a challenge to set up its second factor (mfa: enroll): the session starts once it is confirmed (docs/adr/0012). 400: the password is refused (too short, too common, too easy to guess, or containing the email or name); the link still works. 404: the invitation is invalid, replaced, revoked, used or expired, or no longer opens the panel (its applications were retired, or it invites a member). 409: the address got an account meanwhile.",
+      "Creates the account with the invitation's role and applications, and answers a challenge to set up its second factor (mfa: enroll): the session starts once it is confirmed (docs/audit/adr/0012). 400: the password is refused (too short, too common, too easy to guess, or containing the email or name); the link still works. 404: the invitation is invalid, replaced, revoked, used or expired, or no longer opens the panel (its applications were retired, or it invites a member). 409: the address got an account meanwhile.",
   })
   @ZodBody(InvitationAcceptSchema)
   @ApiData(MfaChallengeSchema)

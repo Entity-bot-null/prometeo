@@ -1,4 +1,4 @@
-import { ID_PATTERN, RESPONSE_ACTIONS } from 'audit-contract';
+import { ID_PATTERN, RESPONSE_ACTIONS } from '@prometeo/audit-contract';
 import { z } from 'zod';
 import { pageOf } from '../../common/pagination.js';
 

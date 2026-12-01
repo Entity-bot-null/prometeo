@@ -34,7 +34,7 @@ export const SIGN_UP_CLOSED = 'Sign-up is closed';
 /** The sign-up's message was held back (per-address limits): its replacement is rolled back. */
 class HeldBack extends Error {}
 
-// "Create an account" (docs/security.md#sign-up), when SIGN_UP_ENABLED. Two
+// "Create an account" (docs/audit/security.md#sign-up), when SIGN_UP_ENABLED. Two
 // steps, and no account until the second:
 //   1. asking: the answer is the same, at once, for any address (looked up
 //      after the answer). A new address gets a sign-up and a confirmation
@@ -88,7 +88,7 @@ export class SignUpService {
   /**
    * Creates the account of a sign-up with its link's token and the password
    * chosen with it, and answers the challenge to set up its second factor:
-   * the session starts once it is confirmed (docs/adr/0012). A wrong password
+   * the session starts once it is confirmed (docs/audit/adr/0012). A wrong password
    * counts against the sign-up (dropped after SIGN_UP_MAX_FAILED_ATTEMPTS);
    * the link then stops working. Two confirmations of one link: the second
    * finds it gone.
@@ -144,7 +144,7 @@ export class SignUpService {
       throw error;
     }
     this.logger.log(`Account ${user.id} created by sign-up`);
-    // No session yet: the account sets up its second factor first (docs/adr/0012).
+    // No session yet: the account sets up its second factor first (docs/audit/adr/0012).
     return this.challenges.create({ id: user.id, securityVersion: 0 }, 'enroll');
   }
 

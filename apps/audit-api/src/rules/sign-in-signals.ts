@@ -1,4 +1,4 @@
-import type { SuspiciousSignal } from 'audit-contract';
+import type { SuspiciousSignal } from '@prometeo/audit-contract';
 import { certainDistanceKm, type Place, travelSpeedKmh } from './geo.js';
 import {
   DORMANT_DAYS,
@@ -53,7 +53,7 @@ export interface SignInVerdict {
   mismatchKm?: number;
 }
 
-/** Pure: the rules applied to one sign-in (docs/security.md#detection-rules). */
+/** Pure: the rules applied to one sign-in (docs/audit/security.md#detection-rules). */
 export function signInSignals(
   facts: SignInFacts,
   thresholds: SignInThresholds = DEFAULT_SIGN_IN_THRESHOLDS,

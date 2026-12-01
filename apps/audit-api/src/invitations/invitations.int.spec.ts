@@ -107,7 +107,7 @@ describe.skipIf(skipWithoutMailpit)('invitations (PostgreSQL + Mailpit)', () => 
     expect(page.total).toBe(1);
     expect(page.items[0]?.expiresAt).not.toBeNull();
 
-    // The account exists; its session starts once its second factor is set up (docs/adr/0012).
+    // The account exists; its session starts once its second factor is set up (docs/audit/adr/0012).
     const res = await accept(token).expect(200);
     const challenge = envelopeOf<{ mfa: string; challengeToken: string }>(res).data;
     expect(challenge.mfa).toBe('enroll');

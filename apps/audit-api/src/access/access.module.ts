@@ -5,7 +5,7 @@ import { AppAccessService } from './app-access.service.js';
 import { UserAccessController } from './user-access.controller.js';
 import { UserAccessService } from './user-access.service.js';
 
-// Who may see which application (docs/security.md#authorization), and the
+// Who may see which application (docs/audit/security.md#authorization), and the
 // administration of roles and assignments.
 @Module({
   imports: [AuthModule],

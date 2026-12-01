@@ -1,6 +1,6 @@
 import type { ExecutionContext } from '@nestjs/common';
 import { ForbiddenException, HttpException, Logger, UnauthorizedException } from '@nestjs/common';
-import { signRequest } from 'audit-contract/node';
+import { signRequest } from '@prometeo/audit-contract/node';
 import type { Request, Response } from 'express';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type {

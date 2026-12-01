@@ -6,7 +6,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 
 export type PrivilegesHealth = 'ok' | 'too_broad' | 'unknown';
 
-/** The tables the API must never update or delete from (docs/adr/0007). */
+/** The tables the API must never update or delete from (docs/audit/adr/0007). */
 export const APPEND_ONLY_TABLES = ['audit_events', 'event_personal', 'integrity_seals'] as const;
 
 // The API's own role must not be able to change audit records: the trigger
@@ -42,7 +42,7 @@ export class DatabasePrivilegesService implements OnApplicationBootstrap {
       const mutable = rows.filter((row) => row.mutable).map((row) => row.table);
       this.state = mutable.length === 0 ? 'ok' : 'too_broad';
       if (mutable.length > 0) {
-        const message = `The API's database role can update or delete ${mutable.join(', ')}: run it as app_runtime, and audit_apply_runtime_privileges('app_runtime') after any GRANT (docs/adr/0007).`;
+        const message = `The API's database role can update or delete ${mutable.join(', ')}: run it as app_runtime, and audit_apply_runtime_privileges('app_runtime') after any GRANT (docs/audit/adr/0007).`;
         // Expected in development and tests, where the API connects as the owner.
         if (env.NODE_ENV === 'production') this.logger.error(message);
         else this.logger.log(`${message} (Expected outside production.)`);

@@ -17,7 +17,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { QueuedWebhookSchema, WebhookDeliveryPageSchema } from './dto/webhook.schemas.js';
 import { WebhookOutboxService } from './webhook-outbox.service.js';
 
-// An application's webhooks, administrators only (docs/adr/0013): a test
+// An application's webhooks, administrators only (docs/audit/adr/0013): a test
 // delivery, and the history of what was sent and how it went.
 @ApiTags('webhooks')
 @Controller('connected-apps/:id')

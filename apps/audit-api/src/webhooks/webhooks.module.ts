@@ -8,7 +8,7 @@ import { WEBHOOK_FETCH, WebhookWorker } from './webhook-worker.service.js';
 import { WebhookStore } from './webhook.store.js';
 import { WebhooksController } from './webhooks.controller.js';
 
-// The webhook outbox (docs/adr/0013): applications' webhooks and the optional
+// The webhook outbox (docs/audit/adr/0013): applications' webhooks and the optional
 // Slack and Teams notifications.
 @Module({
   imports: [AuthModule, ConnectedAppsModule],

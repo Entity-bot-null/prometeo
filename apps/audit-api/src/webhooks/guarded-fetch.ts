@@ -4,7 +4,7 @@ import https from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
 import { canonicalIp, ipScope } from '../enrichment/ip.js';
 
-// Webhooks go to URLs administrators type in (docs/adr/0013), so they must not
+// Webhooks go to URLs administrators type in (docs/audit/adr/0013), so they must not
 // reach Audit Hub's own network (SSRF): the address is checked when the
 // connection opens, after DNS resolution, so a name that resolves to a private
 // address (or starts doing so: DNS rebinding) is refused too. A fetch-shaped

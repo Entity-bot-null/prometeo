@@ -66,7 +66,7 @@ export class AuthController {
   @ApiOperation({
     summary: 'Sign in with email and password: the second factor comes next',
     description:
-      'Audit Hub (docs/adr/0012): a right password answers a challenge, mfa: verify (POST /api/auth/mfa/verify with a code) or, for an account without a second factor yet, mfa: enroll (POST /api/auth/mfa/enroll, then enroll/confirm). The session (an access token, and the refresh token as an httpOnly cookie: __Host-refresh_token on Path=/ in production, refresh_token scoped to /api/auth elsewhere) starts there; a session this browser already had ends then. 403: the password is right, but the account may not use the panel (a member, or an auditor or a viewer without an application: docs/security.md#who-may-sign-in); no second factor is asked.',
+      'Audit Hub (docs/audit/adr/0012): a right password answers a challenge, mfa: verify (POST /api/auth/mfa/verify with a code) or, for an account without a second factor yet, mfa: enroll (POST /api/auth/mfa/enroll, then enroll/confirm). The session (an access token, and the refresh token as an httpOnly cookie: __Host-refresh_token on Path=/ in production, refresh_token scoped to /api/auth elsewhere) starts there; a session this browser already had ends then. 403: the password is right, but the account may not use the panel (a member, or an auditor or a viewer without an application: docs/audit/security.md#who-may-sign-in); no second factor is asked.',
   })
   @ZodBody(SignInSchema)
   @ApiData(MfaChallengeSchema)
@@ -92,7 +92,7 @@ export class AuthController {
   @ApiOperation({
     summary: 'Rotate the refresh cookie and mint a new access token',
     description:
-      'Reads the refresh cookie (__Host-refresh_token in production, refresh_token elsewhere). Each refresh token works once; presenting one that was rotated more than 30 seconds ago ends its whole session family. An account that may no longer use the panel (docs/security.md#who-may-sign-in) gets 401, and its session ends.',
+      'Reads the refresh cookie (__Host-refresh_token in production, refresh_token elsewhere). Each refresh token works once; presenting one that was rotated more than 30 seconds ago ends its whole session family. An account that may no longer use the panel (docs/audit/security.md#who-may-sign-in) gets 401, and its session ends.',
   })
   @ApiData(AuthSessionSchema)
   @ApiErrors(401, 403)
@@ -147,7 +147,7 @@ export class AuthController {
     };
   }
 
-  // Public sign-up (docs/security.md#sign-up), when SIGN_UP_ENABLED. The same
+  // Public sign-up (docs/audit/security.md#sign-up), when SIGN_UP_ENABLED. The same
   // answer, at the same speed, whether the address has an account or not.
   @Post('sign-ups')
   @HttpCode(202)
@@ -170,7 +170,7 @@ export class AuthController {
   @ApiOperation({
     summary: "Confirm a sign-up with its link's token and its password",
     description:
-      'Creates the account and answers a challenge to set up its second factor (mfa: enroll): the session starts once it is confirmed (docs/adr/0012). 401: not the password chosen at sign-up (a few wrong ones drop the sign-up). 403: sign-up is closed here. 404: the link is invalid, replaced, used or expired. 409: the address got an account meanwhile.',
+      'Creates the account and answers a challenge to set up its second factor (mfa: enroll): the session starts once it is confirmed (docs/audit/adr/0012). 401: not the password chosen at sign-up (a few wrong ones drop the sign-up). 403: sign-up is closed here. 404: the link is invalid, replaced, used or expired. 409: the address got an account meanwhile.',
   })
   @ZodBody(SignUpConfirmSchema)
   @ApiData(MfaChallengeSchema)
@@ -181,7 +181,7 @@ export class AuthController {
   }
 
   // The same answer, at the same speed, for every address: whether it has an
-  // account is never told (docs/security.md#password-recovery). Each address
+  // account is never told (docs/audit/security.md#password-recovery-and-change). Each address
   // gets at most one message a minute and a few a day (the outbox).
   @Post('password-resets')
   @HttpCode(204)

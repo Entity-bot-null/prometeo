@@ -18,7 +18,7 @@ export const TEST_PASSWORD = 'correct-horse-battery';
 
 /**
  * Creates a user with a real argon2 hash and, as every Audit Hub account
- * needs one (docs/adr/0012), a second factor with the seed's public TOTP
+ * needs one (docs/audit/adr/0012), a second factor with the seed's public TOTP
  * secret; the role defaults to member, who cannot sign in to the panel
  * (auth/panel-access.ts): an admin, or an auditor or a viewer with an
  * application, signs in. `mfa: false` leaves the factor to be set up.
@@ -87,7 +87,7 @@ export interface SignedIn {
 }
 
 /**
- * Signs in through the API, the password then a code (docs/adr/0012), and
+ * Signs in through the API, the password then a code (docs/audit/adr/0012), and
  * returns what a browser would hold.
  */
 export async function signIn(
@@ -140,7 +140,7 @@ export const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
  * A bearer header minted with the app's own signer, for a user the suite
  * created (seedUser): the guard checks the token's securityVersion (sv)
  * against the account's, 0 for a new one. Every token passed a second factor
- * (docs/adr/0012); `recent` adds a step-up of now (RequireRecentAuth).
+ * (docs/audit/adr/0012); `recent` adds a step-up of now (RequireRecentAuth).
  */
 export function asUser(
   app: INestApplication,

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { newNonce } from 'audit-contract/node';
+import { newNonce } from '@prometeo/audit-contract/node';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestApp, resetDatabase, type TestApp } from '../../test/app.js';
@@ -31,7 +31,7 @@ interface Results {
   rejected: number;
 }
 
-// The ingestion API against a real database (docs/design/audit-hub/contract.md
+// The ingestion API against a real database (docs/audit/design/contract.md
 // and the acceptance criteria of the brief): signatures, idempotency,
 // per-event results, catalogs, sequences and heartbeats.
 describe('ingestion (integration)', () => {

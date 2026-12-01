@@ -1,5 +1,5 @@
 import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
-import { emailHmac } from 'audit-contract/node';
+import { emailHmac } from '@prometeo/audit-contract/node';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ConnectedAppsService } from '../connected-apps/connected-apps.service.js';
 import type { LockService } from '../infrastructure/coordination/coordination.service.js';

@@ -1,4 +1,4 @@
-import type { AuditEvent } from 'audit-contract';
+import type { AuditEvent } from '@prometeo/audit-contract';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestApp, resetDatabase, type TestApp } from '../../test/app.js';
@@ -15,7 +15,7 @@ import {
 } from '../../test/ingest.js';
 import { SYSTEM_APP_ID } from '../connected-apps/connected-apps.service.js';
 
-// What the admin pages read beyond the explorer (docs/adr/0014): the
+// What the admin pages read beyond the explorer (docs/audit/adr/0014): the
 // applications a person may see, the list of exports, and the promise that
 // every chart and list costs the same number of queries whatever the number
 // of events (one aggregation per chart, never a query per point or per row).

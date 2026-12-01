@@ -1,4 +1,4 @@
-import { APP_SLUG_PATTERN, RESPONSE_ACTIONS } from 'audit-contract';
+import { APP_SLUG_PATTERN, RESPONSE_ACTIONS } from '@prometeo/audit-contract';
 import { z } from 'zod';
 
 // Connected applications as administrators manage them. Secrets appear only

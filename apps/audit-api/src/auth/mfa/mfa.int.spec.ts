@@ -18,7 +18,7 @@ import { codeAt } from './totp.js';
 
 const EMAIL = 'person@example.com';
 
-// Second factors against the real database (docs/adr/0012): every account
+// Second factors against the real database (docs/audit/adr/0012): every account
 // signs in with a code after its password, sets one up the first time, and
 // steps up before a sensitive action; Audit Hub records each step.
 describe('second factors (integration)', () => {

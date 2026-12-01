@@ -57,7 +57,7 @@ import { WebhooksModule } from './webhooks/webhooks.module.js';
         }),
     }),
     PrismaModule,
-    // Audit Hub's secrets at rest (docs/adr/0006).
+    // Audit Hub's secrets at rest (docs/audit/adr/0006).
     CryptoModule,
     // Email (docs/architecture.md#email); off without MAIL_SMTP_URL. After
     // PrismaModule on purpose: global modules are destroyed in the reverse
@@ -71,21 +71,21 @@ import { WebhooksModule } from './webhooks/webhooks.module.js';
     InvitationsModule,
     UsersModule,
     // Audit Hub: connected applications and the signed ingestion API, with
-    // what it adds to events (docs/adr/0011).
+    // what it adds to events (docs/audit/adr/0011).
     EnrichmentModule,
     ConnectedAppsModule,
     IngestModule,
-    // Append-only storage, retention and integrity (docs/adr/0007, docs/adr/0008).
+    // Append-only storage, retention and integrity (docs/audit/adr/0007, docs/audit/adr/0008).
     IntegrityModule,
     RetentionModule,
-    // Rules, alerts, webhooks and response actions (docs/adr/0013).
+    // Rules, alerts, webhooks and response actions (docs/audit/adr/0013).
     AccessModule,
     WebhooksModule,
     AlertsModule,
     ResponseActionsModule,
     RulesModule,
     // The audit log as the admin pages read it, and as applications ask
-    // about their users (docs/design/audit-hub).
+    // about their users (docs/audit/design/).
     ExplorerModule,
     ConnectorModule,
     HealthModule,

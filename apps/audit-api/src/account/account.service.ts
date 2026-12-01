@@ -18,7 +18,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 const ACCOUNT_TRANSACTION = { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted };
 
 // What the signed-in person changes about their own account
-// (docs/security.md#password-change).
+// (docs/audit/security.md#password-recovery-and-change).
 @Injectable()
 export class AccountService {
   private readonly logger = new Logger(AccountService.name);

@@ -35,8 +35,9 @@ import {
 } from './metrics.js';
 import { startOpenTelemetry } from './telemetry-sdk.js';
 
-// observability/api-metrics.json lists the series the dashboards and alert
-// rules may read (scripts/check-observability.mjs). It is rewritten from a
+// observability/audit-api-metrics.json lists the series Audit Hub's
+// dashboards and alert rules may read (scripts/check-observability.mjs;
+// observability/api-metrics.json is the product API's). It is rewritten from a
 // running backend (docs/observability.md#metric-catalog); this spec keeps it
 // true to the code in between: every metric the process creates is listed
 // under the name Prometheus gives it, with its type, and the application's
@@ -50,7 +51,10 @@ interface CatalogEntry {
 }
 
 const catalog = JSON.parse(
-  readFileSync(new URL('../../../../observability/api-metrics.json', import.meta.url), 'utf8'),
+  readFileSync(
+    new URL('../../../../observability/audit-api-metrics.json', import.meta.url),
+    'utf8',
+  ),
 ) as { metrics: Record<string, CatalogEntry> };
 
 /** Units the API's instruments use, as Prometheus spells them in names. */
@@ -104,7 +108,7 @@ afterEach(() => {
   propagation.disable();
 });
 
-describe('observability/api-metrics.json', () => {
+describe('observability/audit-api-metrics.json', () => {
   it('lists the metrics the API creates under their Prometheus names, app metrics with their exact attributes', async () => {
     const exporter = new InMemoryMetricExporter(AggregationTemporality.CUMULATIVE);
     const telemetry = startOpenTelemetry({

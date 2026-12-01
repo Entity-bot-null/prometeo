@@ -117,7 +117,7 @@ const mailOutboxGauges = lazy<[ObservableGauge, ObservableGauge]>(() => {
   return [waiting, oldest];
 });
 
-// Audit Hub's ingestion (docs/design/audit-hub). connected_app is the
+// Audit Hub's ingestion (docs/audit/design/). connected_app is the
 // application's slug, bounded by the number of registered applications:
 // never a user, an IP, a key or an event id.
 const ingestRequests = lazy<Counter>(() =>
@@ -187,7 +187,7 @@ const connectedAppGauges = lazy(() => {
   return [heartbeatAge, queueSize, queueOldest, gapEvents];
 });
 
-// Integrity and retention (docs/adr/0007, docs/adr/0008).
+// Integrity and retention (docs/audit/adr/0007, docs/audit/adr/0008).
 const integrityChecks = lazy<Counter>(() =>
   meter().createCounter('app.integrity.checks', {
     description: 'Integrity verifications, by outcome (passed, failed)',

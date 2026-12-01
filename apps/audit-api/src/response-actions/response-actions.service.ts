@@ -7,7 +7,11 @@ import {
   type OnApplicationBootstrap,
   type OnModuleDestroy,
 } from '@nestjs/common';
-import { type CatalogDocument, RESPONSE_ACTIONS, type ResponseAction } from 'audit-contract';
+import {
+  type CatalogDocument,
+  RESPONSE_ACTIONS,
+  type ResponseAction,
+} from '@prometeo/audit-contract';
 import { errorSummary } from '../common/logging/error-summary.js';
 import type { RequestUser } from '../common/types/request-user.js';
 import type { Prisma } from '../prisma/generated/client.js';
@@ -33,7 +37,7 @@ export type ActionResult = (typeof RESULTS)[number];
 type Tx = Prisma.TransactionClient;
 type ActionRow = Prisma.ResponseActionGetPayload<object>;
 
-// Response actions (docs/adr/0013): an administrator asks an application to
+// Response actions (docs/audit/adr/0013): an administrator asks an application to
 // act on one of its users: close every session, require a password change,
 // disable the account. Possible only when Audit Hub's setting for the
 // application and its catalog both allow the action (the application's own

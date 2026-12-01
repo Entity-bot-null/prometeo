@@ -23,7 +23,7 @@ export const SEED_USERS: readonly SeedUser[] = [
 ];
 
 /**
- * Audit Hub (docs/adr/0012): every seed account has its second factor set up
+ * Audit Hub (docs/audit/adr/0012): every seed account has its second factor set up
  * with this TOTP secret, public like the passwords (base32, for an
  * authenticator app; the E2E suite computes codes from it).
  */

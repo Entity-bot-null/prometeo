@@ -21,7 +21,7 @@ import type {
   CredentialsResponse,
 } from './dto/connected-app.schemas.js';
 
-// The administration of connected applications over HTTP (docs/adr/0006):
+// The administration of connected applications over HTTP (docs/audit/adr/0006):
 // administrators only; secrets in the answer that creates them, never after.
 describe('connected applications (integration)', () => {
   let t: TestApp;
@@ -42,7 +42,7 @@ describe('connected applications (integration)', () => {
     member = await seedUser(t.prisma, { email: 'member@example.com' });
   });
 
-  // Changes need a recent step-up (docs/adr/0012): the suite's administrator has one.
+  // Changes need a recent step-up (docs/audit/adr/0012): the suite's administrator has one.
   const asAdmin = () => asUser(t.app, admin.id, 'admin', 0, { recent: true });
 
   async function create(slug = 'my-project') {

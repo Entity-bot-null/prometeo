@@ -1,4 +1,4 @@
-// The API for the end-to-end suite, started by Playwright (playwright.config.ts):
+// The API for the end-to-end suite, started by Playwright (e2e/audit/playwright.config.ts):
 // prepares `<db>_e2e` on the server DATABASE_URL points to (created when
 // missing, migrated, emptied, seeded with the development accounts), then runs
 // the BUILT API on it in production mode. Run `pnpm build` first.
@@ -39,11 +39,11 @@ if (exists.rowCount === 0) await admin.query(`CREATE DATABASE "${database.replac
 await admin.end();
 
 // The seed and the API both validate their environment, and CI has no .env:
-// everything they need is set here, whatever apps/api/.env says (the API loads
+// everything they need is set here, whatever apps/audit-api/.env says (the API loads
 // it outside tests; the file never overrides a variable that is set, and an
 // empty value is unset). The signing secret is throwaway, one per run. Links
 // in messages point to the web app the suite opens (APP_ORIGIN, from
-// playwright.config.ts): http on loopback, which production accepts there
+// e2e/audit/support/servers.ts): http on loopback, which production accepts there
 // only, like Mailpit's SMTP without TLS (docs/security.md#email).
 const runEnv = {
   ...process.env,
@@ -54,7 +54,7 @@ const runEnv = {
   MAIL_SMTP_URL: mailpit?.smtpUrl ?? '',
   MAIL_FROM: mailpit === undefined ? '' : 'App <no-reply@example.test>',
   APP_ORIGIN: process.env.APP_ORIGIN ?? '',
-  // Audit Hub has no public sign-up (docs/security.md#sign-up): the suite
+  // Audit Hub has no public sign-up (docs/audit/security.md#sign-up): the suite
   // checks that it stays closed.
   SIGN_UP_ENABLED: 'false',
 };
@@ -85,7 +85,7 @@ const api = spawn(process.execPath, ['dist/main.js'], {
     NODE_ENV: 'production',
     HOST: '127.0.0.1',
     TRUST_PROXY: 'loopback',
-    PORT: process.env.PORT ?? '3300',
+    PORT: process.env.PORT ?? '3371',
   },
   stdio: 'inherit',
 });

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { PASSWORD_MAX_INPUT_LENGTH } from '../../auth.constants.js';
 import { AuthSessionSchema, ONE_TIME_TOKEN } from '../../dto/auth.schemas.js';
 
-// Second factors (docs/adr/0012). The password alone never starts a session:
+// Second factors (docs/audit/adr/0012). The password alone never starts a session:
 // sign-in (and the sign-up and invitation flows that create an account)
 // answer a challenge, and the session starts once the second factor is
 // verified, or set up for the first time.

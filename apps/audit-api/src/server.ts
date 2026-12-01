@@ -12,8 +12,8 @@ export async function startServer(logger: LoggerService): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger });
   configureApp(app);
 
-  // Interactive docs outside production only (http://localhost:3200/api/docs).
-  // The committed openapi/openapi.json is the contract; this is the same
+  // Interactive docs outside production only (http://localhost:3071/api/docs).
+  // The committed openapi/audit-api.json is the contract; this is the same
   // document, served live from the running code.
   if (env.NODE_ENV !== 'production') {
     SwaggerModule.setup('api/docs', app, buildOpenApiDocument(app));

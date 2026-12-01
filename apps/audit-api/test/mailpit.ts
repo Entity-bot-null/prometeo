@@ -6,8 +6,8 @@ import type { MailOptions } from '../src/infrastructure/mail/mail.types.js';
 
 // Mailpit for the outbox specs (*.int.spec.ts in src/infrastructure/mail):
 // MAIL_TEST_SMTP_URL and MAILPIT_TEST_URL (CI starts a throwaway Mailpit),
-// else the local one `pnpm dev` starts (MAIL_SMTP_URL in apps/api/.env, its
-// web API on MAILPIT_UI_PORT, 8045 by default). Every spec writes to
+// else the local one `pnpm dev` starts (MAIL_SMTP_URL in apps/audit-api/.env, its
+// web API on MAILPIT_UI_PORT, 8070 by default). Every spec writes to
 // addresses of its own and reads and deletes only those, so a development
 // Mailpit is safe to use; its chaos switch is global, and the specs that arm
 // it disarm it when they finish.
@@ -22,7 +22,7 @@ function fromFile(path: string, name: string): string | undefined {
 const smtpUrl = process.env.MAIL_TEST_SMTP_URL ?? fromFile('.env', 'MAIL_SMTP_URL');
 const apiUrl =
   process.env.MAILPIT_TEST_URL ??
-  `http://localhost:${fromFile('../../.env', 'MAILPIT_UI_PORT') ?? '8045'}`;
+  `http://localhost:${fromFile('../../.env', 'MAILPIT_UI_PORT') ?? '8070'}`;
 
 /** describe.skipIf(skipWithoutMailpit) */
 export const skipWithoutMailpit = smtpUrl === undefined && process.env.CI !== 'true';
@@ -39,7 +39,7 @@ export function testAddress(): string {
 export function mailTestOptions(overrides: Partial<MailOptions> = {}): MailOptions {
   if (smtpUrl === undefined) {
     throw new Error(
-      'No Mailpit for the integration specs: set MAIL_TEST_SMTP_URL, or MAIL_SMTP_URL in apps/api/.env (pnpm services:up).',
+      'No Mailpit for the integration specs: set MAIL_TEST_SMTP_URL, or MAIL_SMTP_URL in apps/audit-api/.env (pnpm services:up).',
     );
   }
   return {

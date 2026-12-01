@@ -24,7 +24,7 @@ export interface WebhookOutboxStats {
 type Claim = Pick<ClaimedDelivery, 'id' | 'attempts'>;
 
 // The delivery state of the webhook outbox, as MailStore keeps the mail's
-// (ADR 0003 of the template, docs/adr/0013): a claim is one statement with a
+// (ADR 0003 of the template, docs/audit/adr/0013): a claim is one statement with a
 // lease and SKIP LOCKED, and every transition after it is fenced by that claim.
 @Injectable()
 export class WebhookStore {

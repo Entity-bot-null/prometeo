@@ -21,7 +21,7 @@ const ACCOUNT_TRANSACTION = { isolationLevel: Prisma.TransactionIsolationLevel.R
 /** One answer for every link that does not work: unknown, used, expired, or for an account that changed. */
 export const INVALID_RESET_LINK = 'This link is invalid or has expired';
 
-// "Forgot your password?" (docs/security.md#password-recovery). Two steps:
+// "Forgot your password?" (docs/audit/security.md#password-recovery-and-change). Two steps:
 // asking for a link, which answers the same at once for any address (the
 // account is looked up after the answer), and choosing a new password with the
 // link's token, which ends every session of the account.

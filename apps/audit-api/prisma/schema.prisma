@@ -82,7 +82,7 @@ model Session {
   // True when revokedAt came from a rotation (a successor exists): only those
   // rows get the race leeway; logout and theft revocations do not.
   rotated         Boolean   @default(false)
-  // When the family started with a second factor (docs/adr/0012): refreshed
+  // When the family started with a second factor (docs/audit/adr/0012): refreshed
   // access tokens take their mfa claim from here, never from the request.
   mfaVerifiedAt   DateTime? @map("mfa_verified_at") @db.Timestamptz(3)
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -240,7 +240,7 @@ model AccountToken {
 // is minted when the message is sent, only its SHA-256 stored; confirming
 // takes the token AND the password chosen here, so whoever opens a link they
 // did not ask for cannot finish someone else's sign-up
-// (docs/security.md#sign-up).
+// (docs/audit/security.md#sign-up).
 model SignUp {
   id             String    @id @default(uuid(7)) @db.Uuid
   // normalizeEmail()'d, like users.email.
@@ -263,7 +263,7 @@ model SignUp {
 // the person invited): sign-in, recovery and the user list never see it. One
 // per address; inviting again replaces it, and its link. The link's token is
 // minted when the message is sent, only its SHA-256 stored
-// (docs/security.md#invitations).
+// (docs/audit/security.md#invitations).
 model Invitation {
   id          String    @id @default(uuid(7)) @db.Uuid
   // normalizeEmail()'d, like users.email.
@@ -302,7 +302,7 @@ model InvitationApp {
 }
 
 // ---------------------------------------------------------------------------
-// Audit Hub (docs/design/audit-hub/data-model.md). User ids recorded by the
+// Audit Hub (docs/audit/design/data-model.md). User ids recorded by the
 // tables below (created_by_id, requested_by_id, …) carry no foreign key on
 // purpose: the history outlives the account.
 // ---------------------------------------------------------------------------
@@ -740,7 +740,7 @@ model EventLocation {
 // One seal per stream (app, category) and time window [windowFrom, windowTo):
 // every event recorded in the window, in (recorded_at, id) order, as leaves.
 // sealHash chains the seals; signature = HMAC(AUDIT_INTEGRITY_KEY, sealHash).
-// Append-only, never deleted (docs/adr/0008).
+// Append-only, never deleted (docs/audit/adr/0008).
 model IntegritySeal {
   id           String        @id @default(uuid(7)) @db.Uuid
   appId        String        @map("app_id") @db.Uuid
@@ -1154,7 +1154,7 @@ enum DeliveryStatus {
   expired
 }
 
-// The webhook outbox, built like the mail outbox (docs/adr/0003): written in
+// The webhook outbox, built like the mail outbox (docs/adr/0005): written in
 // the transaction that calls for it, claimed with a lease (FOR UPDATE SKIP
 // LOCKED), retried with backoff, signed when sent. id = Audit-Webhook-Id.
 model WebhookDelivery {
@@ -1236,7 +1236,7 @@ model UserAppAssignment {
   @@map("user_app_assignments")
 }
 
-// A TOTP factor (RFC 6238: SHA-1, 6 digits, 30 s; docs/adr/0012). The secret
+// A TOTP factor (RFC 6238: SHA-1, 6 digits, 30 s; docs/audit/adr/0012). The secret
 // is encrypted; lastUsedStep refuses a code twice.
 model MfaFactor {
   id           String    @id @default(uuid(7)) @db.Uuid

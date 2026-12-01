@@ -24,8 +24,8 @@ const MINUTE_MS = 60_000;
 const DAY_MS = 86_400_000;
 const ADMIN = '0199e0b1-0000-7000-8000-00000000000a';
 
-// The audit log's guarantees against the real database (docs/adr/0007,
-// docs/adr/0008): the API's role cannot change it, the owner cannot either,
+// The audit log's guarantees against the real database (docs/audit/adr/0007,
+// docs/audit/adr/0008): the API's role cannot change it, the owner cannot either,
 // only retention and erasure delete (inside the database, within their
 // rules), and a verification names whatever changed behind their back.
 // The suite plays the attacker with what only a superuser has:

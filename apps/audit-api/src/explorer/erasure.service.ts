@@ -1,11 +1,11 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import type { ErasureResult, ErasureScope } from 'audit-contract';
+import type { ErasureResult, ErasureScope } from '@prometeo/audit-contract';
 import type { Request } from 'express';
 import { type HubActor, HubAuditService } from '../hub-audit/hub-audit.service.js';
 import { LOCK_NOT_AVAILABLE, rawQuerySqlState } from '../prisma/postgres-errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
-// The right to erasure (docs/security.md#audit-log-integrity-retention-and-erasure):
+// The right to erasure (docs/audit/security.md#audit-log-integrity-retention-and-erasure):
 // the database's audit_erase_subject() deletes the satellite rows of every
 // event of the subject except what a legal hold keeps, and records the run.
 // In the personal scope the events stay, pseudonymous (and the subject is

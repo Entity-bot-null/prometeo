@@ -3,7 +3,7 @@ import { Prisma } from '../prisma/generated/client.js';
 /** What the lookups need: the client, or a transaction (the rules read inside theirs). */
 type Reader = Pick<Prisma.TransactionClient, '$queryRaw'>;
 
-// The subjects blocked after an erasure (LFPDPPP art. 24, docs/privacy/): in
+// The subjects blocked after an erasure (LFPDPPP art. 24, docs/audit/privacy/): in
 // an application where a subject has an erasure run, what is kept of the
 // events that occurred up to their last erasure is never processed for that
 // person, unless an active legal hold names them (the legal exception it is

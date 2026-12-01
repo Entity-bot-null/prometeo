@@ -4,7 +4,7 @@ import type {
   ActivityPage,
   SubjectExportItem,
   SubjectExportPage,
-} from 'audit-contract';
+} from '@prometeo/audit-contract';
 import { EnrichmentService } from '../enrichment/enrichment.service.js';
 import { afterPosition, decodeCursor, encodeCursor } from '../explorer/cursor.js';
 import { HubAuditService } from '../hub-audit/hub-audit.service.js';
@@ -13,7 +13,7 @@ import { Prisma } from '../prisma/generated/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { blockOf } from '../explorer/blocked.js';
 
-/** DB-IP Lite's terms: wherever a location derived from it is shown (docs/adr/0011). */
+/** DB-IP Lite's terms: wherever a location derived from it is shown (docs/audit/adr/0011). */
 export const GEOIP_ATTRIBUTION = 'IP Geolocation by DB-IP (https://db-ip.com)';
 const EXPORT_PAGE = 100;
 

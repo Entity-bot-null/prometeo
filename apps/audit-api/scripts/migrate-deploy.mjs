@@ -1,4 +1,4 @@
-// The api-migrate image's command (apps/api/Dockerfile, docs/database.md#migrations):
+// The api-migrate image's command (apps/audit-api/Dockerfile, docs/database.md#migrations):
 // `prisma migrate deploy`, after one check Prisma's deploy does not make.
 //
 // Prisma records each applied migration with the SHA-256 of its file

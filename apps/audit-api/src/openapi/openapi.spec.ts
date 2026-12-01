@@ -7,12 +7,12 @@ import { AppModule } from '../app.module.js';
 import { configureApp } from '../app.setup.js';
 import { buildOpenApiDocument, OPENAPI_JSON_PATH } from './openapi.js';
 
-// Contract drift guard: the committed openapi/openapi.json (what the web app
+// Contract drift guard: the committed openapi/audit-api.json (what the panel
 // generates its client types from) must match what the controllers produce.
 // When it fails, run `pnpm contract` at the repository root and commit both
 // generated files.
 
-/** Called by connected applications' APIs, signed with their key (docs/adr/0006). */
+/** Called by connected applications' APIs, signed with their key (docs/audit/adr/0006). */
 const machineRoute = (path: string) =>
   path.startsWith('/api/ingest/') || path.startsWith('/api/connector/');
 
@@ -35,17 +35,17 @@ describe('OpenAPI contract', () => {
         .map((op) => ({ path, op })),
     );
 
-  it('matches the committed openapi/openapi.json (run `pnpm contract` when this fails)', () => {
+  it('matches the committed openapi/audit-api.json (run `pnpm contract` when this fails)', () => {
     const committed: unknown = JSON.parse(readFileSync(OPENAPI_JSON_PATH, 'utf8'));
     expect(document).toEqual(committed);
   });
 
   it('declares the bearer requirement on every route but the public ones', () => {
     // Sign-in and its session cookies, the probes, and the Web Vitals the
-    // browser sends signed in or not (docs/security.md#web-vitals). A new
+    // browser sends signed in or not (docs/audit/security.md#web-vitals). A new
     // public route is a decision: add it here with its reason.
     // Connected applications' APIs: no user, a request signed with the
-    // application's key instead (docs/adr/0006; checked below).
+    // application's key instead (docs/audit/adr/0006; checked below).
     const publicRoute = (path: string) =>
       path.startsWith('/api/auth/') ||
       path.startsWith('/api/health/') ||

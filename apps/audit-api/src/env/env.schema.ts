@@ -184,7 +184,8 @@ export const EnvSchema = z
     OTEL_EXPORTER_OTLP_ENDPOINT: optional(z.url({ protocol: /^https?$/ })),
     // Standard kill switch: true turns telemetry off whatever the endpoint.
     OTEL_SDK_DISABLED: optional(flag),
-    OTEL_SERVICE_NAME: label.default('api'),
+    // audit-api: told apart from the product API (api) on a shared backend.
+    OTEL_SERVICE_NAME: label.default('audit-api'),
     // Standard sampler settings, validated here so a typo stops the boot.
     OTEL_TRACES_SAMPLER: optional(
       z.enum([
@@ -217,11 +218,12 @@ export const EnvSchema = z
     // feature uses its in-process implementation.
     REDIS_URL: optional(redisUrl),
     // Prepended to every key, so several apps or environments can share a
-    // Redis without colliding.
+    // Redis without colliding. audit: by default, apart from the product
+    // API's app: on the Redis both use locally (docs/monorepo.md).
     REDIS_KEY_PREFIX: z
       .string()
-      .regex(/^[a-z0-9][a-z0-9_-]{0,31}:$/, 'lowercase name ending with ":", e.g. app:')
-      .default('app:'),
+      .regex(/^[a-z0-9][a-z0-9_-]{0,31}:$/, 'lowercase name ending with ":", e.g. audit:')
+      .default('audit:'),
     // true: Redis is a hard dependency (readiness fails while it is down).
     // false (default): features degrade (docs/architecture.md#degradation).
     REDIS_REQUIRED: flag.default(false),
@@ -237,7 +239,7 @@ export const EnvSchema = z
     // --- Email, OPTIONAL (docs/architecture.md#email) ---------------------
     // The SMTP server messages are sent through. Unset: email is off (the
     // features that need it are unavailable, nothing is queued). Locally,
-    // Mailpit: smtp://localhost:1045. In production the connection must be
+    // Mailpit: smtp://localhost:1070. In production the connection must be
     // encrypted: smtps://, or smtp:// with STARTTLS required (a server
     // without it, like Mailpit, is refused), except to a loopback host
     // (localhost, 127.0.0.1, [::1]): that traffic never leaves the machine.
@@ -253,7 +255,7 @@ export const EnvSchema = z
     MAIL_DAILY_LIMIT_PER_ADDRESS: emptyAsUnset(z.coerce.number().int().min(1).max(100).default(10)),
 
     // --- Accounts ------------------------------------------------------------
-    // Public sign-up (docs/security.md#sign-up): the template's way for anyone
+    // Public sign-up (docs/audit/security.md#sign-up): the template's way for anyone
     // to create a member account. Audit Hub is closed: its accounts come from
     // invitations or user:create, and a member cannot sign in to the panel, so
     // it stays off and `true` stops the boot.
@@ -264,19 +266,19 @@ export const EnvSchema = z
     // webhook secrets, pseudonymization keys, second factors) with
     // AES-256-GCM (common/crypto/secret-box.ts). Required in production;
     // elsewhere, unset derives a development key from JWT_ACCESS_SECRET.
-    // Losing it makes every stored secret unusable (docs/adr/0006).
+    // Losing it makes every stored secret unusable (docs/audit/adr/0006).
     AUDIT_SECRETS_KEY: optional(signingSecret),
     // During a rotation only: the previous key, used to decrypt, never to
     // encrypt (pnpm --filter api audit secrets:reencrypt moves every secret).
     AUDIT_SECRETS_KEY_PREVIOUS: optional(signingSecret),
     // Signs the integrity seals and checkpoints of the audit log (HMAC-SHA256,
-    // docs/adr/0008). Never stored in the database: whoever can edit the
+    // docs/audit/adr/0008). Never stored in the database: whoever can edit the
     // tables cannot re-sign them. Required in production; elsewhere, unset
     // derives a development key from JWT_ACCESS_SECRET.
     AUDIT_INTEGRITY_KEY: optional(signingSecret),
     // During a rotation only: verifies older seals, never signs.
     AUDIT_INTEGRITY_KEY_PREVIOUS: optional(signingSecret),
-    // Optional chat notifications of new alerts (docs/adr/0013): the incoming
+    // Optional chat notifications of new alerts (docs/audit/adr/0013): the incoming
     // webhook URL of a Slack channel or a Teams workflow. Unset: off. They are
     // secrets (whoever has one can post to the channel). https only.
     AUDIT_SLACK_WEBHOOK_URL: optional(chatWebhookUrl),
@@ -286,7 +288,7 @@ export const EnvSchema = z
     // URL that resolves to one is refused when it is sent (SSRF).
     AUDIT_WEBHOOKS_ALLOW_PRIVATE_NETWORKS: flag.default(false),
 
-    // --- IP geolocation, OPTIONAL (docs/adr/0011) --------------------------
+    // --- IP geolocation, OPTIONAL (docs/audit/adr/0011) --------------------------
     // .mmdb files, mounted read-only: city (country, subdivision, city and
     // coordinates) and ASN. Unset: off; a path that is set but unreadable
     // fails the boot.
@@ -404,7 +406,7 @@ export const EnvSchema = z
         code: 'custom',
         path: ['SIGN_UP_ENABLED'],
         message:
-          'Audit Hub has no public sign-up: accounts come from invitations or user:create (docs/security.md#sign-up)',
+          'Audit Hub has no public sign-up: accounts come from invitations or user:create (docs/audit/security.md#sign-up)',
       });
     }
     if (values.MAIL_SMTP_URL === undefined && values.MAIL_FROM !== undefined) {

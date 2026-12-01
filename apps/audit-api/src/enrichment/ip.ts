@@ -1,6 +1,6 @@
 import { isIP } from 'node:net';
 
-// What can be known about an IP without any database (docs/adr/0011): its
+// What can be known about an IP without any database (docs/audit/adr/0011): its
 // canonical text and the kind of range it is in. A private or loopback
 // address in an application's events usually means the application's
 // TRUST_PROXY is wrong (it records its proxy instead of the client).

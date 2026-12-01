@@ -37,8 +37,8 @@ describe('OpenAPI contract', () => {
   });
 
   // Every route anyone may call, each with its reason: a new public route is a
-  // decision, added here. /api/auth/ and /api/mobile/auth/ are the anonymous
-  // namespaces: the clients never send their bearer token there, so a route
+  // decision, added here. The auth namespaces (ANONYMOUS_PREFIXES) are
+  // anonymous: the clients never send their bearer token there, so a route
   // that needs a session does not belong under them.
   // prometeo:begin web
   // The web app: apps/web/src/auth/middleware.ts.
@@ -100,11 +100,19 @@ describe('OpenAPI contract', () => {
     expect(unprotected).toEqual([]);
   });
 
-  it('keeps /api/auth/ and /api/mobile/auth/ anonymous: the clients send no token there', () => {
+  const ANONYMOUS_PREFIXES = [
+    // Shared, and the web app's sessions.
+    '/api/auth/',
+    // prometeo:begin mobile
+    '/api/mobile/auth/',
+    // prometeo:end mobile
+  ];
+
+  it('keeps the auth namespaces anonymous: the clients send no token there', () => {
     const authenticated = routes()
       .filter(
         ({ path, bearer }) =>
-          bearer && (path.startsWith('/api/auth/') || path.startsWith('/api/mobile/auth/')),
+          bearer && ANONYMOUS_PREFIXES.some((prefix) => path.startsWith(prefix)),
       )
       .map(({ route }) => route);
     expect(authenticated).toEqual([]);

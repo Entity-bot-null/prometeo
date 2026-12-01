@@ -101,8 +101,11 @@ function referencedComponents(
 
 const HTTP_METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'] as const;
 
-// Facts no single controller owns: UUID path parameters, the global rate
-// limiter and the mobile app's minimum version.
+// Facts no single controller owns: UUID path parameters and the global rate
+// limiter.
+// prometeo:begin mobile
+// Also the mobile app's minimum version (426).
+// prometeo:end mobile
 function annotateOperations(document: OpenAPIObject): void {
   const rateLimited = errorResponse(429);
   // prometeo:begin mobile

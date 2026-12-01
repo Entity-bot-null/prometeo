@@ -1,9 +1,14 @@
 import type { Request } from 'express';
 
 // The browser's refresh cookie as the API reads it, whatever clients a project
-// keeps (docs/adr/0014-one-api-for-browser-and-mobile-sessions.md): the web
-// app's session routes read their token from it (session-cookies.ts), and the
-// mobile app's routes refuse a request that carries it (mobile-client.guard.ts).
+// keeps (docs/adr/0014-one-api-for-browser-and-mobile-sessions.md).
+// prometeo:begin web
+// The web app's session routes read their token from it (session-cookies.ts).
+// prometeo:end web
+// prometeo:begin mobile
+// The mobile app's routes refuse a request that carries it
+// (mobile-client.guard.ts).
+// prometeo:end mobile
 // No cookie parser runs for the whole API: only these functions read the
 // Cookie header.
 

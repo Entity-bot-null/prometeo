@@ -62,6 +62,18 @@ async function appWithRedis(options: RedisOptions, rateLimitOnRedis = true): Pro
   return app;
 }
 
+/** What readiness reports of a test app, which configures no mail or push. */
+function readinessChecks(redis: 'unavailable' | 'disabled') {
+  return {
+    database: 'ok',
+    redis,
+    mail: 'disabled',
+    // prometeo:begin mobile
+    push: 'disabled',
+    // prometeo:end mobile
+  };
+}
+
 function signInAttempt(app: TestApp) {
   return request(app.server)
     .post(anyClient().paths.signIn)
@@ -275,7 +287,7 @@ describe('Without Redis (integration)', () => {
     const res = await request(t.server).get('/api/health/ready').expect(200);
     expect(envelopeOf(res).data).toEqual({
       status: 'degraded',
-      checks: { database: 'ok', redis: 'unavailable', mail: 'disabled', push: 'disabled' },
+      checks: readinessChecks('unavailable'),
     });
     await request(t.server).get('/api/health/live').expect(200);
   });
@@ -300,7 +312,7 @@ describe('Without Redis (integration)', () => {
     const res = await request(t.server).get('/api/health/ready').expect(200);
     expect(envelopeOf(res).data).toEqual({
       status: 'ok',
-      checks: { database: 'ok', redis: 'disabled', mail: 'disabled', push: 'disabled' },
+      checks: readinessChecks('disabled'),
     });
   });
 });

@@ -19,8 +19,8 @@ describe('APP_LINKS_PATH', () => {
     )?.[1];
     expect(`${String(prefix)}/`).toBe(APP_LINKS_PATH);
   });
-  // prometeo:end mobile
 
+  // prometeo:end mobile
   it('is where the API points the links of its emails by default', () => {
     const basePath = /APP_BASE_PATH: emptyAsUnset\(urlPath\.default\('([^']+)'\)\)/.exec(
       read('apps/api/src/env/env.schema.ts'),

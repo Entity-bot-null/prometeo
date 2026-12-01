@@ -47,7 +47,7 @@ describe('e2e proxy', () => {
       const body = Buffer.concat(chunks).toString('utf8');
       const url = request.url ?? '/';
       seen.push({ method: request.method ?? '', url, headers: request.headers, body });
-      if (url === '/api/auth/sign-in' || url === '/api/auth/refresh') {
+      if (url === '/api/mobile/auth/sign-in' || url === '/api/mobile/auth/refresh') {
         if (!body.includes('same-second')) issued += 1;
         response.writeHead(200, { 'content-type': 'application/json' });
         response.end(
@@ -61,7 +61,7 @@ describe('e2e proxy', () => {
         );
         return;
       }
-      if (url === '/api/auth/logout') {
+      if (url === '/api/mobile/auth/logout') {
         loggedOut.add(/** @type {{ refreshToken: string }} */ (JSON.parse(body)).refreshToken);
         response.writeHead(logoutStatus);
         response.end();
@@ -107,7 +107,7 @@ describe('e2e proxy', () => {
       body: JSON.stringify(body ?? {}),
     });
   const signIn = async () => {
-    const answer = await call('/api/auth/sign-in', { method: 'POST', body: '{}' });
+    const answer = await call('/api/mobile/auth/sign-in', { method: 'POST', body: '{}' });
     return /** @type {{ data: { accessToken: string; refreshToken: string } }} */ (
       await answer.json()
     ).data;
@@ -115,38 +115,38 @@ describe('e2e proxy', () => {
   /** @param {string} token */
   const authorizationSeenFor = async (token) => {
     seen.length = 0;
-    await call('/api/items', { headers: { authorization: `Bearer ${token}` } });
+    await call('/api/users', { headers: { authorization: `Bearer ${token}` } });
     return seen[0]?.headers.authorization;
   };
 
   test('passes the method, path, query, headers and body to the API, and its answer back', async () => {
-    const answer = await call('/api/items?limit=5', {
+    const answer = await call('/api/admin/invitations?limit=5', {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
         authorization: 'Bearer some-token',
         'idempotency-key': 'key-1',
       },
-      body: '{"title":"A"}',
+      body: '{"role":"member"}',
     });
     assert.equal(answer.status, 201);
     assert.equal(answer.headers.get('x-request-id'), 'req-1');
     assert.deepEqual(await answer.json(), {
-      data: { echoed: '{"title":"A"}' },
+      data: { echoed: '{"role":"member"}' },
       message: 'Created',
     });
     assert.equal(seen.length, 1);
     assert.equal(seen[0]?.method, 'POST');
-    assert.equal(seen[0]?.url, '/api/items?limit=5');
+    assert.equal(seen[0]?.url, '/api/admin/invitations?limit=5');
     assert.equal(seen[0]?.headers.authorization, 'Bearer some-token');
     assert.equal(seen[0]?.headers['idempotency-key'], 'key-1');
-    assert.deepEqual(logged, ['POST /api/items 201']);
+    assert.deepEqual(logged, ['POST /api/admin/invitations 201']);
   });
 
   test('a fault answers that status in the API’s envelope, without reaching the API', async () => {
-    const set = await control('faults', { route: 'GET /api/items', status: 500 });
+    const set = await control('faults', { route: 'GET /api/users', status: 500 });
     assert.equal(set.status, 200);
-    const answer = await call('/api/items?search=Item');
+    const answer = await call('/api/users?offset=20');
     assert.equal(answer.status, 500);
     assert.deepEqual(await answer.json(), { data: null, message: 'Internal Server Error' });
     // Other routes still reach the API.
@@ -157,22 +157,22 @@ describe('e2e proxy', () => {
     );
 
     await control('faults/clear');
-    assert.equal((await call('/api/items')).status, 201);
+    assert.equal((await call('/api/users')).status, 201);
   });
 
   test('status 0 closes the connection without an answer', async () => {
-    await control('faults', { route: 'POST /api/auth/sign-in', status: 0 });
-    await assert.rejects(call('/api/auth/sign-in', { method: 'POST', body: '{}' }));
+    await control('faults', { route: 'POST /api/mobile/auth/sign-in', status: 0 });
+    await assert.rejects(call('/api/mobile/auth/sign-in', { method: 'POST', body: '{}' }));
     assert.equal(seen.length, 0);
-    assert.deepEqual(logged, ['POST /__e2e/faults 200', 'POST /api/auth/sign-in no answer']);
+    assert.deepEqual(logged, ['POST /__e2e/faults 200', 'POST /api/mobile/auth/sign-in no answer']);
   });
 
   test('refuses a fault it cannot set, and an unknown control endpoint', async () => {
     for (const fault of [
-      { route: 'GET /api/items', status: 200 },
-      { route: 'GET /api/items', status: 600 },
-      { route: 'items', status: 500 },
-      { route: 'GET /api/items' },
+      { route: 'GET /api/users', status: 200 },
+      { route: 'GET /api/users', status: 600 },
+      { route: 'users', status: 500 },
+      { route: 'GET /api/users' },
     ]) {
       assert.equal((await control('faults', fault)).status, 400, JSON.stringify(fault));
     }
@@ -198,7 +198,7 @@ describe('e2e proxy', () => {
   test('expire: a token the API issues again after the expiry works, identical as it may be', async () => {
     const first = await signIn();
     await control('sessions/expire');
-    const answer = await call('/api/auth/refresh', {
+    const answer = await call('/api/mobile/auth/refresh', {
       method: 'POST',
       body: JSON.stringify({ refreshToken: 'same-second' }),
     });
@@ -209,7 +209,7 @@ describe('e2e proxy', () => {
 
   test('revoke: the API ends every session seen, and their access tokens stop working', async () => {
     const first = await signIn();
-    await call('/api/auth/refresh', {
+    await call('/api/mobile/auth/refresh', {
       method: 'POST',
       body: JSON.stringify({ refreshToken: 'old-refresh' }),
     });
@@ -241,14 +241,14 @@ describe('e2e proxy', () => {
           .end();
       });
     assert.equal(await statusOf('/health'), 404);
-    assert.equal(await statusOf('http://example.invalid//example.invalid/api/items'), 404);
+    assert.equal(await statusOf('http://example.invalid//example.invalid/api/users'), 404);
     assert.equal(seen.length, 0);
 
     // Whatever host a target names, what goes through goes to the API.
     for (const [target, path] of [
-      ['//example.invalid/api/items', '/api/items'],
-      ['http://example.invalid/api/items', '/api/items'],
-      ['/api//example.invalid/items?x=1', '/api//example.invalid/items?x=1'],
+      ['//example.invalid/api/users', '/api/users'],
+      ['http://example.invalid/api/users', '/api/users'],
+      ['/api//example.invalid/users?x=1', '/api//example.invalid/users?x=1'],
     ]) {
       seen.length = 0;
       assert.equal(await statusOf(String(target)), 201, target);
@@ -261,7 +261,7 @@ describe('e2e proxy', () => {
     const down = createE2eProxy({ apiUrl: 'http://127.0.0.1:9', log: () => undefined });
     const downBase = await listening(down);
     try {
-      const answer = await fetch(`${downBase}/api/items`);
+      const answer = await fetch(`${downBase}/api/users`);
       assert.equal(answer.status, 502);
       assert.match(
         /** @type {{ message: string }} */ (await answer.json()).message,

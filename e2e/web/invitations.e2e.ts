@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
-import { expect, test } from './support/fixtures.js';
+import { expect, test } from '../support/fixtures.js';
 import { deleteMessagesTo, waitForMessage, withoutMailpit } from './support/mailpit.js';
 
 // Invitations in a real browser, with the real message (Mailpit): an

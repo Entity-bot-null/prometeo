@@ -8,7 +8,7 @@ import { persistentStorage, STORAGE_KEYS } from '@/lib/storage';
 // This installation's push notifications with the API
 // (docs/mobile-architecture.md#notifications). The installation names itself
 // with a random id and registers its Expo push token for the signed-in
-// account: PUT /api/devices/{installationId}, safe to repeat, at every start
+// account: PUT /api/mobile/devices/{installationId}, safe to repeat, at every start
 // and sign-in once the user allowed notifications, when they allow them in
 // Settings, and when the push service replaces the token. At sign-out,
 // before the session ends, DELETE stops the notifications to this phone.
@@ -30,7 +30,7 @@ export const apiPushRegistrar: PushTokenRegistrar = {
   async register(token) {
     const id = await installationId();
     await expectSuccess(
-      api.PUT('/api/devices/{installationId}', {
+      api.PUT('/api/mobile/devices/{installationId}', {
         params: { path: { installationId: id } },
         body: { pushToken: token.value, platform: token.platform, kind: 'expo' },
       }),
@@ -43,7 +43,7 @@ export const apiPushRegistrar: PushTokenRegistrar = {
     if (id === null || !INSTALLATION_ID.test(id)) return;
     try {
       await expectSuccess(
-        api.DELETE('/api/devices/{installationId}', {
+        api.DELETE('/api/mobile/devices/{installationId}', {
           params: { path: { installationId: id } },
         }),
       );

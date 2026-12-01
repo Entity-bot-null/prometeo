@@ -1,6 +1,8 @@
+import type { CookieOptions } from 'express';
 import type { RouteLimit } from '../common/guards/rate-limit.guard.js';
+import { env } from '../env/env.js';
 
-/** Access token lifetime: short, the refresh token renews it. */
+/** Access token lifetime: short, the refresh token (or cookie) renews it. */
 export const ACCESS_TOKEN_TTL_SEC = 15 * 60;
 /** Pinned on the signer and on every verifier. */
 export const ACCESS_TOKEN_ALGORITHM = 'HS256';
@@ -8,9 +10,11 @@ export const ACCESS_TOKEN_ALGORITHM = 'HS256';
 export const REFRESH_TOKEN_TTL_SEC = 30 * 24 * 60 * 60;
 /**
  * The reuse window: a refresh token presented again this soon after its
- * rotation is a renewal whose answer was lost (a dropped connection, a retry),
- * not a replay. It gets a new pair, and the successor nobody received is
- * replaced (docs/adr/0007-mobile-sessions-with-refresh-tokens-in-the-body.md).
+ * rotation is not a replay. For the app, a renewal whose answer was lost (a
+ * dropped connection, a retry): it gets a new pair, and the successor nobody
+ * received is replaced (docs/adr/0007-mobile-sessions-with-refresh-tokens-in-the-body.md).
+ * For a browser, two tabs racing with one cookie: the loser is told no and
+ * the session is left alone (docs/adr/0014-one-api-for-browser-and-mobile-sessions.md).
  */
 export const REFRESH_REUSE_LEEWAY_SEC = 30;
 /** Absolute lifetime of a sign-in: rotations never extend a session past it. */
@@ -66,12 +70,17 @@ export const SIGN_IN_RATE_LIMIT: RouteLimit = {
   ipCeiling: { limit: 300, ttlSec: 60 },
 };
 // Renewal: a refresh token works once (plus its retries), so a handful per
-// token is plenty; the ceiling bounds lookups of made-up tokens.
+// token is plenty; the ceiling bounds lookups of made-up tokens. The app
+// presents it in the body, a browser in its cookie.
 export const REFRESH_RATE_LIMIT: RouteLimit = {
   limit: 10,
   ttlSec: 60,
   per: 'refreshToken',
   ipCeiling: { limit: 600, ttlSec: 60 },
+};
+export const BROWSER_REFRESH_RATE_LIMIT: RouteLimit = {
+  ...REFRESH_RATE_LIMIT,
+  per: 'refreshCookie',
 };
 // Asking for a reset link, per address; each address also gets at most one
 // message a minute and MAIL_DAILY_LIMIT_PER_ADDRESS a day (the outbox). The
@@ -134,5 +143,47 @@ export const INVITATION_ACCEPT_RATE_LIMIT: RouteLimit = {
   per: 'token',
   ipCeiling: PUBLIC_IP_CEILING,
 };
+
+// A browser's session (docs/adr/0014-one-api-for-browser-and-mobile-sessions.md).
+// In production the refresh cookie carries the __Host- prefix: browsers then
+// accept it only when Secure, without Domain and on Path=/, so a site on a
+// sibling subdomain cannot plant one of its own (cookie tossing, which would
+// sign the victim in to the attacker's account). The price of Path=/ is that
+// the cookie also travels with requests outside /api/auth, where nothing
+// reads it (the app's routes, /api/mobile, refuse a request that carries it).
+// Plain HTTP (development, tests) cannot use the prefix, so there it is a
+// plain cookie scoped to /api/auth.
+const PRODUCTION = env.NODE_ENV === 'production';
+export const REFRESH_COOKIE = PRODUCTION ? '__Host-refresh_token' : 'refresh_token';
+export const REFRESH_COOKIE_PATH = PRODUCTION ? '/' : '/api/auth';
+export const SESSION_HINT_COOKIE = 'has_session';
+/** Both names a refresh cookie can have, whatever this process's NODE_ENV. */
+export const REFRESH_COOKIE_NAMES: readonly string[] = ['__Host-refresh_token', 'refresh_token'];
+
+// The refresh token: httpOnly (scripts never see it), Secure in production,
+// SameSite from AUTH_COOKIE_SAMESITE. It expires with its session row.
+export function refreshCookieOptions(expiresAt?: Date): CookieOptions {
+  return {
+    httpOnly: true,
+    secure: PRODUCTION,
+    sameSite: env.AUTH_COOKIE_SAMESITE,
+    path: REFRESH_COOKIE_PATH,
+    ...(expiresAt && { expires: expiresAt }),
+  };
+}
+
+// A readable companion holding no secret, only the fact that a refresh is
+// worth trying: the web app skips its boot refresh (and the 401 an anonymous
+// visitor would collect) when it is absent. Set and cleared together with the
+// refresh cookie.
+export function sessionHintCookieOptions(expiresAt?: Date): CookieOptions {
+  return {
+    httpOnly: false,
+    secure: PRODUCTION,
+    sameSite: env.AUTH_COOKIE_SAMESITE,
+    path: '/',
+    ...(expiresAt && { expires: expiresAt }),
+  };
+}
 
 export { normalizeEmail } from '../common/utils/email.js';

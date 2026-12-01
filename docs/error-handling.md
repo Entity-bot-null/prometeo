@@ -62,10 +62,10 @@ A 400 that names its fields carries `errors`, one entry per invalid field
 ```json
 {
   "data": null,
-  "message": "title: Title is required, description: At most 2000 characters",
+  "message": "name: Name is required, password: Password is required",
   "errors": [
-    { "path": "title", "message": "Title is required" },
-    { "path": "description", "message": "At most 2000 characters" }
+    { "path": "name", "message": "Name is required" },
+    { "path": "password", "message": "Password is required" }
   ]
 }
 ```
@@ -74,8 +74,7 @@ A 400 that names its fields carries `errors`, one entry per invalid field
   fields joined with dots (`items.0.title`), a problem with the whole value (not an object) named by
   its target, `body` or `query`.
 - **Services** raise one with `fieldError(path, message)` for what a schema cannot check: the
-  password policy (`password`, `newPassword`), a new address equal to the current one (`newEmail`),
-  a malformed `Idempotency-Key` header (`Idempotency-Key`).
+  password policy (`password`, `newPassword`), a new address equal to the current one (`newEmail`).
 - Other 400s carry no `errors`: a malformed id in the path (`ParseUUIDPipe`), a body that is not
   valid JSON.
 - In the contract: `ErrorResponse.errors`, optional, items `FieldError` (`path`, `message`).
@@ -92,7 +91,7 @@ database, or someone else's service.
 | `unavailable` | a deliberate 5xx other than 500 (readiness 503, a feature this deployment does not offer)          | no                        |
 | `application` | anything else, an explicit 500 included                                                            | yes                       |
 
-Every 5xx is logged (`POST /api/items -> 500 (request <id>, database)`, with the stack), counted
+Every 5xx is logged (`GET /api/users -> 500 (request <id>, database)`, with the stack), counted
 (`app.server.errors`, attributes `error.origin` and `http.route`), and, unless it is a deliberate
 answer, sent to the error tracker with the request id, method, route pattern (no ids in it), status
 and user id ([observability.md](observability.md#error-tracking)).
@@ -143,7 +142,7 @@ what it does with the API's answers.
 ### From a field error to a form field
 
 1. The API refuses the request: 400 with
-   `errors: [{ "path": "title", "message": "Title is required" }]`.
+   `errors: [{ "path": "email", "message": "Invalid email address" }]`.
 2. `errorFromResponse()` reads `errors` (checked with a schema: a malformed list is ignored, the
    error keeps its kind) into an `AppError` of kind `validation` with `details.fieldErrors`.
 3. The form's submit handler catches it (`toAppError(error)`), keeps the field errors whose `path`
@@ -151,34 +150,26 @@ what it does with the API's answers.
    `setError(path, { message })`. `TextField` shows it under the field in an `AlertText`, which
    screen readers announce, and makes it the input's accessibility hint, so a field the user comes
    back to is read with what is wrong with it.
-4. Anything else (no field errors, or none naming a field of the form, such as `body` or
-   `Idempotency-Key`) shows `userMessage(error)` in an `AlertText` above the submit button, which
+4. Anything else (no field errors, or none naming a field of the form, such as `body`)
+   shows `userMessage(error)` in an `AlertText` above the submit button, which
    screen readers announce.
 
-`apps/mobile/src/features/items/NewItemScreen.tsx` is the reference:
+`apps/mobile/src/features/auth/ForgotPasswordScreen.tsx` is the reference (`showFieldErrors` in
+`apps/mobile/src/lib/forms.ts` keeps the field errors the form has and sets them):
 
 ```ts
 const appError = toAppError(error);
-const fields = appError.details.fieldErrors?.filter(
-  (field) => field.path === 'title' || field.path === 'description',
-);
-if (appError.kind === 'validation' && fields?.length) {
-  for (const field of fields) {
-    setError(field.path as 'title' | 'description', { message: field.message });
-  }
-} else {
-  setFormError(userMessage(appError));
-}
+if (!showFieldErrors(appError, ['email'], setError)) setFormError(userMessage(appError));
 ```
 
 What follows from it:
 
-- The form's fields and the request's fields share their names (`title`, `description`, `email`,
-  `password`, `newPassword`, `newEmail`): renaming one renames the other, in the API's schema, the
+- The form's fields and the request's fields share their names (`name`, `email`, `password`,
+  `newPassword`, `newEmail`): renaming one renames the other, in the API's schema, the
   contract and the form.
 - A field error's `message` is the one text from the API the app shows as it is, in English: the
-  API writes it for the person typing (`Title is required`, `At most 120 characters`), never
+  API writes it for the person typing (`Name is required`, `Invalid email address`), never
   internal. A translated app maps the path to its own text instead
   ([localization.md](localization.md)).
-- The form validates on the device first, with its own Zod schema (`NewItemSchema` has the bounds of
-  the API's `CreateItemSchema`), for quick feedback; the server's answer is final.
+- The form validates on the device first, with its own Zod schema (the app's `SignUpSchema` has the
+  bounds of the API's `SignUpSchema`), for quick feedback; the server's answer is final.

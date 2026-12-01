@@ -4,9 +4,9 @@ import { LEASE_STORE, type LeaseStore } from './lease.store.js';
 
 // Coordination between instances (docs/architecture.md#locks-and-idempotency):
 // reach for these when two instances must not do the same thing at the same
-// time, or when the same message may arrive twice. The items' Idempotency-Key
-// claims through IdempotencyService (items/items.service.ts); LockService is
-// prepared, not used by the template itself.
+// time, or when the same message may arrive twice (an Idempotency-Key a
+// creation route accepts: IdempotencyService). Both are prepared for a
+// product's features; the template's identity routes use neither.
 //
 // With REDIS_URL they hold across every instance; without it, within one
 // process only. While Redis is down they fail closed (RedisUnavailableError):

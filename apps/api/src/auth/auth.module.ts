@@ -29,6 +29,6 @@ import { SignUpService } from './sign-up.service.js';
   ],
   // @Auth() instantiates JwtAuthGuard in the importing module, so what must
   // be exported is the JwtModule (the one JwtService with the pinned options).
-  exports: [JwtModule, SessionsService, AuthService],
+  exports: [JwtModule, SessionsService, AuthService, SignUpService],
 })
 export class AuthModule {}

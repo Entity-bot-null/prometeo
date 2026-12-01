@@ -14,7 +14,7 @@ Installed by `pnpm install` (the root `prepare` script runs Husky, which sets `c
 | `commit-msg` | `commitlint` ([commits.md](commits.md))                                                     | the message is not a Conventional Commit           |
 | `pre-push`   | `scripts/git/pre-push.mjs`: refuses pushes to `main`/`master` and badly named branches      | pushing to a protected branch, branch name invalid |
 |              | `pnpm typecheck`: every package, the contract types and the typed routes included           | type errors, a stale `schema.d.ts`                 |
-|              | `pnpm test`: the app's, the API's and the landing's unit and component tests                | a failing test, a stale `openapi.json`             |
+|              | `pnpm test`: the app's, the API's and the landing's unit and component tests                | a failing test, a stale `api.json`                 |
 
 The pre-commit takes seconds for a typical commit (every staged file is linted with type
 information); the pre-push about a minute, most of it the app's Jest suite. Both grow with the code

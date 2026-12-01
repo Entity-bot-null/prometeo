@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Auth } from '../auth/auth.decorator.js';
+import { MobileOnly } from '../auth/mobile-client.guard.js';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 import { ApiErrors, ZodBody } from '../common/openapi/index.js';
 import type { RequestUser } from '../common/types/request-user.js';
@@ -18,9 +19,15 @@ import { type DeviceRegistrationDto, DeviceRegistrationSchema } from './dto/devi
 
 // The signed-in user's devices for push notifications: an installation of the
 // app registers itself and leaves at sign-out (docs/architecture.md#push-notifications).
+// The mobile app's alone (docs/adr/0014-one-api-for-browser-and-mobile-sessions.md):
+// browsers are refused, and only the app's access tokens pass, so a web
+// app's session (a script injected into a page included) can never register
+// a device that would receive the account's notifications.
 @ApiTags('devices')
-@Controller('devices')
+@Controller('mobile/devices')
+// Decorators apply bottom-up: the browser check runs before the token's.
 @Auth()
+@MobileOnly()
 export class DevicesController {
   constructor(private readonly devices: DevicesService) {}
 

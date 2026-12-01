@@ -106,11 +106,11 @@ describe.skipIf(skipWithoutMailpit)('change of email (PostgreSQL + Mailpit)', ()
     await confirm(token).expect(204);
     await request(t.server).get('/api/users/me').set(bearer(session.accessToken)).expect(401);
     await request(t.server)
-      .post('/api/auth/refresh')
+      .post('/api/mobile/auth/refresh')
       .send({ refreshToken: session.refreshToken })
       .expect(401);
     await request(t.server)
-      .post('/api/auth/sign-in')
+      .post('/api/mobile/auth/sign-in')
       .send({ email: grace.email, password: TEST_PASSWORD })
       .expect(401);
     await signIn(t.server, target, TEST_PASSWORD);
@@ -164,7 +164,7 @@ describe.skipIf(skipWithoutMailpit)('change of email (PostgreSQL + Mailpit)', ()
     // They move on: a new password, then another address.
     const again = await signIn(t.server, first, TEST_PASSWORD);
     const changed = await request(t.server)
-      .post('/api/account/password')
+      .post('/api/mobile/account/password')
       .set(bearer(again.accessToken))
       .send({ currentPassword: TEST_PASSWORD, newPassword: 'quiet orchard compass 42' })
       .expect(200);
@@ -186,7 +186,10 @@ describe.skipIf(skipWithoutMailpit)('change of email (PostgreSQL + Mailpit)', ()
       [grace.email, 'quiet orchard compass 42'],
       [grace.email, TEST_PASSWORD],
     ] as const) {
-      await request(t.server).post('/api/auth/sign-in').send({ email, password }).expect(401);
+      await request(t.server)
+        .post('/api/mobile/auth/sign-in')
+        .send({ email, password })
+        .expect(401);
     }
     await request(t.server).get('/api/users/me').set(bearer(thiefToken)).expect(401);
     // Every other link of the account died with it.
@@ -225,7 +228,7 @@ describe.skipIf(skipWithoutMailpit)('change of email (PostgreSQL + Mailpit)', ()
     expect(restored.email).toBe(grace.email);
     await signIn(t.server, grace.email, NEW_PASSWORD);
     await request(t.server)
-      .post('/api/auth/sign-in')
+      .post('/api/mobile/auth/sign-in')
       .send({ email: first, password: 'quiet orchard compass 42' })
       .expect(401);
   });
@@ -487,7 +490,7 @@ describe.skipIf(skipWithoutMailpit)('change of email (PostgreSQL + Mailpit)', ()
     await ask(session.accessToken, target).expect(202);
     const token = await linkIn(target, 'Confirm your new Integration address', CONFIRM_LINK);
     await request(t.server)
-      .post('/api/account/password')
+      .post('/api/mobile/account/password')
       .set(bearer(session.accessToken))
       .send({ currentPassword: TEST_PASSWORD, newPassword: NEW_PASSWORD })
       .expect(200);
@@ -504,7 +507,7 @@ describe.skipIf(skipWithoutMailpit)('change of email (PostgreSQL + Mailpit)', ()
     await t.changes.settled();
     const owner = await signIn(t.server, grace.email);
     await request(t.server)
-      .post('/api/account/password')
+      .post('/api/mobile/account/password')
       .set(bearer(owner.accessToken))
       .send({ currentPassword: TEST_PASSWORD, newPassword: NEW_PASSWORD })
       .expect(200);

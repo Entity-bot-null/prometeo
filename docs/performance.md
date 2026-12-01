@@ -35,7 +35,7 @@ performance):
 | -------------------------------------------------------------- | ---------------------------------------------------------- |
 | New Architecture (Fabric, TurboModules, bridgeless) and Hermes | Expo SDK 58 defaults; nothing to enable                    |
 | React Compiler: components and hooks memoized automatically    | `experiments.reactCompiler` in `apps/mobile/app.config.ts` |
-| Virtualized, paginated lists                                   | `ItemsScreen.tsx`                                          |
+| Virtualized, paginated lists                                   | `PagedList.tsx` (the admin screens)                        |
 | Cached, deduplicated server data; no refetch on every focus    | TanStack Query defaults (`queryClient.ts`)                 |
 | Images decoded natively, cached, downsampled                   | `Image` (`expo-image`) in `apps/mobile/src/ui`             |
 | Styles created once per theme, not per render                  | `createStyles` (`ThemeProvider.tsx`)                       |
@@ -47,10 +47,10 @@ performance):
 ## Lists
 
 Any list that can grow beyond a screenful is virtualized: `FlatList` (or `SectionList`), never
-`ScrollView` with `.map()`. `ItemsScreen.tsx` is the reference:
+`ScrollView` with `.map()`. `apps/mobile/src/features/admin/PagedList.tsx` is the reference:
 
 - a stable `keyExtractor` (the id, never the index);
-- rows are components that receive only what they render (`ItemRow`), so the React Compiler can
+- rows are components that receive only what they render (`UserRow`), so the React Compiler can
   skip unchanged rows;
 - pagination with `onEndReached` and `onEndReachedThreshold`, guarded against duplicate requests
   (`hasNextPage && !isFetchingNextPage`);

@@ -1,5 +1,5 @@
 import type { BrowserContext, Page } from '@playwright/test';
-import { expect, test } from './support/fixtures.js';
+import { expect, test } from '../support/fixtures.js';
 
 // The development accounts created by the API seed (apps/api/src/seed/seed.ts).
 const MEMBER = { email: 'member@example.com', password: 'member-password', name: 'Member' };

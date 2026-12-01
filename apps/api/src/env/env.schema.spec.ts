@@ -25,6 +25,7 @@ describe('EnvSchema', () => {
       CORS_ORIGINS: [],
       TRUST_PROXY: 'loopback',
       APP_BASE_PATH: '/app',
+      AUTH_COOKIE_SAMESITE: 'strict',
       RATE_LIMIT_MAX: 100,
       RATE_LIMIT_WINDOW_SEC: 60,
       LOG_LEVEL: 'log',
@@ -185,9 +186,15 @@ describe('EnvSchema', () => {
     }
   });
 
-  it('no longer reads the cookie setting of the web template: the app gets its tokens in the body', () => {
-    const parsed = EnvSchema.parse({ ...base, AUTH_COOKIE_SAMESITE: 'none' });
-    expect(parsed).not.toHaveProperty('AUTH_COOKIE_SAMESITE');
+  it("reads the web app's cookie setting, and allows SameSite=None only in production, where cookies are Secure", () => {
+    expect(EnvSchema.parse({ ...base, AUTH_COOKIE_SAMESITE: 'lax' }).AUTH_COOKIE_SAMESITE).toBe(
+      'lax',
+    );
+    expect(issuePaths({ ...base, AUTH_COOKIE_SAMESITE: 'none' })).toEqual(['AUTH_COOKIE_SAMESITE']);
+    expect(issuePaths({ ...production, AUTH_COOKIE_SAMESITE: 'none' })).toEqual([]);
+    expect(issuePaths({ ...base, AUTH_COOKIE_SAMESITE: 'Strict' })).toEqual([
+      'AUTH_COOKIE_SAMESITE',
+    ]);
   });
 
   it('tells staging from production through APP_ENVIRONMENT, and checks the release name', () => {

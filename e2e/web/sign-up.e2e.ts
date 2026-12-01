@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { type Account, createAccount } from './support/accounts.js';
-import { expect, test } from './support/fixtures.js';
+import { expect, test } from '../support/fixtures.js';
 import { deleteMessagesTo, waitForMessage, withoutMailpit } from './support/mailpit.js';
 
 // "Create an account" in a real browser, with the real messages (Mailpit):

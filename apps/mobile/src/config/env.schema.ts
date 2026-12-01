@@ -51,7 +51,7 @@ export const PublicEnvSchema = z
     EXPO_PUBLIC_STORE_URL_IOS: storeUrl('apps.apple.com'),
     EXPO_PUBLIC_STORE_URL_ANDROID: storeUrl('play.google.com'),
     // Feature flag overrides for development and preview (staging) builds:
-    // "newItemForm=false,otherFlag=true" (src/lib/flags). Refused below in
+    // "someFlag=false,otherFlag=true" (src/lib/flags). Refused below in
     // production, where every flag has its reviewed default.
     EXPO_PUBLIC_FLAGS: optional(
       z

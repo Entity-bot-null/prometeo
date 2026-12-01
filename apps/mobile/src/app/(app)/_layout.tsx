@@ -30,16 +30,6 @@ export default function AppLayout() {
     <OfflineBannerLayout>
       <Stack screenOptions={bannerOptions}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="items/[id]" options={{ title: 'Item' }} />
-        <Stack.Screen
-          name="new-item"
-          options={{
-            title: 'New item',
-            presentation: 'formSheet',
-            sheetAllowedDetents: [0.75, 1],
-            sheetGrabberVisible: true,
-          }}
-        />
         <Stack.Screen name="account/change-password" options={{ title: 'Change password' }} />
         <Stack.Screen name="account/change-email" options={{ title: 'Change email' }} />
         <Stack.Screen name="account/delete-account" options={{ title: 'Delete account' }} />

@@ -7,8 +7,9 @@ import { AppModule } from '../app.module.js';
 import { configureApp } from '../app.setup.js';
 import { buildOpenApiDocument, OPENAPI_JSON_PATH } from './openapi.js';
 
-// Contract drift guard: the committed openapi/openapi.json (what the mobile
-// app generates its client types from) must match what the controllers produce.
+// Contract drift guard: the committed openapi/api.json (what the web app and
+// the mobile app generate their client types from) must match what the
+// controllers produce.
 // When it fails, run `pnpm contract` at the repository root and commit both
 // generated files.
 describe('OpenAPI contract', () => {
@@ -30,21 +31,26 @@ describe('OpenAPI contract', () => {
         .map((op) => ({ path, op })),
     );
 
-  it('matches the committed openapi/openapi.json (run `pnpm contract` when this fails)', () => {
+  it('matches the committed openapi/api.json (run `pnpm contract` when this fails)', () => {
     const committed: unknown = JSON.parse(readFileSync(OPENAPI_JSON_PATH, 'utf8'));
     expect(document).toEqual(committed);
   });
 
   // Every route anyone may call, each with its reason: a new public route is a
-  // decision, added here. /api/auth/ is the anonymous namespace: the app calls
-  // it through publicApi, which never sends its bearer token
-  // (apps/mobile/src/api/client.ts), so a route that needs a session does not
-  // belong under it.
+  // decision, added here. /api/auth/ and /api/mobile/auth/ are the anonymous
+  // namespaces: the web app never sends its bearer token there
+  // (apps/web/src/auth/middleware.ts), and the mobile app calls them through
+  // publicApi, which never does (apps/mobile/src/api/client.ts), so a route
+  // that needs a session does not belong under them.
   const PUBLIC_ROUTES = new Set([
-    // Sign-in, and the session it starts, renews and ends.
+    // Sign-in, and the session it starts, renews and ends: the web app's
+    // (refresh cookie) and the mobile app's (refresh token in the body).
     'POST /api/auth/sign-in',
     'POST /api/auth/refresh',
     'POST /api/auth/logout',
+    'POST /api/mobile/auth/sign-in',
+    'POST /api/mobile/auth/refresh',
+    'POST /api/mobile/auth/logout',
     // What the deployment offers, read before anyone signs in.
     'GET /api/auth/capabilities',
     // Asking for an emailed link, and using one: sign-up, password recovery,
@@ -56,6 +62,10 @@ describe('OpenAPI contract', () => {
     'POST /api/auth/email-changes/confirm',
     'POST /api/auth/email-changes/revert',
     'POST /api/auth/invitations/accept',
+    'POST /api/mobile/auth/sign-ups/confirm',
+    'POST /api/mobile/auth/invitations/accept',
+    // The web app's Web Vitals, sent signed in or not.
+    'POST /api/telemetry/web-vitals',
     // The probes.
     'GET /api/health/live',
     'GET /api/health/ready',
@@ -81,11 +91,32 @@ describe('OpenAPI contract', () => {
     expect(unprotected).toEqual([]);
   });
 
-  it('keeps /api/auth/ anonymous: the app sends no token there', () => {
+  it('keeps /api/auth/ and /api/mobile/auth/ anonymous: the clients send no token there', () => {
     const authenticated = routes()
-      .filter(({ path, bearer }) => bearer && path.startsWith('/api/auth/'))
+      .filter(
+        ({ path, bearer }) =>
+          bearer && (path.startsWith('/api/auth/') || path.startsWith('/api/mobile/auth/')),
+      )
       .map(({ route }) => route);
     expect(authenticated).toEqual([]);
+  });
+
+  it("documents the browser refusal (403) on every mobile app's route", () => {
+    for (const { path, op } of operations()) {
+      if (path.startsWith('/api/mobile/')) expect('403' in op.responses, path).toBe(true);
+    }
+  });
+
+  it("never puts a refresh token in a web app's session (docs/adr/0014)", () => {
+    const schemas = document.components?.schemas ?? {};
+    expect(JSON.stringify(schemas.BrowserSession)).not.toContain('refreshToken');
+    const browserRoutes = routes().filter(({ path }) => !path.startsWith('/api/mobile/'));
+    for (const { route } of browserRoutes) {
+      const [method = '', path = ''] = route.split(' ');
+      const operation = (document.paths[path] as Record<string, unknown>)[method.toLowerCase()];
+      expect(JSON.stringify(operation), route).not.toContain('#/components/schemas/Session"');
+      expect(JSON.stringify(operation), route).not.toContain('refreshToken');
+    }
   });
 
   it('lists as public only routes that exist and are public', () => {
@@ -123,7 +154,7 @@ describe('OpenAPI contract', () => {
 
   it('names the schemas the app refers to, and every error envelope can list fields', () => {
     const schemas = document.components?.schemas ?? {};
-    for (const name of ['User', 'Session', 'Item', 'ItemPage', 'CreateItemRequest']) {
+    for (const name of ['User', 'UserPage', 'Session', 'BrowserSession', 'SessionUser']) {
       expect(schemas, name).toHaveProperty(name);
     }
     expect(schemas.ErrorResponse).toMatchObject({

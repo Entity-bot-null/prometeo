@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { createAccount } from './support/accounts.js';
-import { expect, test } from './support/fixtures.js';
+import { expect, test } from '../support/fixtures.js';
 import { deleteMessagesTo, waitForMessage, withoutMailpit } from './support/mailpit.js';
 
 // Changing the address of an account in a real browser, with the real

@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { errorSummary } from '../common/logging/error-summary.js';
 import { sha256Hex } from '../common/utils/sha256.js';
+import type { SessionClient } from '../common/types/request-user.js';
 import { Prisma } from '../prisma/generated/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
@@ -18,15 +19,35 @@ import {
 } from './auth.constants.js';
 import type { AuthUser } from './dto/auth.schemas.js';
 
-/** A new refresh token: the device receives it once, in a response body. */
-export interface StartedSession {
+/**
+ * A new refresh token: the app receives it once, in a response body; a
+ * browser, in its httpOnly cookie.
+ */
+export interface IssuedSession {
   token: string;
   expiresAt: Date;
-  /** The account's securityVersion, read under its lock: the access token carries it. */
+  /**
+   * The session's id, the same across rotations (its refresh token family).
+   * Not a credential: a browser names it to end only this session (retire).
+   */
+  familyId: string;
+  /** The client the session belongs to: the only one its tokens work for. */
+  client: SessionClient;
+}
+
+/** A new session, with the account's securityVersion read under its lock: the access token carries it. */
+export interface StartedSession extends IssuedSession {
   securityVersion: number;
 }
 
-// Refresh tokens are 32 random bytes. The device holds the token, the
+/**
+ * What a logout did. Without `only` it always retires a known token's family;
+ * with it, a family it does not name is left alone, and `liveUntil` says
+ * that family is a live session (its expiry): one started meanwhile.
+ */
+export type RetireOutcome = { retired: true } | { retired: false; liveUntil?: Date };
+
+// Refresh tokens are 32 random bytes. The client holds the token, the
 // database only its SHA-256: a leaked table cannot be replayed, and since the
 // token has full entropy a plain hash is enough (no secret, exact lookup).
 export function hashRefreshToken(token: string): string {
@@ -41,6 +62,15 @@ const invalidSession = (): UnauthorizedException =>
 const expiryWithin = (familyExpiresAt: Date, now: number): Date =>
   new Date(Math.min(now + REFRESH_TOKEN_TTL_SEC * 1000, familyExpiresAt.getTime()));
 
+// Two refreshes with the same cookie within seconds (two tabs, a retry after a
+// lost response) are a browser's race, not a theft: the loser is told no
+// without touching the session or the cookie the winner just set.
+export class RefreshRaceLostException extends UnauthorizedException {
+  constructor() {
+    super('Refresh token already rotated, retry with the current one');
+  }
+}
+
 type Tx = Prisma.TransactionClient;
 
 // Every session transaction takes the user's row lock, then reads again what
@@ -54,21 +84,30 @@ const SESSION_TRANSACTION = { isolationLevel: Prisma.TransactionIsolationLevel.R
 
 type RotateOutcome =
   | { user: AuthUser; session: StartedSession }
-  | { error: 'invalid' }
-  | { error: 'reuse'; userId: string };
+  | { error: 'invalid' | 'race' }
+  | { error: 'reuse'; userId: string }
+  | { error: 'wrong-client'; userId: string; owner: SessionClient };
 
 // Sessions follow the refresh token rotation pattern with family revocation
 // (OAuth 2.0 Security BCP, RFC 9700): every refresh token works once; a
 // sign-in starts a family; a token presented again after its rotation is the
-// signature of theft and ends its whole family. One exception, for phones,
-// whose renewals lose their answer to a dropped connection: a token presented
-// again within REFRESH_REUSE_LEEWAY_SEC of its rotation, while the successor
-// that rotation created was never used, is that renewal retried. It gets a new
-// pair, and the successor nobody received is revoked and marked superseded:
-// should it ever be presented, two clients hold the family, which ends
-// (docs/adr/0007-mobile-sessions-with-refresh-tokens-in-the-body.md). Every
-// change to a user's sessions takes that user's row lock first, so rotations,
-// logouts and revocations of one user never interleave.
+// signature of theft and ends its whole family. A family belongs to the
+// client that started it (docs/adr/0014-one-api-for-browser-and-mobile-sessions.md):
+// a token presented by the other client (a browser's in a body, the app's in
+// a cookie) was taken out of its client, and ends its family too. Within
+// REFRESH_REUSE_LEEWAY_SEC of a rotation, each client has its exception:
+//   - mobile: a phone's renewal loses its answer to a dropped connection. The
+//     token presented again while the successor that rotation created was
+//     never used is that renewal retried: it gets a new pair, and the
+//     successor nobody received is revoked and marked superseded; should it
+//     ever be presented, two clients hold the family, which ends
+//     (docs/adr/0007-mobile-sessions-with-refresh-tokens-in-the-body.md);
+//   - browser: two tabs share one cookie jar and may refresh at once. The
+//     loser is answered RefreshRaceLostException (401) and nothing changes:
+//     the winner's cookie is already in the jar. A new pair would sign the
+//     browser out, as the jar may keep the answer that lands last.
+// Every change to a user's sessions takes that user's row lock first, so
+// rotations, logouts and revocations of one user never interleave.
 @Injectable()
 export class SessionsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(SessionsService.name);
@@ -90,12 +129,17 @@ export class SessionsService implements OnModuleInit, OnModuleDestroy {
     clearInterval(this.sweepTimer);
   }
 
-  // Starts a new family (a sign-in). `verifiedPasswordHash` is the hash the
-  // caller checked the password against: if it changed since (a password
-  // change and revokeAll ran in between), no session is created, so a sign-in
-  // with the old password can never outlive the revocation.
-  async create(userId: string, verifiedPasswordHash: string): Promise<StartedSession> {
+  // Starts a new family (a sign-in) for `client`. `verifiedPasswordHash` is the
+  // hash the caller checked the password against: if it changed since (a
+  // password change and revokeAll ran in between), no session is created, so
+  // a sign-in with the old password can never outlive the revocation.
+  async create(
+    userId: string,
+    verifiedPasswordHash: string,
+    client: SessionClient,
+  ): Promise<StartedSession> {
     const token = newToken();
+    const familyId = randomUUID();
     const { expiresAt, securityVersion } = await this.prisma.$transaction(async (tx) => {
       await lockUser(tx, userId);
       const user = await tx.user.findUnique({
@@ -111,7 +155,8 @@ export class SessionsService implements OnModuleInit, OnModuleDestroy {
       await tx.session.create({
         data: {
           userId,
-          familyId: randomUUID(),
+          client,
+          familyId,
           familyExpiresAt,
           tokenHash: hashRefreshToken(token),
           expiresAt: sessionExpiresAt,
@@ -119,14 +164,18 @@ export class SessionsService implements OnModuleInit, OnModuleDestroy {
       });
       return { expiresAt: sessionExpiresAt, securityVersion: user.securityVersion };
     }, SESSION_TRANSACTION);
-    return { token, expiresAt, securityVersion };
+    return { token, expiresAt, familyId, client, securityVersion };
   }
 
   // Single use: a valid token is revoked as rotated and replaced by a
-  // successor in the same family. Presented again: within the reuse window,
-  // with its successor still unused, it is a retried renewal (see the class
-  // comment); otherwise someone else holds a copy, and the family ends.
-  async rotate(token: string): Promise<{ user: AuthUser; session: StartedSession }> {
+  // successor in the same family. Presented again within the reuse window, it
+  // is a retried renewal (mobile, with its successor still unused) or a race
+  // (browser): see the class comment. Otherwise someone else holds a copy, and
+  // the family ends; so does a token presented by the other client.
+  async rotate(
+    token: string,
+    client: SessionClient,
+  ): Promise<{ user: AuthUser; session: StartedSession }> {
     const tokenHash = hashRefreshToken(token);
     const outcome = await this.prisma.$transaction(async (tx): Promise<RotateOutcome> => {
       const found = await tx.session.findUnique({ where: { tokenHash }, select: { userId: true } });
@@ -145,6 +194,12 @@ export class SessionsService implements OnModuleInit, OnModuleDestroy {
       if (!current) return { error: 'invalid' };
 
       const now = Date.now();
+      // Another client's token: taken out of the client it was issued to.
+      // Returned, not thrown, so the revocation commits.
+      if (current.client !== client) {
+        await revokeFamily(tx, current.familyId, now);
+        return { error: 'wrong-client', userId: current.userId, owner: current.client };
+      }
       // A successor a retried renewal replaced: whoever holds it is a second
       // client of the family. Returned, not thrown, so the revocation commits.
       if (current.superseded) {
@@ -154,11 +209,11 @@ export class SessionsService implements OnModuleInit, OnModuleDestroy {
       if (current.revokedAt) {
         // Revoked by a logout or a theft response: dead, nothing to learn.
         if (!current.rotated) return { error: 'invalid' };
+        const withinWindow = now - current.revokedAt.getTime() <= REFRESH_REUSE_LEEWAY_SEC * 1000;
+        // A browser's race: answered, nothing changed.
+        if (client === 'browser' && withinWindow) return { error: 'race' };
         const successor = current.replacedBy;
-        const retried =
-          now - current.revokedAt.getTime() <= REFRESH_REUSE_LEEWAY_SEC * 1000 &&
-          successor !== null &&
-          successor.revokedAt === null;
+        const retried = withinWindow && successor !== null && successor.revokedAt === null;
         if (!retried) {
           await revokeFamily(tx, current.familyId, now);
           return { error: 'reuse', userId: current.userId };
@@ -183,6 +238,7 @@ export class SessionsService implements OnModuleInit, OnModuleDestroy {
       const created = await tx.session.create({
         data: {
           userId: current.userId,
+          client: current.client,
           familyId: current.familyId,
           familyExpiresAt: current.familyExpiresAt,
           tokenHash: hashRefreshToken(next),
@@ -200,37 +256,77 @@ export class SessionsService implements OnModuleInit, OnModuleDestroy {
         },
       });
       const { securityVersion, ...user } = current.user;
-      return { user, session: { token: next, expiresAt, securityVersion } };
+      return {
+        user,
+        session: {
+          token: next,
+          expiresAt,
+          familyId: current.familyId,
+          client: current.client,
+          securityVersion,
+        },
+      };
     }, SESSION_TRANSACTION);
 
     if ('error' in outcome) {
+      if (outcome.error === 'race') {
+        this.logger.debug('Refresh race lost: the token was rotated moments ago');
+        throw new RefreshRaceLostException();
+      }
       if (outcome.error === 'reuse') this.logReuse(outcome.userId, 'refresh');
+      if (outcome.error === 'wrong-client') {
+        this.logWrongClient(outcome.userId, outcome.owner, client, 'refresh');
+      }
       throw invalidSession();
     }
     return outcome;
   }
 
-  // Logout: ends the family of the presented token, whatever its state.
-  // Presenting a superseded token, or one rotated earlier than the reuse
-  // window, is also reported as theft. Idempotent; an unknown token is a no-op.
-  async retire(token: string): Promise<void> {
+  // Logout, and a browser's sign-in over the session it had: ends the family
+  // of the presented token, whatever its state. Presenting a superseded token,
+  // or one rotated earlier than the reuse window, is also reported as theft,
+  // naming where it was caught; so is a token of the other client, whose
+  // family ends whatever `only` says. Idempotent; an unknown token is a
+  // no-op. `only` (a browser's logout that names the sessions it ends) leaves
+  // any other family as it is: the browser holds a session started meanwhile,
+  // which that logout must not end.
+  async retire(
+    token: string,
+    client: SessionClient,
+    during: 'sign-in' | 'logout',
+    only?: readonly string[],
+  ): Promise<RetireOutcome> {
     const tokenHash = hashRefreshToken(token);
-    const reusedBy = await this.prisma.$transaction(async (tx) => {
+    const outcome = await this.prisma.$transaction(async (tx) => {
       const found = await tx.session.findUnique({ where: { tokenHash }, select: { userId: true } });
-      if (!found) return null;
+      if (!found) return { retired: false as const };
       await lockUser(tx, found.userId);
       const current = await tx.session.findUnique({ where: { tokenHash } });
-      if (!current) return null;
+      if (!current) return { retired: false as const };
       const now = Date.now();
+      const wrongClient = current.client !== client;
+      if (!wrongClient && only !== undefined && !only.includes(current.familyId)) {
+        const live = current.revokedAt === null && current.expiresAt.getTime() > now;
+        return { retired: false as const, ...(live && { liveUntil: current.expiresAt }) };
+      }
       await revokeFamily(tx, current.familyId, now);
       const reused =
         current.superseded ||
         (current.rotated &&
           current.revokedAt !== null &&
           now - current.revokedAt.getTime() > REFRESH_REUSE_LEEWAY_SEC * 1000);
-      return reused ? current.userId : null;
+      return {
+        retired: true as const,
+        userId: current.userId,
+        owner: current.client,
+        reused,
+        wrongClient,
+      };
     }, SESSION_TRANSACTION);
-    if (reusedBy !== null) this.logReuse(reusedBy, 'logout');
+    if (!outcome.retired) return outcome;
+    if (outcome.wrongClient) this.logWrongClient(outcome.userId, outcome.owner, client, during);
+    else if (outcome.reused) this.logReuse(outcome.userId, during);
+    return { retired: true };
   }
 
   /** Ends every session of a user at once (password change, account lock). */
@@ -258,9 +354,20 @@ export class SessionsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private logReuse(userId: string, during: 'refresh' | 'logout'): void {
+  private logReuse(userId: string, during: 'refresh' | 'sign-in' | 'logout'): void {
     this.logger.warn(
       `Refresh token reuse for user ${userId} (at ${during}): its session family was revoked`,
+    );
+  }
+
+  private logWrongClient(
+    userId: string,
+    owner: SessionClient,
+    presenter: SessionClient,
+    during: 'refresh' | 'sign-in' | 'logout',
+  ): void {
+    this.logger.warn(
+      `Refresh token of a ${owner} session presented by a ${presenter} client for user ${userId} (at ${during}): its session family was revoked`,
     );
   }
 }

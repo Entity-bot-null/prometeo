@@ -1,5 +1,5 @@
-import { ItemsScreen } from '@/features/items/ItemsScreen';
+import { HomeScreen } from '@/features/home/HomeScreen';
 
-export default function ItemsRoute() {
-  return <ItemsScreen />;
+export default function HomeRoute() {
+  return <HomeScreen />;
 }

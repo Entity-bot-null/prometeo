@@ -61,7 +61,7 @@ onFlowComplete:
     file: ../scripts/e2e-proxy.js
     env:
       CONTROL: faults
-      ROUTE: POST /api/auth/sign-in
+      ROUTE: POST /api/mobile/auth/sign-in
       STATUS: '429'
 - tapOn:
     id: sign-in-submit
@@ -73,7 +73,7 @@ onFlowComplete:
     file: ../scripts/e2e-proxy.js
     env:
       CONTROL: faults
-      ROUTE: POST /api/auth/sign-in
+      ROUTE: POST /api/mobile/auth/sign-in
       STATUS: '0'
 - tapOn:
     id: sign-in-submit
@@ -85,7 +85,7 @@ onFlowComplete:
       CONTROL: faults/clear
 - tapOn:
     id: sign-in-submit
+# Signed in: the home screen greets the seed's member by name.
 - extendedWaitUntil:
-    visible:
-      id: items-list
+    visible: Hello, Member
     timeout: 15000

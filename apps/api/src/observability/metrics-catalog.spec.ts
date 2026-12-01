@@ -23,10 +23,15 @@ import {
   recordPushDeviceDisabled,
   recordServerError,
   recordSlowQuery,
+  // prometeo:begin web
+  recordWebVital,
+  // prometeo:end web
 } from './metrics.js';
 import { startOpenTelemetry } from './telemetry-sdk.js';
 
 // observability/api-metrics.json lists the series the API exports, the ones
+// (with observability/api-web-metrics.json, the web app's Web Vitals: a file
+// of the web target's)
 // dashboards and alert rules may read (scripts/check-observability.mjs). It
 // is rewritten from a running backend (docs/observability.md#metric-catalog);
 // this spec keeps it true to the code in between: every metric the process
@@ -40,9 +45,19 @@ interface CatalogEntry {
   labels: string[];
 }
 
-const catalog = JSON.parse(
-  readFileSync(new URL('../../../../observability/api-metrics.json', import.meta.url), 'utf8'),
-) as { metrics: Record<string, CatalogEntry> };
+const readCatalog = (file: string) =>
+  JSON.parse(
+    readFileSync(new URL(`../../../../observability/${file}`, import.meta.url), 'utf8'),
+  ) as { metrics: Record<string, CatalogEntry> };
+
+const catalog: { metrics: Record<string, CatalogEntry> } = {
+  metrics: {
+    ...readCatalog('api-metrics.json').metrics,
+    // prometeo:begin web
+    ...readCatalog('api-web-metrics.json').metrics,
+    // prometeo:end web
+  },
+};
 
 /** Units the API's instruments use, as Prometheus spells them in names. */
 const UNIT_SUFFIXES: Readonly<Record<string, string>> = {
@@ -94,7 +109,7 @@ afterEach(() => {
   propagation.disable();
 });
 
-describe('observability/api-metrics.json', () => {
+describe('observability/api-metrics.json (and api-web-metrics.json)', () => {
   it('lists the metrics the API creates under their Prometheus names, app metrics with their exact attributes', async () => {
     const exporter = new InMemoryMetricExporter(AggregationTemporality.CUMULATIVE);
     const telemetry = startOpenTelemetry({
@@ -122,6 +137,11 @@ describe('observability/api-metrics.json', () => {
       recordPushDelivery('password_changed', 'sent');
       recordPushDeviceDisabled();
       observePushOutbox(() => ({ waiting: 1, oldestAgeSeconds: 12 }));
+      // prometeo:begin web
+      const page = { rating: 'good', navigationType: 'navigate', route: '/' } as const;
+      recordWebVital('LCP', 1.2, page);
+      recordWebVital('CLS', 0.05, page);
+      // prometeo:end web
       await telemetry.flush();
 
       const exported = exporter

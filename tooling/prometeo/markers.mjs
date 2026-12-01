@@ -7,14 +7,12 @@
 // kept; a dropped block goes with both of its marker lines. In Markdown,
 // fenced code blocks are text, never markers, so the docs can show examples.
 
-const COMMENT_OPEN = String.raw`(?:#|\/\/|--|<!--|\/\*|\{\/\*)`;
-const COMMENT_CLOSE = String.raw`(?:-->|\*\/\}|\*\/)?`;
+// The comment openers: #, //, --, <!--, /*, {/*; closers: -->, */, */}.
 /** A marker line: the whole line is one comment holding the marker. */
-const MARKER_LINE = new RegExp(
-  String.raw`^\s*${COMMENT_OPEN}\s*prometeo:(begin|end)(?:\s+([^\s]*?))?\s*${COMMENT_CLOSE}\s*$`,
-);
+const MARKER_LINE =
+  /^\s*(?:#|\/\/|--|<!--|\/\*|\{\/\*)\s*prometeo:(begin|end)(?:\s+(\S*?))?\s*(?:-->|\*\/\}|\*\/)?\s*$/;
 /** A comment line that starts like a marker: malformed when not one. */
-const MARKER_LIKE = new RegExp(String.raw`^\s*${COMMENT_OPEN}\s*prometeo:`);
+const MARKER_LIKE = /^\s*(?:#|\/\/|--|<!--|\/\*|\{\/\*)\s*prometeo:/;
 const TARGET_LIST = /^[a-z][a-z0-9-]*(?:,[a-z][a-z0-9-]*)*$/;
 const FENCE = /^\s*(```|~~~)/;
 

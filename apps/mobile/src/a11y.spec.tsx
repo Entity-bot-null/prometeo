@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { act, screen, userEvent } from '@testing-library/react-native';
 import { Pressable, TextInput, View } from 'react-native';
 
 import NotFoundRoute from '@/app/+not-found';
@@ -11,9 +11,7 @@ import { InvitationsScreen } from '@/features/admin/InvitationsScreen';
 import { UsersScreen } from '@/features/admin/UsersScreen';
 import { ForgotPasswordScreen } from '@/features/auth/ForgotPasswordScreen';
 import { SignUpScreen } from '@/features/auth/SignUpScreen';
-import { ItemDetailScreen } from '@/features/items/ItemDetailScreen';
-import { ItemsScreen } from '@/features/items/ItemsScreen';
-import { NewItemScreen } from '@/features/items/NewItemScreen';
+import { HomeScreen } from '@/features/home/HomeScreen';
 import { OnboardingScreen } from '@/features/onboarding/OnboardingScreen';
 import { SettingsScreen } from '@/features/settings/SettingsScreen';
 import { SignInScreen } from '@/features/auth/SignInScreen';
@@ -26,7 +24,7 @@ import { UpdateRequiredScreen } from '@/features/update/UpdateRequiredScreen';
 import { DEFAULT_PREFERENCES, usePreferences } from '@/store/preferences';
 import { inaccessibleControls } from '@/test/a11y';
 import { contrastProblems } from '@/test/contrast';
-import { account, capabilities, item, page, session as sessionFixture } from '@/test/fixtures';
+import { account, capabilities, session as sessionFixture } from '@/test/fixtures';
 import {
   accepted,
   deferred,
@@ -61,8 +59,6 @@ const TOKEN = 'A11y_'.repeat(9).slice(0, 43);
 beforeEach(async () => {
   fetchStub = stubFetch({
     'GET /api/users/me': () => ok(account),
-    'GET /api/items': () => ok(page(0, 3, 3)),
-    'GET /api/items/:id': () => ok(item(1)),
     'GET /api/auth/capabilities': () => ok(capabilities),
   });
   jest.spyOn(console, 'log').mockImplementation(() => undefined);
@@ -99,7 +95,7 @@ describe.each(['light', 'dark'] as const)('every screen and state, in %s mode', 
   });
 
   it('sign-in: empty, with validation errors, refused, after an expired session', async () => {
-    fetchStub.on('POST /api/auth/sign-in', () => failure(401, 'Invalid credentials'));
+    fetchStub.on('POST /api/mobile/auth/sign-in', () => failure(401, 'Invalid credentials'));
     await act(() => {
       useSessionStore.setState({ endedBy: 'expired' });
     });
@@ -116,68 +112,20 @@ describe.each(['light', 'dark'] as const)('every screen and state, in %s mode', 
     expectUsable();
   });
 
-  it('the item list: loaded, loading more, searched without results, empty, failed', async () => {
-    const nextPage = deferred();
-    fetchStub.on('GET /api/items', (request) => {
-      const params = new URL(request.url).searchParams;
-      if (params.has('q')) return ok(page(0, 0, 0));
-      return params.get('offset') === '0' ? ok(page(0, 20, 25)) : nextPage.promise;
-    });
-    const view = await renderWithProviders(<ItemsScreen />);
-    await screen.findByText('Item 0');
+  it('home: loading, loaded, with the account failing', async () => {
+    const answer = deferred();
+    fetchStub.on('GET /api/users/me', () => answer.promise);
+    const view = await renderWithProviders(<HomeScreen />);
+    await screen.findByRole('progressbar', { name: 'Loading your account' });
     expectUsable();
-    await fireEvent(screen.getByTestId('items-list'), 'onEndReached');
-    await screen.findByRole('progressbar', { name: 'Loading more items' });
-    expectUsable();
-    nextPage.resolve(ok(page(20, 5, 25)));
-    await waitFor(() => {
-      expect(screen.queryByRole('progressbar', { name: 'Loading more items' })).toBeNull();
-    });
-    await userEvent.type(screen.getByLabelText('Search'), 'zzz');
-    await screen.findByText('No results');
+    answer.resolve(ok(account));
+    await screen.findByRole('header', { name: `Hello, ${account.name}` });
     expectUsable();
     await view.unmount();
 
-    fetchStub.on('GET /api/items', () => ok(page(0, 0, 0)));
-    const empty = await renderWithProviders(<ItemsScreen />);
-    await screen.findByText('No items yet');
-    expectUsable();
-    await empty.unmount();
-
-    fetchStub.on('GET /api/items', () => failure(503, 'Maintenance'));
-    await renderWithProviders(<ItemsScreen />);
+    fetchStub.on('GET /api/users/me', () => failure(503, 'Maintenance'));
+    await renderWithProviders(<HomeScreen />);
     await screen.findByRole('button', { name: 'Try again' });
-    expectUsable();
-  });
-
-  it('an item: loaded, not found, failed', async () => {
-    const view = await renderWithProviders(<ItemDetailScreen id="item-1" />);
-    await screen.findByText('Item 1');
-    expectUsable();
-    await view.unmount();
-
-    fetchStub.on('GET /api/items/:id', () => failure(404, 'Not found'));
-    const missing = await renderWithProviders(<ItemDetailScreen id="gone" />);
-    await screen.findByText('Item not found');
-    expectUsable();
-    await missing.unmount();
-
-    fetchStub.on('GET /api/items/:id', () => failure(500, 'Boom'));
-    await renderWithProviders(<ItemDetailScreen id="broken" />);
-    await screen.findByRole('button', { name: 'Try again' });
-    expectUsable();
-  });
-
-  it('the new item form: empty, with validation errors, failed', async () => {
-    fetchStub.on('POST /api/items', () => failure(503, 'Maintenance'));
-    await renderWithProviders(<NewItemScreen />);
-    expectUsable();
-    await userEvent.press(screen.getByRole('button', { name: 'Create' }));
-    await screen.findByText('Enter a title');
-    expectUsable();
-    await userEvent.type(screen.getByLabelText('Title'), 'Groceries');
-    await userEvent.press(screen.getByRole('button', { name: 'Create' }));
-    await screen.findByText(/on our side/);
     expectUsable();
   });
 
@@ -264,7 +212,7 @@ describe.each(['light', 'dark'] as const)('every screen and state, in %s mode', 
   });
 
   it('a sign-up link, signed in as another account: the notice, refused', async () => {
-    fetchStub.on('POST /api/auth/sign-ups/confirm', () => failure(401, 'Not the password'));
+    fetchStub.on('POST /api/mobile/auth/sign-ups/confirm', () => failure(401, 'Not the password'));
     linkTokens.keep('confirm-sign-up', TOKEN);
     await renderWithProviders(<ConfirmSignUpScreen />);
     expect(screen.getByText(/continuing signs that account out/)).toBeOnTheScreen();
@@ -276,7 +224,7 @@ describe.each(['light', 'dark'] as const)('every screen and state, in %s mode', 
   });
 
   it('an invitation link: the form, with validation errors, done', async () => {
-    fetchStub.on('POST /api/auth/invitations/accept', () => ok(sessionFixture('inv')));
+    fetchStub.on('POST /api/mobile/auth/invitations/accept', () => ok(sessionFixture('inv')));
     linkTokens.keep('accept-invitation', TOKEN);
     await renderWithProviders(<AcceptInvitationScreen />);
     expectUsable();
@@ -307,7 +255,7 @@ describe.each(['light', 'dark'] as const)('every screen and state, in %s mode', 
   });
 
   it('the account: change password (errors, done), change email (sent), delete (errors)', async () => {
-    fetchStub.on('POST /api/account/password', () => ok(sessionFixture('renewed')));
+    fetchStub.on('POST /api/mobile/account/password', () => ok(sessionFixture('renewed')));
     const password = await renderWithProviders(<ChangePasswordScreen onDone={jest.fn()} />);
     expectUsable();
     await userEvent.press(screen.getByRole('button', { name: 'Change password' }));

@@ -4,16 +4,14 @@ const TOKEN = 'Ab3_-9'.repeat(8).slice(0, 43);
 
 describe('toInternalPath', () => {
   it.each([
-    ['templateapp://items/42', '/items/42'],
-    ['templateapp-dev://items/abc_DEF-9', '/items/abc_DEF-9'],
-    ['https://app.example.com/app/items/42?utm_source=mail#top', '/items/42'],
+    ['templateapp://settings', '/settings'],
+    ['templateapp-dev://settings', '/settings'],
+    ['https://app.example.com/app/settings?utm_source=mail#top', '/settings'],
     ['https://app.example.com/app', '/'],
     ['https://app.example.com/app/', '/'],
     ['https://app.example.com//app//settings/', '/settings'],
-    ['/items/42/', '/items/42'],
-    ['items/42', '/items/42'],
-    ['templateapp://settings', '/settings'],
-    ['templateapp://items', '/'],
+    ['/settings/', '/settings'],
+    ['settings', '/settings'],
     ['templateapp://sign-in', '/sign-in'],
     ['https://app.example.com/app/forgot-password', '/forgot-password'],
     ['templateapp://', '/'],
@@ -24,19 +22,19 @@ describe('toInternalPath', () => {
 
   it.each([
     ['an unknown route', 'templateapp://admin/delete-everything'],
-    ['an id with forbidden characters', 'templateapp://items/..%2F..%2Fsecret'],
-    ['a path traversal', '/items/../settings'],
-    ['an over-long id', `/items/${'a'.repeat(65)}`],
-    ['nested paths', '/items/42/delete'],
-    ['an https link outside the app prefix (the website)', 'https://app.example.com/items/42'],
+    ['an encoded path', 'templateapp://settings%2F..%2F..%2Fsecret'],
+    ['a path traversal', '/sign-in/../settings'],
+    ['nested paths', '/settings/delete'],
+    ['a route only starting like an accepted one', '/settingsx'],
+    ['an https link outside the app prefix (the website)', 'https://app.example.com/settings'],
     ['an https link to a path that only starts like the prefix', 'https://app.example.com/apps'],
-    ['the prefix twice', 'https://app.example.com/app/app/items/42'],
+    ['the prefix twice', 'https://app.example.com/app/app/settings'],
   ])('refuses %s', (_name, link) => {
     expect(toInternalPath(link)).toBeNull();
   });
 
   it('drops query parameters instead of passing them to screens', () => {
-    expect(toInternalPath('templateapp://items/7?admin=true&token=abc')).toBe('/items/7');
+    expect(toInternalPath('templateapp://settings?admin=true&token=abc')).toBe('/settings');
   });
 });
 
@@ -69,8 +67,8 @@ describe('parseLink: the token of an emailed link', () => {
   });
 
   it('never reads a token for any other screen', () => {
-    expect(parseLink(`templateapp://items/42#token=${TOKEN}`)).toEqual({
-      path: '/items/42',
+    expect(parseLink(`templateapp://settings#token=${TOKEN}`)).toEqual({
+      path: '/settings',
       token: null,
     });
     expect(parseLink(`templateapp://sign-in#token=${TOKEN}`)).toEqual({
@@ -101,9 +99,6 @@ describe('APP_LINK_PATHS', () => {
 
   it.each([
     '/app',
-    '/app/items',
-    '/app/items/42',
-    '/app/items/abc_DEF-9',
     '/app/settings',
     '/app/sign-in',
     '/app/forgot-password',
@@ -115,11 +110,10 @@ describe('APP_LINK_PATHS', () => {
 
   it.each([
     '/',
-    '/items/42',
+    '/settings',
     '/reset-password',
     '/app/admin',
-    '/app/item',
-    '/app/itemsx',
+    '/app/setting',
     '/app/settingsx',
     '/app/settings/delete',
     '/privacy',
@@ -132,15 +126,8 @@ describe('APP_LINK_PATHS', () => {
   it('declares only paths the allowlist accepts', () => {
     for (const entry of APP_LINK_PATHS) {
       // A prefix stands for a parameter: any valid value must be accepted.
-      const path = 'path' in entry ? entry.path : `${entry.pathPrefix}item-1`;
+      const path = 'path' in entry ? entry.path : `${entry.pathPrefix}abc_DEF-9`;
       expect(toInternalPath(`${DOMAIN}${path}`)).not.toBeNull();
     }
-  });
-
-  it('cannot check an id format on Android: the allowlist sends a bad one home', () => {
-    // Android's path matching has no character classes, so /app/items/<anything>
-    // opens the app; the allowlist then refuses it and the app opens home.
-    expect(opensApp('/app/items/42/delete')).toBe(true);
-    expect(toInternalPath(`${DOMAIN}/app/items/42/delete`)).toBeNull();
   });
 });

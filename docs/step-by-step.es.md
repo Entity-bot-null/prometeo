@@ -53,12 +53,12 @@ Cómo usarla:
       minúsculas, por ejemplo `com.acme.portal`. Es el paquete de Android y el bundle id de iOS, y
       **no se puede cambiar después de la primera publicación en las tiendas**.
 - [ ] **El esquema de URL** (URL scheme) para los deep links, por ejemplo `acmeportal`
-      (`acmeportal://items/42`).
+      (`acmeportal://settings`).
 - [ ] **El backend**: la API incluida (`apps/api`), que amplías con tus funcionalidades, o la tuya;
       y dónde va a funcionar, con sus URL HTTPS de staging y de producción. Mientras no funcione en
       ningún sitio, la app funciona contra la API en tu máquina.
 - [ ] **Enlaces desde la web** (opcional): un dominio para universal links/App Links (que
-      `app.acme.com/items/42` abra la app).
+      `app.acme.com/app/settings` abra la app).
 - [ ] **Qué datos recoge la app** (para los formularios de privacidad de las tiendas) y si usa
       analítica y notificaciones push.
 - [ ] **Quién** aprueba los builds y las actualizaciones de producción, quién revisa el código,
@@ -248,7 +248,7 @@ commit de ellos).
 ```
 pnpm services:up              # PostgreSQL, Redis y Mailpit
 pnpm db:migrate
-pnpm db:seed                  # las cuentas de ejemplo y los 45 elementos del miembro
+pnpm db:seed                  # las cuentas de ejemplo
 pnpm dev                      # la API y la landing: déjalo corriendo
 ```
 
@@ -276,17 +276,14 @@ rápidos.
 
 **Comprobación**, en el emulador:
 
-| Haz                                                         | Deberías ver                                           |
-| ----------------------------------------------------------- | ------------------------------------------------------ |
-| la app se abre                                              | la pantalla **Welcome**                                |
-| toca **Get started**                                        | la pantalla **Sign in**                                |
-| inicia sesión con `member@example.com` / `member-password`  | la lista **Items** (45 elementos, desde PostgreSQL)    |
-| escribe `7` en Search                                       | la lista se filtra a los elementos con un 7            |
-| toca un elemento                                            | su pantalla de detalle                                 |
-| vuelve atrás, y después **New item**, un título, **Create** | el elemento aparece arriba del todo en la lista        |
-| pestaña **Settings**                                        | tu perfil, las opciones de tema, la versión y el build |
-| cambia el tema a Dark                                       | toda la app se vuelve oscura                           |
-| **Sign out** y confirma                                     | la pantalla Sign in                                    |
+| Haz                                                        | Deberías ver                                           |
+| ---------------------------------------------------------- | ------------------------------------------------------ |
+| la app se abre                                             | la pantalla **Welcome**                                |
+| toca **Get started**                                       | la pantalla **Sign in**                                |
+| inicia sesión con `member@example.com` / `member-password` | la pantalla de inicio: **Hello, Member**               |
+| pestaña **Settings**                                       | tu perfil, las opciones de tema, la versión y el build |
+| cambia el tema a Dark                                      | toda la app se vuelve oscura                           |
+| **Sign out** y confirma                                    | la pantalla Sign in                                    |
 
 **iOS (en un Mac):** `pnpm ios` en lugar de `pnpm android` (el simulador llega a la API
 directamente; sin `adb reverse`).
@@ -357,11 +354,11 @@ adb shell settings put secure stylus_handwriting_enabled 0
 adb shell settings put global hide_error_dialogs 1
 adb shell 'am force-stop "$(cmd package resolve-activity --brief -c android.intent.category.HOME -a android.intent.action.MAIN | tail -n 1 | cut -d/ -f1)"'
 adb install -r apps/mobile/android/app/build/outputs/apk/release/app-release.apk
-pnpm db:seed                  # vuelven los 45 elementos del miembro, se borran los que crearon otras ejecuciones
+pnpm db:seed                  # las cuentas de ejemplo, restablecidas
 pnpm test:e2e:mobile
 ```
 
-**Comprobación:** `8/8 Flows Passed`. CI ejecuta lo mismo en cada pull request. El log del proxy
+**Comprobación:** `7/7 Flows Passed`. CI ejecuta lo mismo en cada pull request. El log del proxy
 está en `apps/mobile/.maestro/results/e2e-proxy.log`.
 
 Después, los flujos que necesitan correo, leído de Mailpit, con el mismo build y la misma
@@ -478,7 +475,7 @@ sigue (`pnpm contract`, [openapi/README.md](../openapi/README.md)).
    la app contra ella; los flujos end-to-end siguen funcionando contra la API en tu máquina.
 3. Crea allí el primer administrador (7.10).
 
-**Otro backend en su lugar:** pon su documento OpenAPI en `openapi/openapi.json`, haz que
+**Otro backend en su lugar:** pon su documento OpenAPI en `openapi/api.json`, haz que
 `pnpm contract` solo regenere los tipos de la app (`pnpm --filter mobile api:types`) y quita
 `apps/api` con sus scripts y sus jobs de CI. Tiene que ofrecer los endpoints de sesión de
 [openapi/README.md](../openapi/README.md) (un inicio de sesión que devuelve un access token y un
@@ -506,18 +503,12 @@ refresh token, la renovación con el refresh token **en el cuerpo de la petició
 
 ### 6.3 Tus funcionalidades
 
-Añade cada una junto al ejemplo de items, siguiendo
+Añade cada una siguiendo
 [mobile-architecture.md](mobile-architecture.md#adding-a-feature): el módulo de la API (esquemas,
 servicio, controlador, migración, tests: [architecture.md](architecture.md)) → `pnpm contract` →
-hooks de datos → pantalla → ruta → tests → un flujo de Maestro para un recorrido crítico. Cuando las
-tuyas cubran la app, borra el ejemplo: `apps/mobile/src/features/items`, sus rutas en
-`apps/mobile/src/app/(app)` (incluida la pestaña de inicio, `(tabs)/index.tsx`), los enlaces
-`/items` de `apps/mobile/src/lib/links.ts` y sus tests, el flag `newItemForm`, el evento de
-analítica `item_created`, sus tests, y `apps/mobile/.maestro/flows/03-items.yaml`; en la API, `apps/api/src/items` (y después
-`pnpm contract`), los elementos del seed, y la tabla `items` mediante una migración nueva
-([database.md](database.md#expand-and-contract)). Los flujos `01` y `02` esperan `items-list` después del
-inicio de sesión, y `04` abre un enlace de un item: apúntalos a tu pantalla de inicio y a tus
-propios enlaces.
+hooks de datos → pantalla → ruta → tests → un flujo de Maestro para un recorrido crítico. Los flujos
+esperan `Hello, Member` en la pantalla de inicio (`apps/mobile/src/features/home/HomeScreen.tsx`)
+después del inicio de sesión: apúntalos a la tuya cuando la sustituyas.
 
 ### 6.4 Piezas opcionales
 

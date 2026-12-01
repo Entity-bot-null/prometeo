@@ -41,14 +41,11 @@ consentimiento, feature flags, la infraestructura de las notificaciones push, te
 integración y end-to-end, y CI/CD con EAS para los builds, los envíos a las tiendas y las
 actualizaciones over-the-air. La API (NestJS, PostgreSQL, Redis opcional, correo mediante un
 outbox): cuentas con sesiones móviles, alta, recuperación de contraseña, invitaciones, borrado de
-cuenta, los elementos de ejemplo, una versión mínima de la app, límites de intentos que distinguen a
+cuenta, una versión mínima de la app, límites de intentos que distinguen a
 las personas detrás de una misma dirección del operador, observabilidad, y sus propios tests
 unitarios y de integración.
 
-Contiene una **funcionalidad de ejemplo** (inicio de sesión, una lista paginada de elementos con
-búsqueda, el detalle de un elemento, la creación de elementos, ajustes) que recorre todas las capas,
-en la app y en la API.
-Construye tus funcionalidades junto a ella y bórrala cuando existan las tuyas
+Su pestaña de inicio es una pantalla mínima con la sesión iniciada, donde van tus funcionalidades
 ([step-by-step.es.md](step-by-step.es.md#fase-6-hazla-tuya)).
 
 Lo que no incluye a propósito, y por qué: [adr/0001-stack.md](adr/0001-stack.md) y
@@ -82,7 +79,7 @@ ejecuta uno de los scripts propios de un paquete.
 ```
 apps/mobile/            la app
   src/app/              rutas (Expo Router): layouts, guards, pantallas ligeras
-  src/features/         áreas del producto: pantallas y sus hooks de datos (auth, items, settings, onboarding, account)
+  src/features/         áreas del producto: pantallas y sus hooks de datos (auth, home, settings, onboarding, account)
   src/api/              cliente HTTP, tipos generados del contrato, desempaquetado de respuestas
   src/auth/             la sesión: tokens, restauración, renovación, cierre de sesión
   src/config/           la configuración pública validada (EXPO_PUBLIC_*)
@@ -94,7 +91,7 @@ apps/mobile/            la app
   app.config.ts         identidad, variantes de build, configuración nativa
   eas.json              perfiles de build y envío a las tiendas (EAS se ejecuta aquí)
 apps/api/               la API (NestJS)
-  src/                  módulos: auth, account, invitations, items, users, health; common (guards,
+  src/                  módulos: auth, account, invitations, users, health; common (guards,
                         pipes, filtros, middleware), infrastructure (Redis, caché, locks, límites de
                         intentos, outbox de correo), observability, env, prisma, seed, openapi
   prisma/               el esquema y las migraciones en git
@@ -141,7 +138,7 @@ desarrolladores), no en Expo Go.
 | Un development build sin Android Studio ni Xcode | `eas build --profile development --platform android` (o `development-simulator` para el simulador de iOS) e instálalo desde el enlace                                                                                                                                                                                  |
 
 La app habla con la API real (sección 5), con las cuentas del seed: `member@example.com` /
-`member-password` (45 elementos de ejemplo) y `admin@example.com` / `admin-password`. Los correos que
+`member-password` y `admin@example.com` / `admin-password`. Los correos que
 envía la API (alta, recuperación de contraseña, cambio de correo, invitación) llegan a Mailpit
 (`http://localhost:8045`); abre un enlace de uno en el emulador con
 `adb shell am start -a android.intent.action.VIEW -d '<enlace>'`, con el esquema del build de
@@ -153,9 +150,9 @@ Para ver un estado de error a mano, pon el proxy de e2e entre la app y la API: e
 fallo que quieras ver: `curl -X POST localhost:4010/__e2e/sessions/revoke` termina la sesión en la
 siguiente petición de la app, `curl -X POST localhost:4010/__e2e/sessions/expire` hace que la app la
 renueve,
-`curl -X POST localhost:4010/__e2e/faults -H 'Content-Type: application/json' -d '{"route":"GET /api/items","status":500}'`
-hace fallar la lista, y `curl -X POST localhost:4010/__e2e/faults/clear` deja pasar otra vez todas
-las peticiones ([testing.md](testing.md#end-to-end)). Todo lo demás es la respuesta de la API.
+`curl -X POST localhost:4010/__e2e/faults -H 'Content-Type: application/json' -d '{"route":"GET /api/users/me","status":500}'`
+hace fallar la pantalla de inicio, y `curl -X POST localhost:4010/__e2e/faults/clear` deja pasar
+otra vez todas las peticiones ([testing.md](testing.md#end-to-end)). Todo lo demás es la respuesta de la API.
 
 Con la app en marcha: `r` en la terminal de `pnpm start` recarga, `j` abre React Native DevTools,
 `m` abre el menú de desarrollador en el dispositivo.
@@ -174,7 +171,7 @@ cp apps/api/.env.example apps/api/.env   # la configuración de la API; define J
 openssl rand -hex 32                     #   pega la salida como JWT_ACCESS_SECRET
 pnpm services:up                         # PostgreSQL, Redis y Mailpit, sanos
 pnpm db:migrate                          # las migraciones en git
-pnpm db:seed                             # las cuentas de ejemplo y los 45 elementos del miembro
+pnpm db:seed                             # las cuentas de ejemplo
 pnpm dev                                 # la API en modo watch, y un recuadro con todas las direcciones
 ```
 
@@ -353,7 +350,7 @@ notificaciones no llegan:
    [mobile-architecture.md](mobile-architecture.md#adding-a-feature): API (esquema, ruta, tests) →
    contrato → hooks de datos → pantalla → ruta → tests.
 4. Los cambios en el contrato de la API empiezan en la API (sus esquemas de Zod y sus
-   controladores); `pnpm contract` regenera `openapi/openapi.json` y
+   controladores); `pnpm contract` regenera `openapi/api.json` y
    `apps/mobile/src/api/schema.d.ts`: haz commit de los dos ([openapi/README.md](../openapi/README.md)).
    Los cambios son aditivos: las apps instaladas mantienen el contrato antiguo
    ([api-conventions.md](api-conventions.md)).
@@ -374,7 +371,7 @@ notificaciones no llegan:
 | Landing: diccionarios, páginas, helpers        | `pnpm test` (Vitest)                                                                                                                         | `apps/landing/src/**/*.spec.ts`                     |
 | Con cobertura y umbrales                       | `pnpm test:coverage`                                                                                                                         | `apps/*/coverage/`                                  |
 | Modo watch                                     | `pnpm --filter mobile test:watch`, `pnpm --filter api test:watch`                                                                            |                                                     |
-| Una carpeta o un test                          | `pnpm --filter mobile test features/items`, `pnpm --filter api exec vitest run src/items`                                                    |                                                     |
+| Una carpeta o un test                          | `pnpm --filter mobile test features/admin`, `pnpm --filter api exec vitest run src/users`                                                    |                                                     |
 | End-to-end en un dispositivo                   | `pnpm test:e2e:mobile` (con un build de release de la variante `e2e` instalado, `pnpm dev`, `pnpm db:seed`, `adb reverse tcp:4010 tcp:4010`) | `apps/mobile/.maestro/flows/`                       |
 | End-to-end con correo (Mailpit)                | `pnpm test:e2e:mobile:stack` (el mismo build y la misma preparación)                                                                         | `apps/mobile/.maestro/stack/`                       |
 | Navegador: la landing y la imagen web          | `pnpm test:e2e` (después de `pnpm --filter landing build`; Docker para la imagen)                                                            | `e2e/`                                              |
@@ -425,7 +422,7 @@ sus valores por defecto y sus reglas: [environment.md](environment.md).
 | `pnpm services:up`                                | PostgreSQL, Redis y Mailpit en Docker, esperando a que estén sanos                                                                                                                                                                                                                     |
 | `pnpm db:up` / `pnpm db:down`                     | solo PostgreSQL / detiene todos los servicios (los datos se quedan)                                                                                                                                                                                                                    |
 | `pnpm db:migrate`                                 | crea una migración a partir de los cambios de `schema.prisma`, aplica las pendientes, regenera el cliente                                                                                                                                                                              |
-| `pnpm db:seed`                                    | las cuentas y los elementos de ejemplo (solo bases de datos locales)                                                                                                                                                                                                                   |
+| `pnpm db:seed`                                    | las cuentas de ejemplo (solo bases de datos locales)                                                                                                                                                                                                                                   |
 | `pnpm start`                                      | servidor de desarrollo Metro para un development build instalado                                                                                                                                                                                                                       |
 | `pnpm android` / `pnpm ios`                       | compila, instala y ejecuta un development build en local                                                                                                                                                                                                                               |
 | `pnpm prebuild`                                   | regenera `apps/mobile/android/` e `apps/mobile/ios/`                                                                                                                                                                                                                                   |
@@ -444,7 +441,7 @@ sus valores por defecto y sus reglas: [environment.md](environment.md).
 | `pnpm deps:check` / `pnpm secrets:scan`           | las dos políticas por separado                                                                                                                                                                                                                                                         |
 | `pnpm sast`                                       | Semgrep (Docker)                                                                                                                                                                                                                                                                       |
 | `pnpm lint:workflows`                             | actionlint, zizmor, shellcheck (Docker)                                                                                                                                                                                                                                                |
-| `pnpm contract`                                   | `openapi/openapi.json` a partir de la API, y después `apps/mobile/src/api/schema.d.ts` a partir de él                                                                                                                                                                                  |
+| `pnpm contract`                                   | `openapi/api.json` a partir de la API, y después `apps/mobile/src/api/schema.d.ts` a partir de él                                                                                                                                                                                      |
 | `pnpm build`                                      | la API (`apps/api/dist/`), la landing (`apps/landing/dist/`) y los bundles de JavaScript de producción de la app para las dos plataformas (`apps/mobile/dist/`)                                                                                                                        |
 | `pnpm perf:check`                                 | los presupuestos de la landing y de la app, después de `pnpm build`; también las páginas y hojas de estilo de la landing contra la CSP del servidor web                                                                                                                                |
 | `pnpm smoke`                                      | el smoke test de solo lectura de un despliegue o del stack (`--url`, `--api`, `--release`, `--require-app-links`)                                                                                                                                                                      |

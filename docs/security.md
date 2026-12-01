@@ -16,10 +16,10 @@ Paths are relative to `apps/api/src` unless they start at the repository root (`
 
 | Risk                                  | Control in the template                                                                                                                                                                                                                                                                                                                           | Where                                                                                                                               |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| A01 Broken access control             | `@Auth(...roles)` on every non-public route; ownership checks in the services' queries (404 for others' records); Fetch Metadata guard on every route                                                                                                                                                                                             | `auth/auth.decorator.ts`, `users/users.service.ts`, `items/items.service.ts`, `common/guards`                                       |
+| A01 Broken access control             | `@Auth(...roles)` on every non-public route; ownership checks in the services' queries (404 for others' records); Fetch Metadata guard on every route                                                                                                                                                                                             | `auth/auth.decorator.ts`, `users/users.service.ts`, `common/guards`                                                                 |
 | A02 Cryptographic failures            | argon2id (OWASP parameters); refresh tokens and one-time tokens stored as SHA-256; HS256 pinned on signer and verifier, 64+ character secret; no cookies; `Cache-Control: no-store` on every response; HTTPS at the edge; the refresh token in the device's Keychain/Keystore ([SECURITY.md](../SECURITY.md#storage))                             | `auth/password.ts`, `auth/sessions.service.ts`, `auth/account-tokens.ts`, `auth/auth.module.ts`, `env/`                             |
 | A03 Injection                         | Zod validation of every body and query; Prisma parameterized queries (ESLint forbids the `*Unsafe` raw variants); every value in an email template HTML-escaped, no line break in a subject; SAST (Semgrep) on every pull request; ZAP API scan (DAST) weekly                                                                                     | `common/pipes`, `common/openapi`, `infrastructure/mail/templates`, `eslint.config.mjs`, `scripts/sast.mjs`, `.github/zap-rules.tsv` |
-| A04 Insecure design                   | Contract review before implementation (the API generates `openapi/openapi.json`, reviewed like code); the threat model of a mobile client; Definition of Done security item                                                                                                                                                                       | `openapi/README.md`, `SECURITY.md`, `docs/definition-of-done.md`                                                                    |
+| A04 Insecure design                   | Contract review before implementation (the API generates `openapi/api.json`, reviewed like code); the threat model of a mobile client; Definition of Done security item                                                                                                                                                                           | `openapi/README.md`, `SECURITY.md`, `docs/definition-of-done.md`                                                                    |
 | A05 Security misconfiguration         | Validated env (boot fails on bad config; `NODE_ENV` has no default; `TRUST_PROXY` required in production); helmet headers; no Swagger UI in production; API on loopback outside production; non-root containers without Node.js package managers                                                                                                  | `env/`, `app.setup.ts`, `server.ts`, `apps/api/Dockerfile`                                                                          |
 | A06 Vulnerable components             | `pnpm audit` (high+ fails) locally and in CI; image scanning (Trivy) in CI; Dependabot; seven-day release delay, trust-downgrade refusal, install-script allowlist, registry-only sources and a license policy; GitHub Actions pinned by SHA and tool and base images by digest                                                                   | `pnpm-workspace.yaml`, `scripts/dependency-policy.json`, `.github/`                                                                 |
 | A07 Identification and authentication | Short access tokens, kept in memory by the app; rotating refresh tokens in families with reuse detection and a 90-day absolute lifetime; timing-safe sign-in; sign-in attempts limited per address tried, with a per-IP ceiling that a forged `X-Forwarded-For` cannot escape                                                                     | `auth/`                                                                                                                             |
@@ -44,22 +44,22 @@ session (memory, secure storage, renewal, sign-out) is in
   row, so its tokens are refused too
   ([ADR 0006](adr/0006-security-version-in-access-tokens.md)).
 - **Refresh token:** 32 random bytes in base64url (43 characters), returned in the body of every
-  session response and sent back in the body of `POST /api/auth/refresh` and
-  `POST /api/auth/logout` (`{ refreshToken }`); anything but 43 base64url characters is refused
-  (400) before any lookup. The database keeps only its SHA-256: a leaked table cannot be replayed,
+  session response and sent back in the body of `POST /api/mobile/auth/refresh` and
+  `POST /api/mobile/auth/logout` (`{ refreshToken }`); anything but 43 base64url characters is
+  refused (400) before any lookup. The database keeps only its SHA-256: a leaked table cannot be replayed,
   and since the token has full entropy a plain hash is enough (no secret, an exact lookup). The API
   sets and reads no cookie at all.
-- **Session responses:** `POST /api/auth/sign-in`, `POST /api/auth/refresh`,
-  `POST /api/auth/sign-ups/confirm`, `POST /api/auth/invitations/accept` and
-  `POST /api/account/password` answer `{ accessToken, refreshToken, expiresIn, user }` (the
+- **Session responses:** `POST /api/mobile/auth/sign-in`, `POST /api/mobile/auth/refresh`,
+  `POST /api/mobile/auth/sign-ups/confirm`, `POST /api/mobile/auth/invitations/accept` and
+  `POST /api/mobile/account/password` answer `{ accessToken, refreshToken, expiresIn, user }` (the
   contract's `Session`; `user` is a `SessionUser`: id, email, name, role).
 - **Sign-in** answers one message for an unknown email and a wrong password, with equal timing (a
   dummy hash, built at boot, so the first unknown email after a start pays no extra hash). No
   password policy applies at sign-in: what was accepted when it was set keeps working. Every
   sign-in starts a family of its own: each device has its own session, and signing in on one ends
   none of the others. Attempts are limited per address tried ([Rate limiting](#rate-limiting)).
-- **Logout** (`POST /api/auth/logout`, 204) ends the family of the presented token, whatever its
-  state: a token already rotated (a sign-out that raced a renewal sends the previous one) still
+- **Logout** (`POST /api/mobile/auth/logout`, 204) ends the family of the presented token, whatever
+  its state: a token already rotated (a sign-out that raced a renewal sends the previous one) still
   ends the session it belongs to. Idempotent: a token already ended, expired or unknown answers
   204 too. When the database cannot be reached it answers 500 and nothing changes; a retry ends the
   session.
@@ -352,7 +352,7 @@ be deleted from it ([store-compliance.md](store-compliance.md)).
   the request again. 5 attempts per 15 minutes per user.
 - **For good, at once:** a hard delete, not an anonymization. One transaction, under the account's
   row lock, reads the account again and deletes its row; the database's cascades take everything
-  it owns: its items, its sessions, its one-time links (`account_tokens`) and its messages in the
+  it owns: its sessions, its one-time links (`account_tokens`) and its messages in the
   outbox. Invitations it sent as an administrator lose their inviter (`invited_by_id` set to
   null), which voids them ([Invitations](#invitations)). Every access token stops at once (the guard
   finds no account), and every refresh token too (its session row is gone): the device that asked
@@ -410,7 +410,7 @@ Two layers, both required:
    of an `@Auth()` controller. Roles live in `common/types/request-user.ts` and the Prisma `Role`
    enum (a spec keeps them equal).
 2. **Ownership (BOLA/IDOR):** the service decides whether this caller may touch this record, in the
-   query itself (`UsersService.findVisible`, the items' `owner_id`). Records the caller may not see
+   query itself (`UsersService.findVisible`, the devices' `user_id`). Records the caller may not see
    answer **404**, exactly like missing ones, so ids cannot be probed. The rules (writes, lists,
    nested and shared records, admin access) and the access-matrix test every such route gets:
    [authorization.md](authorization.md).
@@ -573,7 +573,7 @@ installed versions that can no longer work with the API; it keeps no attacker ou
 
 Every body and query passes a Zod schema (`@ZodBody`, `@ZodQuery`); path ids pass `ParseUUIDPipe`.
 A 400 names every field at fault in `errors` ([error-handling.md](error-handling.md)). Responses
-select explicit columns (`USER_SELECT`, the items' select) and match the documented schema. Bodies
+select explicit columns (`USER_SELECT`, `INVITATION_SELECT`) and match the documented schema. Bodies
 are capped at 100 kB (the body parser's default).
 
 ## SQL injection
@@ -709,15 +709,15 @@ OPTIONAL infrastructure ([architecture.md](architecture.md#push-notifications),
 [ADR 0011](adr/0011-push-notifications-outbox.md)). Notifications go through Expo's push service,
 which hands them to Apple (APNs) and Google (FCM).
 
-| Concern                 | How                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Who can send to a phone | Expo accepts a request for a token from anyone who knows it, unless the Expo account turns on enhanced push security: then only requests carrying `EXPO_ACCESS_TOKEN` (`Authorization: Bearer`, over HTTPS) are delivered. REQUIERE CONFIGURACIÓN in production: the token and the setting at expo.dev/settings/access-tokens.                                                                                                |
-| Tokens                  | A push token identifies a device: it is stored (`devices`, unique) but never logged, put in a metric or returned; a device is named by its id. The app sends its token only to the API, with the session's access token.                                                                                                                                                                                                      |
-| Registrations           | `PUT` and `DELETE /api/devices/{installationId}` need a session; the installation id is a UUID the app made. A registration moves the installation to the caller's account and takes the token from any other installation: a phone holds one account's notifications at a time. Only the caller's own installation can be removed; another account's answers 404, like a missing one ([authorization.md](authorization.md)). |
-| Sign-out                | The app removes its installation before revoking the session, so the next person on a shared phone does not get the previous account's notices. Best effort: offline, the registration stays until another account registers on that phone (what is still queued for the previous account is then dropped unsent), the token dies or 270 days pass; what it can receive is the templates' text, which names no one.           |
-| Content                 | Title, body and an internal `data.url` from a template, rendered at send time: never personal data or a secret (lock screens, three intermediaries). The app opens `data.url` only through its link allowlist, and only once signed in.                                                                                                                                                                                       |
-| What the outbox stores  | Kind, account, device, ids, status and the category of the last failure (`DeviceNotRegistered`, `http_503`), never the service's text.                                                                                                                                                                                                                                                                                        |
-| Retention               | Finished notifications are deleted after 30 days; a device whose token died, 30 days after; one not registered for 270 days. An account's devices and notifications go with it (cascade). The sweep runs whether push is on or off.                                                                                                                                                                                           |
+| Concern                 | How                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Who can send to a phone | Expo accepts a request for a token from anyone who knows it, unless the Expo account turns on enhanced push security: then only requests carrying `EXPO_ACCESS_TOKEN` (`Authorization: Bearer`, over HTTPS) are delivered. REQUIERE CONFIGURACIÓN in production: the token and the setting at expo.dev/settings/access-tokens.                                                                                                       |
+| Tokens                  | A push token identifies a device: it is stored (`devices`, unique) but never logged, put in a metric or returned; a device is named by its id. The app sends its token only to the API, with the session's access token.                                                                                                                                                                                                             |
+| Registrations           | `PUT` and `DELETE /api/mobile/devices/{installationId}` need a session; the installation id is a UUID the app made. A registration moves the installation to the caller's account and takes the token from any other installation: a phone holds one account's notifications at a time. Only the caller's own installation can be removed; another account's answers 404, like a missing one ([authorization.md](authorization.md)). |
+| Sign-out                | The app removes its installation before revoking the session, so the next person on a shared phone does not get the previous account's notices. Best effort: offline, the registration stays until another account registers on that phone (what is still queued for the previous account is then dropped unsent), the token dies or 270 days pass; what it can receive is the templates' text, which names no one.                  |
+| Content                 | Title, body and an internal `data.url` from a template, rendered at send time: never personal data or a secret (lock screens, three intermediaries). The app opens `data.url` only through its link allowlist, and only once signed in.                                                                                                                                                                                              |
+| What the outbox stores  | Kind, account, device, ids, status and the category of the last failure (`DeviceNotRegistered`, `http_503`), never the service's text.                                                                                                                                                                                                                                                                                               |
+| Retention               | Finished notifications are deleted after 30 days; a device whose token died, 30 days after; one not registered for 270 days. An account's devices and notifications go with it (cascade). The sweep runs whether push is on or off.                                                                                                                                                                                                  |
 
 ## Dependencies
 
@@ -833,7 +833,7 @@ required check):
   runner (`docker compose --profile stack`): after the smoke test, the baseline scan (passive:
   headers, cookies, disclosures) on the public site (the landing, the open-in-app page, the app's
   link files), and the API scan (active: injection, XSS, path traversal) on every operation of
-  `openapi/openapi.json`, the API the app calls.
+  `openapi/api.json`, the API the app calls.
 - **On demand against staging** (`DAST_STAGING_URL`, REQUIERE CONFIGURACIÓN): the baseline scan
   only, which sends nothing a normal visitor would not. Never run active scans against a shared
   environment without its owners' agreement.

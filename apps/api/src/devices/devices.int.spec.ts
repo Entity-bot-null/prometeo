@@ -35,7 +35,7 @@ describe('Devices (integration)', () => {
   const asAlice = () => asUser(t.app, alice.id);
   const asBob = () => asUser(t.app, bob.id);
   const register = (installation: string, headers: Record<string, string>, body: object) =>
-    request(t.server).put(`/api/devices/${installation}`).set(headers).send(body);
+    request(t.server).put(`/api/mobile/devices/${installation}`).set(headers).send(body);
   const devices = () =>
     t.prisma.device.findMany({
       select: {
@@ -51,7 +51,32 @@ describe('Devices (integration)', () => {
 
   it('needs a signed-in user', async () => {
     await register(INSTALLATION, {}, { pushToken: TOKEN, platform: 'ios' }).expect(401);
-    await request(t.server).delete(`/api/devices/${INSTALLATION}`).expect(401);
+    await request(t.server).delete(`/api/mobile/devices/${INSTALLATION}`).expect(401);
+  });
+
+  it("is the mobile app's alone: a web app's access token and a browser are refused", async () => {
+    const body = { pushToken: TOKEN, platform: 'ios' };
+    const fromWebApp = await register(
+      INSTALLATION,
+      asUser(t.app, alice.id, 'member', 0, 'browser'),
+      body,
+    ).expect(403);
+    expect(fromWebApp.body).toEqual({ data: null, message: 'This route is for the mobile app' });
+    await request(t.server)
+      .delete(`/api/mobile/devices/${INSTALLATION}`)
+      .set(asUser(t.app, alice.id, 'member', 0, 'browser'))
+      .expect(403);
+    // The app's own token, from a browser (same-origin: past the CSRF guard).
+    const fromBrowser = await register(
+      INSTALLATION,
+      { ...asAlice(), 'Sec-Fetch-Site': 'same-origin', 'Sec-Fetch-Mode': 'cors' },
+      body,
+    ).expect(403);
+    expect(fromBrowser.body).toEqual({
+      data: null,
+      message: 'This route is for the mobile app, not for browsers',
+    });
+    await expect(devices()).resolves.toEqual([]);
   });
 
   it('registers an installation for the caller, and a repeat replaces it', async () => {
@@ -118,15 +143,18 @@ describe('Devices (integration)', () => {
   it("removes only the caller's installation; any other answers like a missing one", async () => {
     await register(INSTALLATION, asAlice(), { pushToken: TOKEN, platform: 'ios' }).expect(204);
     const foreign = await request(t.server)
-      .delete(`/api/devices/${INSTALLATION}`)
+      .delete(`/api/mobile/devices/${INSTALLATION}`)
       .set(asBob())
       .expect(404);
     const missing = await request(t.server)
-      .delete(`/api/devices/${MISSING_ID}`)
+      .delete(`/api/mobile/devices/${MISSING_ID}`)
       .set(asAlice())
       .expect(404);
     expect(foreign.body).toEqual(missing.body);
-    await request(t.server).delete(`/api/devices/${INSTALLATION}`).set(asAlice()).expect(204);
+    await request(t.server)
+      .delete(`/api/mobile/devices/${INSTALLATION}`)
+      .set(asAlice())
+      .expect(204);
     expect(await devices()).toEqual([]);
   });
 
@@ -134,7 +162,7 @@ describe('Devices (integration)', () => {
     await register(INSTALLATION, asAlice(), { pushToken: TOKEN, platform: 'ios' }).expect(204);
     const session = await signIn(t.server, 'alice@example.com');
     await request(t.server)
-      .post('/api/account/password')
+      .post('/api/mobile/account/password')
       .set({ Authorization: `Bearer ${session.accessToken}` })
       .send({ currentPassword: 'correct-horse-battery', newPassword: 'a quiet harbor at dawn' })
       .expect(200);

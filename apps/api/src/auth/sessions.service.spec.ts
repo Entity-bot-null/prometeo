@@ -6,7 +6,7 @@ import {
   REFRESH_REUSE_LEEWAY_SEC,
   REFRESH_TOKEN_TTL_SEC,
 } from './auth.constants.js';
-import { hashRefreshToken, SessionsService } from './sessions.service.js';
+import { hashRefreshToken, RefreshRaceLostException, SessionsService } from './sessions.service.js';
 
 const USER = {
   id: '0190b6a1-0000-7000-8000-000000000001',
@@ -21,6 +21,7 @@ const OTHER_FAMILY = '0190b6a1-0000-7000-8000-00000000000b';
 interface Row {
   id: string;
   userId: string;
+  client: 'browser' | 'mobile';
   familyId: string;
   familyExpiresAt: Date;
   tokenHash: string;
@@ -48,7 +49,8 @@ const matches = (row: Row, where: Where) =>
 
 // An in-memory stand-in for the sessions table, enough for the rotation
 // rules. The real queries, locks and constraints are exercised by
-// auth.int.spec.ts against PostgreSQL.
+// mobile-sessions.int.spec.ts, browser-sessions.int.spec.ts and
+// session-clients.int.spec.ts against PostgreSQL.
 function fakePrisma(rows: Row[], storedPasswordHash = PASSWORD_HASH) {
   const session = {
     findUnique: vi.fn(({ where }: { where: Where }) => {
@@ -111,6 +113,7 @@ function rowFor(token: string, overrides: Partial<Row> = {}): Row {
   return {
     id: `row-${token}`,
     userId: USER.id,
+    client: 'mobile',
     familyId: FAMILY,
     familyExpiresAt: new Date(Date.now() + 3_600_000),
     tokenHash: hashRefreshToken(token),
@@ -136,12 +139,16 @@ describe('SessionsService', () => {
   it('starts a family on sign-in and stores only the hash of the token', async () => {
     const rows: Row[] = [];
     const { prisma, $queryRaw } = fakePrisma(rows);
-    const issued = await new SessionsService(prisma).create(USER.id, PASSWORD_HASH);
+    const issued = await new SessionsService(prisma).create(USER.id, PASSWORD_HASH, 'mobile');
     expect($queryRaw).toHaveBeenCalled();
 
     expect(issued.token).toMatch(/^[\w-]{43}$/);
     // The access token is minted with the version read under the lock.
     expect(issued.securityVersion).toBe(4);
+    // The client it belongs to, and its family's id (a browser's sessionId).
+    expect(issued.client).toBe('mobile');
+    expect(rows[0]?.client).toBe('mobile');
+    expect(issued.familyId).toBe(rows[0]?.familyId);
     expect(rows[0]?.tokenHash).toBe(hashRefreshToken(issued.token));
     expect(rows[0]?.tokenHash).not.toContain(issued.token);
     expect(rows[0]?.familyId).toMatch(/^[0-9a-f-]{36}$/);
@@ -155,23 +162,25 @@ describe('SessionsService', () => {
   it('starts no family when the password changed after it was verified', async () => {
     const rows: Row[] = [];
     const { prisma } = fakePrisma(rows, '$argon2id$v=19$changed');
-    await expect(new SessionsService(prisma).create(USER.id, PASSWORD_HASH)).rejects.toThrow(
-      'Invalid email or password',
-    );
+    await expect(
+      new SessionsService(prisma).create(USER.id, PASSWORD_HASH, 'mobile'),
+    ).rejects.toThrow('Invalid email or password');
     expect(rows).toEqual([]);
   });
 
   it('rotates a valid token within its family, under the user lock', async () => {
     const rows = [rowFor('old')];
     const { prisma, $queryRaw } = fakePrisma(rows);
-    const { user, session } = await new SessionsService(prisma).rotate('old');
+    const { user, session } = await new SessionsService(prisma).rotate('old', 'mobile');
 
     // The public user; the version only for the access token.
     expect(user).toEqual(USER);
     expect(session.securityVersion).toBe(4);
     expect(session.token).toMatch(/^[\w-]{43}$/);
+    expect(session).toMatchObject({ familyId: FAMILY, client: 'mobile' });
     expect(rows[1]).toMatchObject({
       tokenHash: hashRefreshToken(session.token),
+      client: 'mobile',
       familyId: FAMILY,
       familyExpiresAt: rows[0]?.familyExpiresAt,
       revokedAt: null,
@@ -187,15 +196,15 @@ describe('SessionsService', () => {
   it('never extends a session past the end of its family', async () => {
     const familyExpiresAt = new Date(Date.now() + 60_000);
     const { prisma } = fakePrisma([rowFor('old', { familyExpiresAt })]);
-    const { session } = await new SessionsService(prisma).rotate('old');
+    const { session } = await new SessionsService(prisma).rotate('old', 'mobile');
     expect(session.expiresAt).toEqual(familyExpiresAt);
   });
 
   it('refuses an unknown or expired token', async () => {
     const { prisma } = fakePrisma([rowFor('old', { expiresAt: new Date(Date.now() - 1) })]);
     const service = new SessionsService(prisma);
-    await expect(service.rotate('unknown')).rejects.toThrow(UnauthorizedException);
-    await expect(service.rotate('old')).rejects.toThrow('Invalid or expired session');
+    await expect(service.rotate('unknown', 'mobile')).rejects.toThrow(UnauthorizedException);
+    await expect(service.rotate('old', 'mobile')).rejects.toThrow('Invalid or expired session');
   });
 
   it('refuses a token revoked by logout without touching other families', async () => {
@@ -204,7 +213,7 @@ describe('SessionsService', () => {
       rowFor('other', { familyId: OTHER_FAMILY }),
     ];
     const { prisma } = fakePrisma(rows);
-    await expect(new SessionsService(prisma).rotate('old')).rejects.toThrow(
+    await expect(new SessionsService(prisma).rotate('old', 'mobile')).rejects.toThrow(
       'Invalid or expired session',
     );
     expect(rows[1]?.revokedAt).toBeNull();
@@ -218,7 +227,7 @@ describe('SessionsService', () => {
       const firstRotation = old.revokedAt;
       const rows = [lost, old];
       const { prisma } = fakePrisma(rows);
-      const { session } = await new SessionsService(prisma).rotate('old');
+      const { session } = await new SessionsService(prisma).rotate('old', 'mobile');
 
       const created = rows[2];
       expect(created).toMatchObject({
@@ -240,8 +249,8 @@ describe('SessionsService', () => {
       const rows = [lost, rotatedInto('old', 1, lost)];
       const { prisma } = fakePrisma(rows);
       const service = new SessionsService(prisma);
-      const second = await service.rotate('old');
-      const third = await service.rotate('old');
+      const second = await service.rotate('old', 'mobile');
+      const third = await service.rotate('old', 'mobile');
 
       expect(
         rows.find((row) => row.tokenHash === hashRefreshToken(second.session.token)),
@@ -265,7 +274,7 @@ describe('SessionsService', () => {
         rowFor('other device', { familyId: OTHER_FAMILY }),
       ];
       const { prisma } = fakePrisma(rows);
-      await expect(new SessionsService(prisma).rotate('stolen')).rejects.toThrow(
+      await expect(new SessionsService(prisma).rotate('stolen', 'mobile')).rejects.toThrow(
         'Invalid or expired session',
       );
       expect(current.revokedAt).toBeInstanceOf(Date);
@@ -279,7 +288,7 @@ describe('SessionsService', () => {
       const used = rotatedInto('used', 0, latest);
       const rows = [latest, used, rotatedInto('old', 1, used)];
       const { prisma } = fakePrisma(rows);
-      await expect(new SessionsService(prisma).rotate('old')).rejects.toThrow(
+      await expect(new SessionsService(prisma).rotate('old', 'mobile')).rejects.toThrow(
         'Invalid or expired session',
       );
       expect(latest.revokedAt).toBeInstanceOf(Date);
@@ -294,7 +303,7 @@ describe('SessionsService', () => {
         rowFor('superseded', { revokedAt: new Date(Date.now() - 1000), superseded: true }),
       ];
       const { prisma } = fakePrisma(rows);
-      await expect(new SessionsService(prisma).rotate('superseded')).rejects.toThrow(
+      await expect(new SessionsService(prisma).rotate('superseded', 'mobile')).rejects.toThrow(
         'Invalid or expired session',
       );
       expect(current.revokedAt).toBeInstanceOf(Date);
@@ -311,7 +320,7 @@ describe('SessionsService', () => {
       rowFor('other device', { familyId: OTHER_FAMILY }),
     ];
     const { prisma } = fakePrisma(rows);
-    await new SessionsService(prisma).retire('previous');
+    await new SessionsService(prisma).retire('previous', 'mobile', 'logout');
     expect(current.revokedAt).toBeInstanceOf(Date);
     expect(rows[2]?.revokedAt).toBeNull();
     // Within the window: a renewal's lost answer, not a theft.
@@ -327,19 +336,171 @@ describe('SessionsService', () => {
       rowFor('superseded', { familyId: OTHER_FAMILY, revokedAt: new Date(), superseded: true }),
     ]);
     const service = new SessionsService(prisma);
-    await service.retire('stolen');
+    await service.retire('stolen', 'mobile', 'logout');
     expect(current.revokedAt).toBeInstanceOf(Date);
     expect(warn).toHaveBeenLastCalledWith(expect.stringContaining('(at logout)'));
     warn.mockClear();
-    await service.retire('superseded');
+    await service.retire('superseded', 'mobile', 'logout');
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('(at logout)'));
   });
 
   it('ignores an unknown token at logout', async () => {
     const rows = [rowFor('mine')];
     const { prisma } = fakePrisma(rows);
-    await expect(new SessionsService(prisma).retire('unknown')).resolves.toBeUndefined();
+    await expect(
+      new SessionsService(prisma).retire('unknown', 'mobile', 'logout'),
+    ).resolves.toEqual({
+      retired: false,
+    });
     expect(rows[0]?.revokedAt).toBeNull();
+  });
+
+  describe("a browser's token presented again (docs/adr/0014)", () => {
+    const browserRow = (token: string, overrides: Partial<Row> = {}) =>
+      rowFor(token, { client: 'browser', ...overrides });
+
+    it('within the window: a race between tabs, answered without touching anything', async () => {
+      vi.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
+      const current = browserRow('current');
+      const old = browserRow('old', {
+        revokedAt: new Date(Date.now() - 1000),
+        rotated: true,
+        replacedById: current.id,
+      });
+      const rows = [current, old];
+      const { prisma } = fakePrisma(rows);
+      await expect(new SessionsService(prisma).rotate('old', 'browser')).rejects.toThrow(
+        RefreshRaceLostException,
+      );
+      expect(rows).toHaveLength(2);
+      expect(current).toMatchObject({ revokedAt: null, superseded: false });
+    });
+
+    it('past the window: theft, the family ends', async () => {
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const current = browserRow('current');
+      const rows = [
+        current,
+        browserRow('stolen', {
+          revokedAt: new Date(Date.now() - (REFRESH_REUSE_LEEWAY_SEC + 5) * 1000),
+          rotated: true,
+          replacedById: current.id,
+        }),
+      ];
+      const { prisma } = fakePrisma(rows);
+      await expect(new SessionsService(prisma).rotate('stolen', 'browser')).rejects.toThrow(
+        'Invalid or expired session',
+      );
+      expect(current.revokedAt).toBeInstanceOf(Date);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('(at refresh)'));
+    });
+
+    it('rotates a valid one within its family, for the browser', async () => {
+      const rows = [browserRow('old')];
+      const { prisma } = fakePrisma(rows);
+      const { session } = await new SessionsService(prisma).rotate('old', 'browser');
+      expect(session).toMatchObject({ client: 'browser', familyId: FAMILY });
+      expect(rows[1]).toMatchObject({ client: 'browser', familyId: FAMILY, revokedAt: null });
+    });
+
+    it('reports a long-rotated token presented at sign-in as theft, at sign-in', async () => {
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const current = browserRow('current');
+      const rows = [
+        current,
+        browserRow('stolen', {
+          revokedAt: new Date(Date.now() - (REFRESH_REUSE_LEEWAY_SEC + 5) * 1000),
+          rotated: true,
+        }),
+      ];
+      const { prisma } = fakePrisma(rows);
+      await new SessionsService(prisma).retire('stolen', 'browser', 'sign-in');
+      expect(current.revokedAt).toBeInstanceOf(Date);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('(at sign-in)'));
+    });
+
+    it('ends only a family a logout names, and says when the presented one is a live session', async () => {
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const rows = [
+        browserRow('newer', { familyId: OTHER_FAMILY }),
+        browserRow('stale', {
+          familyId: OTHER_FAMILY,
+          revokedAt: new Date(Date.now() - (REFRESH_REUSE_LEEWAY_SEC + 5) * 1000),
+          rotated: true,
+        }),
+        browserRow('mine'),
+      ];
+      const { prisma } = fakePrisma(rows);
+      const service = new SessionsService(prisma);
+      // A session started meanwhile: left alone, reported live until it expires.
+      await expect(service.retire('newer', 'browser', 'logout', [FAMILY])).resolves.toEqual({
+        retired: false,
+        liveUntil: rows[0]?.expiresAt,
+      });
+      // Not named, and not live: left alone too, nothing to report.
+      await expect(service.retire('stale', 'browser', 'logout', [FAMILY])).resolves.toEqual({
+        retired: false,
+      });
+      expect(rows[0]?.revokedAt).toBeNull();
+      expect(warn).not.toHaveBeenCalled();
+      // Named: ended like any logout.
+      await expect(
+        service.retire('mine', 'browser', 'logout', [OTHER_FAMILY, FAMILY]),
+      ).resolves.toEqual({ retired: true });
+      expect(rows[2]?.revokedAt).toBeInstanceOf(Date);
+      expect(rows[0]?.revokedAt).toBeNull();
+    });
+  });
+
+  describe("the other client's token (docs/adr/0014)", () => {
+    it('at a renewal: taken out of its client, its family (and only it) ends', async () => {
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const rows = [
+        rowFor('browser token', { client: 'browser' }),
+        rowFor('browser sibling', { client: 'browser' }),
+        rowFor('phone', { familyId: OTHER_FAMILY }),
+      ];
+      const { prisma } = fakePrisma(rows);
+      await expect(new SessionsService(prisma).rotate('browser token', 'mobile')).rejects.toThrow(
+        'Invalid or expired session',
+      );
+      expect(rows[0]?.revokedAt).toBeInstanceOf(Date);
+      expect(rows[1]?.revokedAt).toBeInstanceOf(Date);
+      expect(rows[2]?.revokedAt).toBeNull();
+      // No successor was created.
+      expect(rows).toHaveLength(3);
+      expect(warn).toHaveBeenCalledWith(
+        `Refresh token of a browser session presented by a mobile client for user ${USER.id} (at refresh): its session family was revoked`,
+      );
+    });
+
+    it("at a browser's renewal, the app's token: the same", async () => {
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const rows = [rowFor('phone')];
+      const { prisma } = fakePrisma(rows);
+      await expect(new SessionsService(prisma).rotate('phone', 'browser')).rejects.toThrow(
+        'Invalid or expired session',
+      );
+      expect(rows[0]?.revokedAt).toBeInstanceOf(Date);
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('a mobile session presented by a browser'),
+      );
+    });
+
+    it('at a logout or a sign-in, whatever the sessions a logout names', async () => {
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const rows = [rowFor('phone'), rowFor('tablet', { familyId: OTHER_FAMILY })];
+      const { prisma } = fakePrisma(rows);
+      const service = new SessionsService(prisma);
+      await expect(
+        service.retire('phone', 'browser', 'logout', ['0190b6a1-0000-7000-8000-0000000000ff']),
+      ).resolves.toEqual({ retired: true });
+      expect(rows[0]?.revokedAt).toBeInstanceOf(Date);
+      expect(warn).toHaveBeenLastCalledWith(expect.stringContaining('(at logout)'));
+      await service.retire('tablet', 'browser', 'sign-in');
+      expect(rows[1]?.revokedAt).toBeInstanceOf(Date);
+      expect(warn).toHaveBeenLastCalledWith(expect.stringContaining('(at sign-in)'));
+    });
   });
 
   it('ends every session of a user at once', async () => {

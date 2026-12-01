@@ -123,7 +123,7 @@ describe('Push outbox (integration)', () => {
 
   async function registerDevice(installationId: string, pushToken: string) {
     await request(t.server)
-      .put(`/api/devices/${installationId}`)
+      .put(`/api/mobile/devices/${installationId}`)
       .set(asUser(t.app, ada.id))
       .send({ pushToken, platform: 'android' })
       .expect(204);
@@ -134,7 +134,7 @@ describe('Push outbox (integration)', () => {
   async function changePassword(current = PASSWORD, next = NEW_PASSWORD) {
     const session = await signIn(t.server, 'ada@example.com', current);
     await request(t.server)
-      .post('/api/account/password')
+      .post('/api/mobile/account/password')
       .set({ Authorization: `Bearer ${session.accessToken}` })
       .send({ currentPassword: current, newPassword: next })
       .expect(200);
@@ -209,7 +209,7 @@ describe('Push outbox (integration)', () => {
     // push token): the installation moves to her (docs/authorization.md).
     const grace = await seedUser(t.prisma, { email: 'grace@example.com' });
     await request(t.server)
-      .put('/api/devices/0190b6a1-0000-4000-8000-0000000000d1')
+      .put('/api/mobile/devices/0190b6a1-0000-4000-8000-0000000000d1')
       .set(asUser(t.app, grace.id))
       .send({ pushToken: 'ExponentPushToken[shared-phone]', platform: 'android' })
       .expect(204);

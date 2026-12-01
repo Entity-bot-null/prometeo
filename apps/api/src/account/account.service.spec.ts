@@ -109,18 +109,31 @@ function setup({
     $transaction: vi.fn((work: (client: typeof tx) => Promise<unknown>) => work(tx)),
   };
   const sessions = {
-    create: vi.fn(() =>
-      Promise.resolve({ token: 'new-refresh', expiresAt: new Date(), securityVersion: 5 }),
+    create: vi.fn((_userId: string, _hash: string, client: string) =>
+      Promise.resolve({
+        token: 'new-refresh',
+        expiresAt: new Date(),
+        familyId: 'f1',
+        client,
+        securityVersion: 5,
+      }),
     ),
   };
   const auth = {
-    sessionFor: vi.fn((authUser: unknown, session: { token: string; securityVersion: number }) =>
-      Promise.resolve({
-        accessToken: `token-sv-${String(session.securityVersion)}`,
-        refreshToken: session.token,
-        expiresIn: 900,
-        user: authUser,
-      }),
+    sessionFor: vi.fn(
+      (
+        authUser: unknown,
+        session: { token: string; securityVersion: number; client: string; familyId: string },
+      ) =>
+        Promise.resolve({
+          session: {
+            accessToken: `token-sv-${String(session.securityVersion)}-${session.client}`,
+            expiresIn: 900,
+            sessionId: session.familyId,
+            user: authUser,
+          },
+          refresh: { token: session.token },
+        }),
     ),
   };
   const mail = {
@@ -144,7 +157,7 @@ function setup({
 describe('AccountService.changePassword', () => {
   it('ends every session, then starts a new one for this device, with the new password', async () => {
     const { service, tx, sessions, mail, push, calls } = setup();
-    const result = await service.changePassword('u1', CURRENT, NEXT);
+    const result = await service.changePassword('u1', CURRENT, NEXT, 'mobile');
     expect(calls).toEqual([
       'lock user',
       'update user',
@@ -158,10 +171,12 @@ describe('AccountService.changePassword', () => {
     expect(data.securityVersion).toEqual({ increment: 1 });
     await expect(checkPassword(data.passwordHash, NEXT)).resolves.toBe(true);
     // The new session is created with the new hash, after the old ones ended.
-    expect(sessions.create).toHaveBeenCalledWith('u1', data.passwordHash);
-    // The session this device adopts: both tokens, minted after the old ones ended.
-    expect(result).toMatchObject({ accessToken: 'token-sv-5', refreshToken: 'new-refresh' });
-    expect(result.user).toEqual({
+    // For the client the request came from (its access token's).
+    expect(sessions.create).toHaveBeenCalledWith('u1', data.passwordHash, 'mobile');
+    // The session this device adopts, minted after the old ones ended.
+    expect(result.session.accessToken).toBe('token-sv-5-mobile');
+    expect(result.refresh.token).toBe('new-refresh');
+    expect(result.session.user).toEqual({
       id: 'u1',
       email: 'ada@example.test',
       name: 'Ada Lovelace',
@@ -181,14 +196,14 @@ describe('AccountService.changePassword', () => {
 
   it('refuses a weak new password with 400 before checking anything else', async () => {
     const { service, prisma } = setup();
-    await expect(service.changePassword('u1', 'whatever', 'short')).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
     await expect(
-      service.changePassword('u1', CURRENT, 'ada.lovelace with a long tail'),
+      service.changePassword('u1', 'whatever', 'short', 'browser'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      service.changePassword('u1', CURRENT, 'ada.lovelace with a long tail', 'browser'),
     ).rejects.toThrow('newPassword: Leave your email address and your name out of your password.');
     // Named as the new password field's problem, for the app to mark it.
-    await expect(service.changePassword('u1', CURRENT, 'short')).rejects.toMatchObject({
+    await expect(service.changePassword('u1', CURRENT, 'short', 'browser')).rejects.toMatchObject({
       errors: [{ path: 'newPassword' }],
     });
     expect(prisma.$transaction).not.toHaveBeenCalled();
@@ -196,15 +211,15 @@ describe('AccountService.changePassword', () => {
 
   it('answers 403 for a wrong current password: the session stays, nothing changes', async () => {
     const { service, prisma } = setup();
-    await expect(service.changePassword('u1', 'not the password', NEXT)).rejects.toBeInstanceOf(
-      ForbiddenException,
-    );
+    await expect(
+      service.changePassword('u1', 'not the password', NEXT, 'browser'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
   it('answers 409 when the password changed between the check and the transaction', async () => {
     const { service, tx, sessions } = setup({ storedHashInTransaction: 'changed meanwhile' });
-    await expect(service.changePassword('u1', CURRENT, NEXT)).rejects.toBeInstanceOf(
+    await expect(service.changePassword('u1', CURRENT, NEXT, 'browser')).rejects.toBeInstanceOf(
       ConflictException,
     );
     expect(tx.user.update).not.toHaveBeenCalled();
@@ -214,7 +229,7 @@ describe('AccountService.changePassword', () => {
   it('answers 404 for an account that no longer exists', async () => {
     const { service, prisma } = setup();
     prisma.user.findUnique.mockResolvedValueOnce(null as never);
-    await expect(service.changePassword('u1', CURRENT, NEXT)).rejects.toBeInstanceOf(
+    await expect(service.changePassword('u1', CURRENT, NEXT, 'browser')).rejects.toBeInstanceOf(
       NotFoundException,
     );
   });

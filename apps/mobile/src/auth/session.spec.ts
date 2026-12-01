@@ -10,7 +10,7 @@ import {
   stubFetch,
   type StubbedFetch,
 } from '@/test/http';
-import { item, session as sessionFixture, user } from '@/test/fixtures';
+import { session as sessionFixture, user } from '@/test/fixtures';
 
 import { createSession, type Session, useSessionStore } from './session';
 
@@ -49,7 +49,7 @@ describe('restore', () => {
 
   it('renews a stored session and keeps the rotated refresh token', async () => {
     await secure.setItem(STORAGE_KEYS.refreshToken, 'refresh-0');
-    fetchStub = stubFetch({ 'POST /api/auth/refresh': () => ok(sessionFixture('1')) });
+    fetchStub = stubFetch({ 'POST /api/mobile/auth/refresh': () => ok(sessionFixture('1')) });
     const session = create();
     await session.restore();
     expect(useSessionStore.getState()).toEqual({ status: 'signedIn', endedBy: null, user });
@@ -62,7 +62,7 @@ describe('restore', () => {
   it('signs out when the server ended the session', async () => {
     await secure.setItem(STORAGE_KEYS.refreshToken, 'refresh-0');
     fetchStub = stubFetch({
-      'POST /api/auth/refresh': () => failure(401, 'Invalid refresh token'),
+      'POST /api/mobile/auth/refresh': () => failure(401, 'Invalid refresh token'),
     });
     await create().restore();
     expect(useSessionStore.getState()).toEqual({
@@ -76,7 +76,8 @@ describe('restore', () => {
   it('stays signed in when offline, and renews once the network is back', async () => {
     await secure.setItem(STORAGE_KEYS.refreshToken, 'refresh-0');
     fetchStub = stubFetch({
-      'POST /api/auth/refresh': () => Promise.reject(new TypeError('Network request failed')),
+      'POST /api/mobile/auth/refresh': () =>
+        Promise.reject(new TypeError('Network request failed')),
     });
     const session = create();
     await session.restore();
@@ -84,7 +85,7 @@ describe('restore', () => {
     expect(useSessionStore.getState()).toEqual({ status: 'signedIn', endedBy: null, user: null });
     expect(await secure.getItem(STORAGE_KEYS.refreshToken)).toBe('refresh-0');
 
-    fetchStub.on('POST /api/auth/refresh', () => ok(sessionFixture('1')));
+    fetchStub.on('POST /api/mobile/auth/refresh', () => ok(sessionFixture('1')));
     await expect(session.getAccessToken()).resolves.toBe('access-1');
     expect(useSessionStore.getState().user).toEqual(user);
   });
@@ -111,7 +112,7 @@ describe('restore', () => {
 
   it('refuses a renewal that breaks the contract, keeping the session', async () => {
     await secure.setItem(STORAGE_KEYS.refreshToken, 'refresh-0');
-    fetchStub = stubFetch({ 'POST /api/auth/refresh': () => ok({ accessToken: 'a' }) });
+    fetchStub = stubFetch({ 'POST /api/mobile/auth/refresh': () => ok({ accessToken: 'a' }) });
     await create().restore();
     expect(useSessionStore.getState().status).toBe('signedIn');
     expect(await secure.getItem(STORAGE_KEYS.refreshToken)).toBe('refresh-0');
@@ -125,7 +126,7 @@ describe('restore', () => {
       .spyOn(installation, 'getItem')
       .mockRejectedValueOnce(new Error('database disk image is malformed'));
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-    fetchStub = stubFetch({ 'POST /api/auth/refresh': () => ok(sessionFixture('1')) });
+    fetchStub = stubFetch({ 'POST /api/mobile/auth/refresh': () => ok(sessionFixture('1')) });
     await create().restore();
     expect(useSessionStore.getState()).toEqual({ status: 'signedOut', endedBy: null, user: null });
     expect(fetchStub.requests).toHaveLength(0);
@@ -164,7 +165,7 @@ describe('restore', () => {
 
 describe('signIn and signOut', () => {
   it('signs in, stores the refresh token only, and tells the listeners', async () => {
-    fetchStub = stubFetch({ 'POST /api/auth/sign-in': () => ok(sessionFixture('1')) });
+    fetchStub = stubFetch({ 'POST /api/mobile/auth/sign-in': () => ok(sessionFixture('1')) });
     const session = create();
     const onSignIn = jest.fn();
     session.onSignIn(onSignIn);
@@ -177,7 +178,9 @@ describe('signIn and signOut', () => {
 
   it('leaves the state untouched when the credentials are wrong', async () => {
     useSessionStore.setState({ status: 'signedOut', endedBy: null, user: null });
-    fetchStub = stubFetch({ 'POST /api/auth/sign-in': () => failure(401, 'Invalid credentials') });
+    fetchStub = stubFetch({
+      'POST /api/mobile/auth/sign-in': () => failure(401, 'Invalid credentials'),
+    });
     await expect(create().signIn({ email: user.email, password: 'bad' })).rejects.toMatchObject({
       kind: 'unauthenticated',
     });
@@ -187,8 +190,8 @@ describe('signIn and signOut', () => {
 
   it('signs out locally at once, even when the server cannot be told', async () => {
     fetchStub = stubFetch({
-      'POST /api/auth/sign-in': () => ok(sessionFixture('1')),
-      'POST /api/auth/logout': () => Promise.reject(new TypeError('Network request failed')),
+      'POST /api/mobile/auth/sign-in': () => ok(sessionFixture('1')),
+      'POST /api/mobile/auth/logout': () => Promise.reject(new TypeError('Network request failed')),
     });
     const session = create();
     const onSignOut = jest.fn();
@@ -229,13 +232,13 @@ describe('adopt', () => {
 
   it('replaces the current session: its renewal in flight is discarded and revoked', async () => {
     fetchStub = stubFetch({
-      'POST /api/auth/sign-in': () => ok(sessionFixture('1')),
-      'POST /api/auth/logout': () => noContent(),
+      'POST /api/mobile/auth/sign-in': () => ok(sessionFixture('1')),
+      'POST /api/mobile/auth/logout': () => noContent(),
     });
     const session = create();
     await session.signIn({ email: user.email, password: 'pw' });
     const pending = deferred();
-    fetchStub.on('POST /api/auth/refresh', () => pending.promise);
+    fetchStub.on('POST /api/mobile/auth/refresh', () => pending.promise);
     const renewal = session.refreshAfterRejection('access-1');
     await new Promise(process.nextTick);
 
@@ -255,7 +258,7 @@ describe('adopt', () => {
   });
 
   it('keeps the data of the same account: a changed password is the same user', async () => {
-    fetchStub = stubFetch({ 'POST /api/auth/sign-in': () => ok(sessionFixture('1')) });
+    fetchStub = stubFetch({ 'POST /api/mobile/auth/sign-in': () => ok(sessionFixture('1')) });
     const session = create();
     const onSignOut = jest.fn();
     session.onSignOut(onSignOut);
@@ -269,8 +272,8 @@ describe('adopt', () => {
 
   it('signs the previous account out when the session belongs to another one', async () => {
     fetchStub = stubFetch({
-      'POST /api/auth/sign-in': () => ok(sessionFixture('1')),
-      'POST /api/auth/logout': () => noContent(),
+      'POST /api/mobile/auth/sign-in': () => ok(sessionFixture('1')),
+      'POST /api/mobile/auth/logout': () => noContent(),
     });
     const session = create();
     const events: string[] = [];
@@ -310,7 +313,7 @@ describe('adopt', () => {
 
 describe('listeners and storage failures', () => {
   it('stops telling a sign-in listener that unsubscribed', async () => {
-    fetchStub = stubFetch({ 'POST /api/auth/sign-in': () => ok(sessionFixture('1')) });
+    fetchStub = stubFetch({ 'POST /api/mobile/auth/sign-in': () => ok(sessionFixture('1')) });
     const session = create();
     const onSignIn = jest.fn();
     const unsubscribe = session.onSignIn(onSignIn);
@@ -321,7 +324,7 @@ describe('listeners and storage failures', () => {
   });
 
   it('ends the session here even when the stored token cannot be removed', async () => {
-    fetchStub = stubFetch({ 'POST /api/auth/sign-in': () => ok(sessionFixture('1')) });
+    fetchStub = stubFetch({ 'POST /api/mobile/auth/sign-in': () => ok(sessionFixture('1')) });
     const session = create();
     await session.signIn({ email: user.email, password: 'pw' });
     jest.spyOn(secure, 'removeItem').mockRejectedValue(new Error('Keychain locked'));
@@ -340,7 +343,7 @@ describe('listeners and storage failures', () => {
   });
 
   it('ends a session whose stored token is gone by the time it renews', async () => {
-    fetchStub = stubFetch({ 'POST /api/auth/sign-in': () => ok(sessionFixture('1')) });
+    fetchStub = stubFetch({ 'POST /api/mobile/auth/sign-in': () => ok(sessionFixture('1')) });
     const session = create();
     await session.signIn({ email: user.email, password: 'pw' });
     await secure.removeItem(STORAGE_KEYS.refreshToken);
@@ -356,7 +359,7 @@ describe('listeners and storage failures', () => {
 
 describe('forget', () => {
   it('ends the session here like a sign-out, without telling the server', async () => {
-    fetchStub = stubFetch({ 'POST /api/auth/sign-in': () => ok(sessionFixture('1')) });
+    fetchStub = stubFetch({ 'POST /api/mobile/auth/sign-in': () => ok(sessionFixture('1')) });
     const session = create();
     const onSignOut = jest.fn();
     session.onSignOut(onSignOut);
@@ -378,7 +381,7 @@ describe('forget', () => {
 // After a link ended every session of an account, which may be this one.
 describe('revalidate', () => {
   async function signedIn() {
-    fetchStub = stubFetch({ 'POST /api/auth/sign-in': () => ok(sessionFixture('1')) });
+    fetchStub = stubFetch({ 'POST /api/mobile/auth/sign-in': () => ok(sessionFixture('1')) });
     const session = create();
     await session.signIn({ email: user.email, password: 'pw' });
     return session;
@@ -400,7 +403,7 @@ describe('revalidate', () => {
     const session = await signedIn();
     const onSignOut = jest.fn();
     session.onSignOut(onSignOut);
-    fetchStub.on('POST /api/auth/refresh', () => failure(401, 'Invalid refresh token'));
+    fetchStub.on('POST /api/mobile/auth/refresh', () => failure(401, 'Invalid refresh token'));
     // The access token is still fresh: no request would have found out yet.
     await session.revalidate();
     expect(useSessionStore.getState()).toEqual({
@@ -415,7 +418,7 @@ describe('revalidate', () => {
 
   it('keeps a session the server still holds (another account’s), renewed', async () => {
     const session = await signedIn();
-    fetchStub.on('POST /api/auth/refresh', () => ok(sessionFixture('2')));
+    fetchStub.on('POST /api/mobile/auth/refresh', () => ok(sessionFixture('2')));
     await session.revalidate();
     expect(useSessionStore.getState()).toEqual({ status: 'signedIn', endedBy: null, user });
     expect(await secure.getItem(STORAGE_KEYS.refreshToken)).toBe('refresh-2');
@@ -424,7 +427,7 @@ describe('revalidate', () => {
 
   it('keeps the session when the server cannot answer, and never rejects', async () => {
     const session = await signedIn();
-    fetchStub.on('POST /api/auth/refresh', () =>
+    fetchStub.on('POST /api/mobile/auth/refresh', () =>
       Promise.reject(new TypeError('Network request failed')),
     );
     await expect(session.revalidate()).resolves.toBeUndefined();
@@ -435,7 +438,7 @@ describe('revalidate', () => {
   it('shares a renewal already in flight', async () => {
     const session = await signedIn();
     const pending = deferred();
-    fetchStub.on('POST /api/auth/refresh', () => pending.promise);
+    fetchStub.on('POST /api/mobile/auth/refresh', () => pending.promise);
     const rejected = session.refreshAfterRejection('access-1');
     const revalidated = session.revalidate();
     pending.resolve(failure(401, 'Invalid refresh token'));
@@ -449,8 +452,8 @@ describe('revalidate', () => {
 describe('onBeforeSignOut', () => {
   async function signedIn() {
     fetchStub = stubFetch({
-      'POST /api/auth/sign-in': () => ok(sessionFixture('1')),
-      'POST /api/auth/logout': () => noContent(),
+      'POST /api/mobile/auth/sign-in': () => ok(sessionFixture('1')),
+      'POST /api/mobile/auth/logout': () => noContent(),
     });
     const session = create();
     await session.signIn({ email: user.email, password: 'pw' });
@@ -473,7 +476,7 @@ describe('onBeforeSignOut', () => {
 
   it('revokes the token a hook renewed, not the one it replaced', async () => {
     const session = await signedIn();
-    fetchStub.on('POST /api/auth/refresh', () => ok(sessionFixture('2')));
+    fetchStub.on('POST /api/mobile/auth/refresh', () => ok(sessionFixture('2')));
     session.onBeforeSignOut(async () => {
       clock = 900_000; // the access token is about to expire: the hook's request renews it
       await session.getAccessToken();
@@ -533,7 +536,7 @@ describe('onBeforeSignOut', () => {
 
 describe('renewal', () => {
   async function signedIn() {
-    fetchStub = stubFetch({ 'POST /api/auth/sign-in': () => ok(sessionFixture('1')) });
+    fetchStub = stubFetch({ 'POST /api/mobile/auth/sign-in': () => ok(sessionFixture('1')) });
     const session = create();
     await session.signIn({ email: user.email, password: 'pw' });
     return session;
@@ -541,7 +544,7 @@ describe('renewal', () => {
 
   it('renews before the access token expires', async () => {
     const session = await signedIn();
-    fetchStub.on('POST /api/auth/refresh', () => ok(sessionFixture('2')));
+    fetchStub.on('POST /api/mobile/auth/refresh', () => ok(sessionFixture('2')));
     clock = 900_000; // the token lives 900 s, renewed 30 s early
     await expect(session.getAccessToken()).resolves.toBe('access-2');
   });
@@ -549,7 +552,7 @@ describe('renewal', () => {
   it('shares one renewal between concurrent rejected requests', async () => {
     const session = await signedIn();
     const pending = deferred();
-    fetchStub.on('POST /api/auth/refresh', () => pending.promise);
+    fetchStub.on('POST /api/mobile/auth/refresh', () => pending.promise);
     const results = Promise.all([
       session.refreshAfterRejection('access-1'),
       session.refreshAfterRejection('access-1'),
@@ -564,7 +567,7 @@ describe('renewal', () => {
 
   it('reuses a token renewed while a request was in flight', async () => {
     const session = await signedIn();
-    fetchStub.on('POST /api/auth/refresh', () => ok(sessionFixture('2')));
+    fetchStub.on('POST /api/mobile/auth/refresh', () => ok(sessionFixture('2')));
     await session.refreshAfterRejection('access-1');
     await expect(session.refreshAfterRejection('access-1')).resolves.toBe('access-2');
     expect(fetchStub.requests.filter((request) => request.url.endsWith('/refresh'))).toHaveLength(
@@ -575,8 +578,8 @@ describe('renewal', () => {
   it('discards and revokes a renewal that lands after a sign-out', async () => {
     const session = await signedIn();
     const pending = deferred();
-    fetchStub.on('POST /api/auth/refresh', () => pending.promise);
-    fetchStub.on('POST /api/auth/logout', () => noContent());
+    fetchStub.on('POST /api/mobile/auth/refresh', () => pending.promise);
+    fetchStub.on('POST /api/mobile/auth/logout', () => noContent());
     const renewal = session.refreshAfterRejection('access-1');
     await new Promise(process.nextTick);
     await session.signOut();
@@ -599,14 +602,14 @@ describe('renewal', () => {
     const nextRenewal = deferred();
     const answers = [lateRenewal.promise, nextRenewal.promise];
     fetchStub.on(
-      'POST /api/auth/refresh',
+      'POST /api/mobile/auth/refresh',
       () => answers.shift() ?? failure(401, 'Reused refresh token'),
     );
-    fetchStub.on('POST /api/auth/logout', () => noContent());
+    fetchStub.on('POST /api/mobile/auth/logout', () => noContent());
     const late = session.refreshAfterRejection('access-1');
     await new Promise(process.nextTick);
     await session.signOut();
-    fetchStub.on('POST /api/auth/sign-in', () => ok(sessionFixture('2')));
+    fetchStub.on('POST /api/mobile/auth/sign-in', () => ok(sessionFixture('2')));
     await session.signIn({ email: user.email, password: 'pw' });
     const renewal = session.refreshAfterRejection('access-2');
     await new Promise(process.nextTick);
@@ -627,14 +630,14 @@ describe('renewal', () => {
   it('shows a role changed on the server at the next renewal', async () => {
     const session = await signedIn();
     const admin = { ...user, role: 'admin' as const };
-    fetchStub.on('POST /api/auth/refresh', () => ok(sessionFixture('2', admin)));
+    fetchStub.on('POST /api/mobile/auth/refresh', () => ok(sessionFixture('2', admin)));
     await expect(session.refreshAfterRejection('access-1')).resolves.toBe('access-2');
     expect(useSessionStore.getState().user).toEqual(admin);
   });
 
   it('ends the session when the server refuses the renewal', async () => {
     const session = await signedIn();
-    fetchStub.on('POST /api/auth/refresh', () => failure(401, 'Reused refresh token'));
+    fetchStub.on('POST /api/mobile/auth/refresh', () => failure(401, 'Reused refresh token'));
     await expect(session.refreshAfterRejection('access-1')).resolves.toBeNull();
     expect(useSessionStore.getState()).toEqual({
       status: 'signedOut',
@@ -645,7 +648,7 @@ describe('renewal', () => {
 
   it('keeps the session when renewing fails for a transient reason', async () => {
     const session = await signedIn();
-    fetchStub.on('POST /api/auth/refresh', () => failure(503, 'Maintenance'));
+    fetchStub.on('POST /api/mobile/auth/refresh', () => failure(503, 'Maintenance'));
     await expect(session.refreshAfterRejection('access-1')).rejects.toMatchObject({
       kind: 'server',
     });
@@ -659,20 +662,21 @@ describe('renewal', () => {
 describe('a request of an ended session', () => {
   const API = 'https://api.example.com';
 
-  async function inFlight(session: Session, path: '/api/items' | '/api/users/me') {
+  async function inFlight(session: Session, path: '/api/admin/invitations' | '/api/users/me') {
     const held = deferred();
     const authorizations: (string | null)[] = [];
     let sent!: () => void;
     const firstSent = new Promise<void>((resolve) => {
       sent = resolve;
     });
-    fetchStub.on(`${path === '/api/items' ? 'POST' : 'GET'} ${path}`, (request) => {
+    const post = path === '/api/admin/invitations';
+    fetchStub.on(`${post ? 'POST' : 'GET'} ${path}`, (request) => {
       authorizations.push(request.headers.get('Authorization'));
       sent();
-      return authorizations.length === 1 ? held.promise : ok(item(9), 201);
+      return authorizations.length === 1 ? held.promise : ok({ id: 'invitation-1' }, 201);
     });
     const response = createHttp({ auth: session })(
-      new Request(`${API}${path}`, path === '/api/items' ? { method: 'POST', body: '{}' } : {}),
+      new Request(`${API}${path}`, post ? { method: 'POST', body: '{}' } : {}),
     );
     await firstSent;
     return { held, authorizations, response };
@@ -680,18 +684,18 @@ describe('a request of an ended session', () => {
 
   beforeEach(() => {
     fetchStub = stubFetch({
-      'POST /api/auth/sign-in': () => ok(sessionFixture('1')),
-      'POST /api/auth/logout': () => noContent(),
+      'POST /api/mobile/auth/sign-in': () => ok(sessionFixture('1')),
+      'POST /api/mobile/auth/logout': () => noContent(),
     });
   });
 
   it('is never replayed with the token of the user who signed in next', async () => {
     const session = create();
     await session.signIn({ email: user.email, password: 'pw' });
-    const request = await inFlight(session, '/api/items');
+    const request = await inFlight(session, '/api/admin/invitations');
 
     await session.signOut();
-    fetchStub.on('POST /api/auth/sign-in', () =>
+    fetchStub.on('POST /api/mobile/auth/sign-in', () =>
       ok({ ...sessionFixture('b'), user: { ...user, id: 'user-b', email: 'b@example.com' } }),
     );
     await session.signIn({ email: 'b@example.com', password: 'pw' });
@@ -731,8 +735,8 @@ describe('a request of an ended session', () => {
   it('still reuses a token renewed by its own session', async () => {
     const session = create();
     await session.signIn({ email: user.email, password: 'pw' });
-    fetchStub.on('POST /api/auth/refresh', () => ok(sessionFixture('2')));
-    const request = await inFlight(session, '/api/items');
+    fetchStub.on('POST /api/mobile/auth/refresh', () => ok(sessionFixture('2')));
+    const request = await inFlight(session, '/api/admin/invitations');
     clock = 900_000; // the session renews while the request is in flight
     await expect(session.getAccessToken()).resolves.toBe('access-2');
     request.held.resolve(failure(401, 'Expired token'));

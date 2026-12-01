@@ -10,6 +10,7 @@ import { hasMarkers, isMarkdown, scanMarkers, stripMarkers } from './markers.mjs
 import {
   droppedPaths,
   isTargetName,
+  JSON_EDITS,
   PROFILES,
   TARGET_NAMES,
   TARGETS,
@@ -150,6 +151,63 @@ function readText(root, file) {
 }
 
 /**
+ * The existing paths a registry path stands for: itself, or for a `*` in its
+ * last segment, the matching entries of its folder.
+ * @param {string} root
+ * @param {string} path
+ * @returns {string[]}
+ */
+export function expandPath(root, path) {
+  if (!path.includes('*')) return existsSync(join(root, path)) ? [path] : [];
+  const dir = dirname(path);
+  const base = path.slice(dir.length + 1);
+  if (dir.includes('*')) throw new Error(`${path}: only the last segment may hold a *`);
+  if (!existsSync(join(root, dir))) return [];
+  return readdirSync(join(root, dir))
+    .filter((name) => matchesWildcard(name, base))
+    .map((name) => `${dir}/${name}`)
+    .sort();
+}
+
+/**
+ * Whether a name matches a pattern where `*` stands for any run of
+ * characters (no other syntax).
+ * @param {string} name
+ * @param {string} pattern
+ */
+export function matchesWildcard(name, pattern) {
+  const parts = pattern.split('*');
+  if (parts.length === 1) return name === pattern;
+  const first = /** @type {string} */ (parts[0]);
+  const last = /** @type {string} */ (parts[parts.length - 1]);
+  if (!name.startsWith(first) || !name.endsWith(last)) return false;
+  if (name.length < first.length + last.length) return false;
+  let position = first.length;
+  for (const part of parts.slice(1, -1)) {
+    const found = name.indexOf(part, position);
+    if (found === -1 || found + part.length > name.length - last.length) return false;
+    position = found + part.length;
+  }
+  return true;
+}
+
+/**
+ * Whether a line mentions a token as a whole name: `apps/web` in
+ * `apps/web/src`, not in `apps/web-image`.
+ * @param {string} line
+ * @param {string} token
+ */
+export function mentions(line, token) {
+  let from = 0;
+  for (;;) {
+    const index = line.indexOf(token, from);
+    if (index === -1) return false;
+    if (!/[\w-]/.test(line.charAt(index + token.length))) return true;
+    from = index + 1;
+  }
+}
+
+/**
  * The targets a profile name or an explicit list stands for.
  * @param {{ profile?: string, targets?: string }} choice
  * @returns {{ profile: string, kept: TargetName[] }}
@@ -201,7 +259,7 @@ export function planInit(root, kept) {
     throw new Error(unmet.map(({ target, missing }) => `${target} needs ${missing}`).join('; '));
   }
   const dropped = manifest.targets.filter((name) => !keptSet.has(name));
-  const paths = droppedPaths(keptSet).filter((path) => existsSync(join(root, path)));
+  const paths = [...new Set(droppedPaths(keptSet).flatMap((path) => expandPath(root, path)))];
   const inDroppedPath = (/** @type {string} */ file) =>
     paths.some((path) => file === path || file.startsWith(`${path}/`));
   /** @type {{ file: string, blocks: number }[]} */
@@ -254,6 +312,17 @@ export function applyPlan(root, plan, options) {
       markdown: isMarkdown(file),
     });
     writeFileSync(path, text);
+  }
+  const isDropped = (/** @type {string} */ path) =>
+    plan.dropped.some((name) =>
+      TARGETS[name].apps.some((app) => path.startsWith(`apps/${app}/`)),
+    ) || plan.paths.some((dropped) => path === dropped || path.startsWith(`${dropped}/`));
+  for (const { file, edit } of JSON_EDITS) {
+    const path = join(root, file);
+    if (!existsSync(path)) continue;
+    const json = JSON.parse(readFileSync(path, 'utf8'));
+    edit(json, isDropped);
+    writeFileSync(path, `${JSON.stringify(json, null, 2)}\n`);
   }
   const pkgPath = join(root, 'package.json');
   const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
@@ -316,19 +385,16 @@ export function checkProject(root) {
       }
     }
   }
-  const leftovers = droppedPaths(kept).filter((path) => existsSync(join(root, path)));
+  const leftovers = droppedPaths(kept).flatMap((path) => expandPath(root, path));
   for (const path of leftovers) {
     findings.push({ file: path, message: 'belongs to a dropped target' });
   }
   const dropped = TARGET_NAMES.filter((name) => !kept.has(name));
   // What a dropped target's apps are called by: their folder, their
   // workspace filter.
-  /** @type {{ pattern: RegExp, label: string }[]} */
+  /** @type {string[]} */
   const references = dropped.flatMap((name) =>
-    TARGETS[name].apps.flatMap((app) => [
-      { pattern: new RegExp(`apps/${app}(?![\\w-])`), label: `apps/${app}` },
-      { pattern: new RegExp(`--filter[ =]${app}(?![\\w-])`), label: `--filter ${app}` },
-    ]),
+    TARGETS[name].apps.flatMap((app) => [`apps/${app}`, `--filter ${app}`, `--filter=${app}`]),
   );
   const known = new Set(/** @type {string[]} */ (TARGET_NAMES));
   for (const file of projectFiles(root)) {
@@ -355,12 +421,12 @@ export function checkProject(root) {
     if (references.length === 0 || file.startsWith(SELF)) continue;
     const lines = text.split('\n');
     lines.forEach((content, index) => {
-      for (const { pattern, label } of references) {
-        if (pattern.test(content)) {
+      for (const token of references) {
+        if (mentions(content, token)) {
           findings.push({
             file,
             line: index + 1,
-            message: `refers to ${label}, which was dropped`,
+            message: `refers to ${token}, which was dropped`,
           });
         }
       }

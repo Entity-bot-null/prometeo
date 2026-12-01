@@ -49,9 +49,6 @@ An internal tool with a few dozen users does not need it; watching the productio
 - **The app's headers.** The app sends `X-App-Platform` and `X-App-Version` on every request; with
   a minimum version set (`MOBILE_MIN_VERSION_*`), a generator that sends them must send a version
   at or above it, or it measures 426 answers.
-- **Writes are idempotent.** The app sends an `Idempotency-Key` with each new item, and Redis keeps
-  the claim: a generator that reuses keys measures the replay path, not the write. One key per
-  write, unless the replay is what the scenario measures.
 - **Sign-in is slow on purpose** (argon2id): its throughput is CPU-bound by design. Test it as its
   own scenario with many accounts and addresses, not mixed with reads.
 - **Accounts:** create test accounts in the test environment; the development seed (public
@@ -76,11 +73,9 @@ An internal tool with a few dozen users does not need it; watching the productio
 
 | Endpoint                        | Why                                                       | Notes                                                           |
 | ------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------- |
-| `GET /api/items?limit=&offset=` | the app's main screen: an owned, paginated list           | the bulk of a read scenario; one account per virtual user       |
-| `POST /api/items`               | the app's write, with its `Idempotency-Key`               | a new key per write; Redis on, as in production                 |
 | `GET /api/users/me`             | the typical authenticated read: token check and one query | every app start                                                 |
-| `POST /api/auth/sign-in`        | CPU-heavy, rate limited                                   | its own scenario, many accounts and addresses                   |
-| `POST /api/auth/refresh`        | a write with a per-user row lock                          | one refresh token per virtual user, only when the token expires |
+| `POST /api/mobile/auth/sign-in` | CPU-heavy, rate limited                                   | its own scenario, many accounts and addresses                   |
+| `POST /api/mobile/auth/refresh` | a write with a per-user row lock                          | one refresh token per virtual user, only when the token expires |
 | `GET /api/users?limit=&offset=` | a paginated list query (`limit` at most its maximum)      | admin token                                                     |
 | `GET /` and `/_astro/*`         | the public site (the web image: static files and nginx)   | usually served by a CDN in front of the server                  |
 
@@ -137,7 +132,7 @@ export const options = {
 // its own refresh token (data.refreshToken), as the app does.
 export function setup() {
   const res = http.post(
-    `${__ENV.BASE_URL}/api/auth/sign-in`,
+    `${__ENV.BASE_URL}/api/mobile/auth/sign-in`,
     JSON.stringify({ email: __ENV.EMAIL, password: __ENV.PASSWORD }),
     { headers: { 'Content-Type': 'application/json' } },
   );

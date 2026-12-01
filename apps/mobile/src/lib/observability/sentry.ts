@@ -161,7 +161,7 @@ function scrubData<T extends Record<string, unknown>>(data: T): T {
 }
 
 // A URL or a path followed by a query or a fragment, inside a name
-// ("GET /api/items?q=…"). The repetition before `?` is bounded, so a long
+// ("GET /api/users?offset=…"). The repetition before `?` is bounded, so a long
 // name cannot stall the app.
 const URL_WITH_QUERY = /(?:\b[a-z][a-z0-9+.-]{0,30}:\/\/|\/)[^\s?#]{0,2048}[?#]\S*/gi;
 

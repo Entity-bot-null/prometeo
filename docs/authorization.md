@@ -45,29 +45,33 @@ supported app version knows it
 ## Object level: the rules
 
 1. **Ownership goes into the query** that reads or writes the record, never into a check after it
-   (`ItemsService.findOwned`):
+   (`UsersService.findVisible`):
 
    ```ts
-   const row = await this.prisma.item.findFirst({ where: { id, ownerId }, select: ITEM_SELECT });
-   if (row === null) throw new NotFoundException(ITEM_NOT_FOUND);
+   const user = await this.prisma.user.findFirst({
+     where: { AND: [{ id }, actor.role === 'admin' ? {} : { id: actor.id }] },
+     select: USER_SELECT,
+   });
+   if (!user) throw new NotFoundException('User not found');
    ```
 
    A fetch-then-compare is a second step to forget, and a concurrent change can slip in between.
    With the filter in the query, a record the caller may not see simply does not exist.
 
 2. **Someone else's record answers 404**, with exactly the body of a missing one
-   (`Item not found`), so ids cannot be probed for existence. 403 is for a record the caller may see
+   (`User not found`), so ids cannot be probed for existence. 403 is for a record the caller may see
    but not change, for example a read-only member of a shared resource.
 3. **The caller comes from the token, never from the request.** `@CurrentUser()` gives the caller.
    An owner id in the body, the query string or a header is ignored or refused, and the DTO schemas
-   do not accept one: `CreateItemSchema` has no owner field, so an `ownerId` sent in the body is
-   stripped. On creation, the owner is the caller (`ItemsController.create` passes `user.id`).
+   do not accept one: `DeviceRegistrationSchema` has no owner field, so a `userId` sent in the body
+   is stripped. On registration, the owner is the caller (`DevicesController.register` passes
+   `user.id`).
 4. **Writes are scoped too, in one statement.** Use `updateMany` or `deleteMany` with the same
    filter, then check the count: 0 means not found (404).
 
    ```ts
-   const { count } = await this.prisma.item.deleteMany({ where: { id, ownerId: actor.id } });
-   if (count === 0) throw new NotFoundException(ITEM_NOT_FOUND);
+   const { count } = await this.prisma.device.deleteMany({ where: { installationId, userId } });
+   if (count === 0) throw new NotFoundException('Device not found');
    ```
 
    When the write needs the record first, read it with the scoped filter inside the same
@@ -75,7 +79,7 @@ supported app version knows it
    invitations belong to no one administrator, and its controller admits administrators only.
 
 5. **Lists are scoped and paginated.** The count uses the same filter, so a total never reveals
-   other users' records (`ItemsService.list` passes one `where` to the page and to the count).
+   other users' records.
 6. **Nested routes check the whole path** in one query. For `/projects/:projectId/tasks/:taskId`:
 
    ```ts
@@ -109,18 +113,13 @@ In the template:
 
 - **Users.** `UsersService.findVisible` applies rules 1, 2 and 8: a member reads only their own
   record, an admin any. `GET /api/users/me` reads the caller; `GET /api/users` is for admins only.
-- **Items**, the example resource (`apps/api/src/items`): every query carries the owner (rules 1,
-  2, 3 and 5); another user's item answers 404 like a missing one, and `GET /api/items` lists and
-  counts only the caller's. Idempotency keys are per owner too. The module is the reference for a
-  new owned resource: the model with `ownerId` and its index, scoped reads and writes, and the tests
-  below.
 - **Invitations** are an administrators' resource: `@Auth('admin')` on the controller
   (`/api/admin/invitations`), no owner, so any administrator lists and revokes any invitation.
   Accepting one is public (`POST /api/auth/invitations/accept`): the link's token is the
   authorization, and it works only while whoever sent the invitation is still an administrator (the
   acceptance reads the inviter's role under the invitation's lock).
-- **Devices** (`/api/devices/{installationId}`, push notifications): an installation is the phone's
-  own record, named by a random UUID the app made, which only the phone and the API know. A
+- **Devices** (`/api/mobile/devices/{installationId}`, push notifications): an installation is the
+  phone's own record, named by a random UUID the app made, which only the phone and the API know. A
   registration (`PUT`) is an upsert that **moves** the installation, and its token, to the caller:
   a shared phone changes account by signing in, and the previous account must stop getting its
   notices there. Were someone to learn another phone's installation id, a registration would only
@@ -139,10 +138,11 @@ Every route on one owned record gets the **access matrix**: `expectRecordAccess`
 
 ```ts
 await expectRecordAccess(t.server, {
-  path: (itemId) => `/api/items/${itemId}`,
-  id,
-  owner: asAda(),
-  other: asGrace(),
+  path: (id) => `/api/users/${id}`,
+  id: member.id,
+  owner: asMember(),
+  other: asUser(t.app, other.id, 'member'),
+  admin: asAdmin(),
 });
 ```
 
@@ -160,10 +160,6 @@ owner's call removes it: the helper refuses `admin` together with `delete`.
 
 The integration specs (`pnpm test:integration`, against PostgreSQL) that cover authorization:
 
-- `apps/api/src/items/items.int.spec.ts`: `GET /api/items/{id}` through its owner only, another
-  user's item answering 404 like a missing one, and a non-UUID id 400; the list returns and counts
-  only the caller's items (another user's item is neither listed nor counted); every route needs a
-  session; an `Idempotency-Key` used by one user is free for another.
 - `apps/api/src/users/users.int.spec.ts`: `GET /api/users/{id}` with an admin (`admin: asAdmin()`):
   the owner and admins read the record, another member gets a missing record's 404; the id matches
   whatever its letter case; a non-UUID id is a 400; `GET /api/users` refuses members (403).
@@ -173,8 +169,7 @@ The integration specs (`pnpm test:integration`, against PostgreSQL) that cover a
 - `apps/api/src/invitations/invitations.int.spec.ts`: every invitation route refuses members (403);
   an invitation stops working once whoever sent it is no longer an administrator.
 
-Unit tests assert the filter in the query: `apps/api/src/items/items.service.spec.ts`
-(`{ id, ownerId }` for one item, the same `where` for the page and the count) and
+Unit tests assert the filter in the query:
 `apps/api/src/users/users.service.spec.ts` (`AND: [{ id }, { id: actor.id }]` for a member, `{}`
 for an admin). Route protection has its own: `auth.decorator.spec.ts` (the guards registered once,
 on the controller; `@RequireRoles` narrows a handler without loosening its controller),

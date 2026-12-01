@@ -19,11 +19,12 @@ import { APP_VERSION_EXEMPT_PREFIXES } from '../common/http/app-version.middlewa
 
 const { version } = createRequire(import.meta.url)('../../package.json') as { version: string };
 
-// The committed contract, openapi/openapi.json at the repository root.
+// The committed contract, openapi/api.json at the repository root (Audit
+// Hub's is openapi/audit-api.json).
 // Resolved from this module (src/ and dist/ sit at the same depth), so the
 // export and the drift spec read the same file whatever the working directory.
 export const OPENAPI_JSON_PATH = fileURLToPath(
-  new URL('../../../../openapi/openapi.json', import.meta.url),
+  new URL('../../../../openapi/api.json', import.meta.url),
 );
 
 // Path parameters named `id` or `<name>Id` are UUIDs (ParseUUIDPipe).
@@ -40,7 +41,7 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
     .setTitle('API')
     .setVersion(version)
     .setDescription(
-      'REST API under /api for the mobile app. Every response body is { data, message }; errors carry data: null, and a 400 that names its fields lists them in errors. Authenticated routes take the access token of a session (POST /api/auth/sign-in) as a bearer token; POST /api/auth/refresh exchanges the refresh token for a new session. The app sends X-App-Platform (ios, android) and X-App-Version with every request: below the oldest version the API serves, it answers 426.',
+      'REST API under /api for the web app and the mobile app. Every response body is { data, message }; errors carry data: null, and a 400 that names its fields lists them in errors. Authenticated routes take the access token of a session as a bearer token. Each client has its own session routes (docs/adr/0014-one-api-for-browser-and-mobile-sessions.md): the web app signs in with POST /api/auth/sign-in and renews with POST /api/auth/refresh, the refresh token an httpOnly cookie that no body carries; the mobile app uses the routes under /api/mobile, which refuse browsers, the refresh token in the bodies. The mobile app sends X-App-Platform (ios, android) and X-App-Version with every request: below the oldest version the API serves, it answers 426.',
     )
     .addBearerAuth()
     .build();

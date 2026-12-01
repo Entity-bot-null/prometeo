@@ -33,16 +33,3 @@ export const capabilities: Schemas['Capabilities'] = {
   emailChange: true,
   invitations: true,
 };
-
-export function item(index: number): Schemas['Item'] {
-  return {
-    id: `item-${index}`,
-    title: `Item ${index}`,
-    description: `Description ${index}`,
-    createdAt: new Date(Date.UTC(2026, 0, 1, 12, index)).toISOString(),
-  };
-}
-
-export function page(from: number, count: number, total: number): Schemas['ItemPage'] {
-  return { items: Array.from({ length: count }, (_, offset) => item(from + offset)), total };
-}

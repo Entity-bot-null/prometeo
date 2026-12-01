@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { API_DIR, e2eDatabaseUrl } from '../../apps/api/scripts/e2e-env.mjs';
+import { API_DIR, e2eDatabaseUrl } from '../../../apps/api/scripts/e2e-env.mjs';
 
 export interface Account {
   email: string;

@@ -8,11 +8,11 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Items',
-          tabBarAccessibilityLabel: 'Items',
+          title: 'Home',
+          tabBarAccessibilityLabel: 'Home',
           tabBarIcon: ({ focused }) => (
             <Icon
-              name={focused ? 'list' : 'list-outline'}
+              name={focused ? 'home' : 'home-outline'}
               color={focused ? 'primary' : 'textMuted'}
             />
           ),

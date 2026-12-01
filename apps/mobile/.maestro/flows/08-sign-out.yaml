@@ -1,0 +1,41 @@
+# Sign-out ends the session on this device, and it stays ended after a
+# restart, even for a link into the signed-in app.
+appId: ${APP_ID}
+name: Sign out
+env:
+  # REQUIERE CONFIGURACIÓN: the e2e variant of app.config.ts (<identifier>.e2e, <scheme>-e2e).
+  APP_ID: com.example.templateapp.e2e
+  SCHEME: templateapp-e2e
+---
+- tapOn: Settings
+- assertVisible:
+    id: settings-screen
+- assertVisible: member@example.com
+- scrollUntilVisible:
+    element:
+      id: settings-sign-out
+- tapOn:
+    id: settings-sign-out
+# The confirmation dialog (Android capitalizes its buttons on some themes).
+- tapOn: (?i)sign out
+- extendedWaitUntil:
+    visible:
+      id: sign-in-screen
+    timeout: 10000
+
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: sign-in-screen
+    timeout: 15000
+
+# A link to an item starts the app: the guards send it to the sign-in screen.
+- stopApp
+- openLink: ${SCHEME}://items/00000000-0000-7000-8000-000000000003
+- extendedWaitUntil:
+    visible:
+      id: sign-in-screen
+    timeout: 15000
+- assertNotVisible:
+    id: item-detail-screen

@@ -1,0 +1,76 @@
+# Code owners are requested for review automatically and, with the ruleset in
+# .github/rulesets/main.json, must approve changes to the paths they own.
+# REQUIERE CONFIGURACIÓN: replace the placeholders with real GitHub users or teams
+# (@org/team, which needs write access), then uncomment. Later lines win.
+# Docs: https://docs.github.com/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+# Default owners for everything.
+# *                                          @your-org/mobile
+
+# The parts where a mistake is a security incident or a broken release.
+# Sessions, tokens, the HTTP pipeline and what is stored on the device.
+# /apps/mobile/src/auth/                     @your-org/security-reviewers
+# /apps/mobile/src/api/http.ts               @your-org/security-reviewers
+# /apps/mobile/src/lib/storage/              @your-org/security-reviewers
+# /apps/mobile/src/lib/links.ts              @your-org/security-reviewers
+# /apps/mobile/src/app/+native-intent.tsx    @your-org/security-reviewers
+# /apps/mobile/src/config/                   @your-org/security-reviewers
+# Redaction, error reporting and analytics: what leaves the device.
+# /apps/mobile/src/lib/observability/        @your-org/security-reviewers
+# /apps/mobile/src/lib/analytics/            @your-org/security-reviewers
+# The API: authentication, sessions, guards and the HTTP pipeline; what
+# leaves the process (redaction, error tracking, telemetry); configuration.
+# /apps/api/src/auth/                        @your-org/security-reviewers
+# /apps/api/src/common/                      @your-org/security-reviewers
+# /apps/api/src/observability/               @your-org/security-reviewers
+# /apps/api/src/env/                         @your-org/security-reviewers
+# /apps/api/src/app.setup.ts                 @your-org/security-reviewers
+# /apps/api/src/app.module.ts                @your-org/security-reviewers
+# /apps/api/src/infrastructure/              @your-org/backend
+# /apps/api/src/lifecycle/                   @your-org/backend
+# Schema, migrations and the API contract.
+# /apps/api/prisma/                          @your-org/backend
+# /openapi/                                  @your-org/backend @your-org/mobile
+# Native configuration, signing and releases: a mistake here ships to stores.
+# /apps/mobile/app.config.ts                 @your-org/mobile-leads
+# /apps/mobile/eas.json                      @your-org/mobile-leads
+# /apps/mobile/assets/images/                @your-org/mobile-leads
+# /.github/release-please-config.json        @your-org/mobile-leads
+# Supply chain: dependencies and install settings.
+# /pnpm-workspace.yaml                       @your-org/mobile-leads
+# /pnpm-lock.yaml                            @your-org/mobile-leads
+# package.json                               @your-org/mobile-leads
+# Server images and the local services.
+# Dockerfile                                 @your-org/backend
+# /.dockerignore                             @your-org/backend
+# /docker-compose.yml                        @your-org/backend
+# The server: its deployment, its infrastructure, and the dashboards and
+# alerts that watch it.
+# /deploy/                                   @your-org/backend
+# /infra/                                    @your-org/backend
+# /observability/                            @your-org/backend
+# Gates: CI, hooks and the checks they run. Owning these is what keeps the
+# rules above from being edited away.
+# /.github/                                  @your-org/mobile-leads
+# The rules of the dynamic analysis live in .github/: after it, so they win.
+# /.github/zap-rules.tsv                     @your-org/security-reviewers
+# /.husky/                                   @your-org/mobile-leads
+# /scripts/                                  @your-org/mobile-leads
+# /eslint.config.mjs                         @your-org/mobile-leads
+# /apps/mobile/tsconfig.json                 @your-org/mobile-leads
+# /commitlint.config.mjs                     @your-org/mobile-leads
+# /.gitignore                                @your-org/mobile-leads
+# /apps/mobile/jest.config.js                @your-org/mobile-leads
+# /apps/api/vitest.config.ts                 @your-org/backend
+# /apps/api/vitest.config.int.ts             @your-org/backend
+# /tsconfig.json                             @your-org/mobile-leads
+# /tsconfig.base.json                        @your-org/mobile-leads
+# /apps/mobile/bundle-budget.json            @your-org/mobile-leads
+# /apps/mobile/scripts/                      @your-org/mobile-leads
+# /lint-staged.config.mjs                    @your-org/mobile-leads
+# /.secretlintrc.json                        @your-org/mobile-leads
+# /.secretlintignore                         @your-org/mobile-leads
+# /.semgrepignore                            @your-org/security-reviewers
+# What AI coding agents may run and reach in this repository.
+# /.claude/settings.json                     @your-org/security-reviewers
+# /.mcp.json                                 @your-org/security-reviewers

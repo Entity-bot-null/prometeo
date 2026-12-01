@@ -1,10 +1,12 @@
 name: Docker images
 
-# Reusable: builds the API, its migration job and the web image (the landing,
-# the app's links and their files, behind nginx), and scans each one for
-# known vulnerabilities before anything can be pushed. CI builds
-# without pushing (the Dockerfiles must keep working); a deployment pushes once
-# a registry is configured (docs/ci-cd.md#images).
+# Reusable: builds the server images the caller lists (the quality gates'
+# plan, scripts/ci/plan.mjs: the product API and its migration job, the
+# public web image, Audit Hub's API, its migration job and its panel, for the
+# apps the repository holds and the change affects), and scans each one for
+# known vulnerabilities before anything can be pushed. CI builds without
+# pushing (the Dockerfiles must keep working); a deployment pushes once a
+# registry is configured (docs/ci-cd.md#images).
 on:
   workflow_call:
     inputs:
@@ -12,6 +14,12 @@ on:
         description: Git ref to build (default the triggering commit).
         type: string
         default: ''
+      images:
+        description: >-
+          The images to build, as JSON: [{"image", "dockerfile", "target"}]
+          (scripts/ci/plan.mjs). Never empty.
+        type: string
+        required: true
       push:
         description: Push the images to the registry named by vars.IMAGE_PREFIX.
         type: boolean
@@ -28,16 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - image: api
-            dockerfile: apps/api/Dockerfile
-            target: runtime
-          - image: api-migrate
-            dockerfile: apps/api/Dockerfile
-            target: migrate
-          - image: web
-            dockerfile: apps/landing/Dockerfile
-            target: runtime
+        include: ${{ fromJSON(inputs.images) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

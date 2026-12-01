@@ -28,6 +28,7 @@ on:
       - apps/api/**
       - openapi/**
       - docker-compose.yml
+      - deploy/local/**
   # Same list as above (no YAML anchor: workflow auditors cannot follow them).
   push:
     branches: [main]
@@ -42,6 +43,7 @@ on:
       - apps/api/**
       - openapi/**
       - docker-compose.yml
+      - deploy/local/**
   workflow_dispatch:
 
 concurrency:
@@ -212,8 +214,10 @@ jobs:
           pnpm --filter api db:deploy
           pnpm db:seed
           (cd apps/api && node dist/main.js > "$RUNNER_TEMP/api.log" 2>&1 &)
+          # The port of apps/api/.env, the one the e2e proxy forwards to.
+          port=$(sed -n 's/^PORT=\([0-9]*\)$/\1/p' apps/api/.env)
           for _ in $(seq 1 60); do
-            curl --silent --fail --output /dev/null http://127.0.0.1:3010/api/health/ready && exit 0
+            curl --silent --fail --output /dev/null "http://127.0.0.1:${port:-3000}/api/health/ready" && exit 0
             sleep 1
           done
           echo "::error::The API did not start." && cat "$RUNNER_TEMP/api.log" && exit 1

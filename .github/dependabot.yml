@@ -4,12 +4,13 @@
 # (Dependabot alerts) are not delayed by the cooldown (SECURITY.md#dependencies).
 version: 2
 # One pull request for the images PostgreSQL, Redis and Mailpit run from in
-# CI (the tool images), in development (docker-compose.yml) and on the server
-# (deploy/vps/compose.yaml): scripts/tool-image.test.mjs requires the same tag
-# and digest in all three, and apart, one ecosystem's pull request moved them
-# in its files only and failed. The other tool images and the compose files'
-# other images (Caddy, the observability backend) come in it too. Its
-# schedule and commit message are the group's; its ecosystems may not set
+# CI (the tool images), in development (docker-compose.yml) and on the servers
+# (deploy/vps/compose.yaml, deploy/audit-vps/compose.yaml):
+# scripts/tool-image.test.mjs requires the same tag and digest in all, and
+# apart, one ecosystem's pull request moved them in its files only and
+# failed. The other tool images, the compose files' other images (Caddy, the
+# observability backend) and the server images' base images come in it too.
+# Its schedule and commit message are the group's; its ecosystems may not set
 # them.
 multi-ecosystem-groups:
   images:
@@ -18,6 +19,12 @@ multi-ecosystem-groups:
     commit-message:
       prefix: build
 updates:
+  # The whole pnpm workspace from its root: Dependabot reads
+  # pnpm-workspace.yaml and updates every package it lists (apps/* and
+  # packages/*), the root package.json, the catalogs of pnpm-workspace.yaml
+  # and the one pnpm-lock.yaml together. A directory per package would open a
+  # pull request per package for the same dependency, each rewriting the same
+  # lockfile.
   - package-ecosystem: npm
     directory: /
     schedule:
@@ -145,14 +152,24 @@ updates:
     commit-message:
       prefix: ci
 
-  # The base images of the server images (apps/api/Dockerfile and the web
-  # image, apps/landing/Dockerfile).
+  # The base images of the server images: the APIs', the public web image's
+  # and the audit panel's Dockerfiles. scripts/tool-image.test.mjs requires
+  # one Node.js and one nginx build across them: they come in the images
+  # group's pull request, which a directory each would split.
   - package-ecosystem: docker
     directories:
+      # prometeo:begin api
       - /apps/api
-      - /apps/landing
-    schedule:
-      interval: weekly
+      # prometeo:end api
+      # prometeo:begin landing,web
+      - /deploy/web-image
+      # prometeo:end landing,web
+      # prometeo:begin audit
+      - /apps/audit-api
+      - /apps/audit-panel
+      # prometeo:end audit
+    multi-ecosystem-group: images
+    patterns: ['*']
     cooldown:
       default-days: 7
     ignore:
@@ -161,8 +178,6 @@ updates:
       # longer bundles corepack, which installs pnpm here).
       - dependency-name: docker/library/node
         update-types: [version-update:semver-major]
-    commit-message:
-      prefix: build
 
   # The tool images CI runs (scripts/tool-images/Dockerfile): tag and digest
   # updated together. Outside .github/ on purpose: Dependabot may open pull
@@ -191,12 +206,18 @@ updates:
         update-types: [version-update:semver-major, version-update:semver-minor]
 
   # docker-compose.yml: the development services and the production-like
-  # stack's images; and the reference server deployment's pinned images:
-  # Caddy, PostgreSQL and Redis (deploy/vps/compose.yaml).
+  # stacks' images; and the reference server deployments' pinned images:
+  # Caddy, PostgreSQL and Redis (deploy/vps/compose.yaml for the product,
+  # deploy/audit-vps/compose.yaml for Audit Hub).
   - package-ecosystem: docker-compose
     directories:
       - /
+      # prometeo:begin api
       - /deploy/vps
+      # prometeo:end api
+      # prometeo:begin audit
+      - /deploy/audit-vps
+      # prometeo:end audit
     multi-ecosystem-group: images
     patterns: ['*']
     cooldown:

@@ -5,10 +5,12 @@
 # Docs: https://docs.github.com/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
 
 # Default owners for everything.
-# *                                          @your-org/mobile
+# *                                          @your-org/maintainers
 
 # The parts where a mistake is a security incident or a broken release.
-# Sessions, tokens, the HTTP pipeline and what is stored on the device.
+# prometeo:begin mobile
+# The mobile app: sessions, tokens, the HTTP pipeline and what is stored on
+# the device.
 # /apps/mobile/src/auth/                     @your-org/security-reviewers
 # /apps/mobile/src/api/http.ts               @your-org/security-reviewers
 # /apps/mobile/src/lib/storage/              @your-org/security-reviewers
@@ -18,6 +20,14 @@
 # Redaction, error reporting and analytics: what leaves the device.
 # /apps/mobile/src/lib/observability/        @your-org/security-reviewers
 # /apps/mobile/src/lib/analytics/            @your-org/security-reviewers
+# prometeo:end mobile
+# prometeo:begin web
+# The web app: its sessions in the browser and what leaves it.
+# /apps/web/src/auth/                        @your-org/security-reviewers
+# /apps/web/src/api/                         @your-org/security-reviewers
+# /apps/web/src/monitoring/                  @your-org/security-reviewers
+# prometeo:end web
+# prometeo:begin api
 # The API: authentication, sessions, guards and the HTTP pipeline; what
 # leaves the process (redaction, error tracking, telemetry); configuration.
 # /apps/api/src/auth/                        @your-org/security-reviewers
@@ -28,48 +38,89 @@
 # /apps/api/src/app.module.ts                @your-org/security-reviewers
 # /apps/api/src/infrastructure/              @your-org/backend
 # /apps/api/src/lifecycle/                   @your-org/backend
-# Schema, migrations and the API contract.
+# prometeo:end api
+# prometeo:begin audit
+# Audit Hub: who may read the audit log, what it accepts, how its integrity
+# is sealed, and the contract every connector speaks.
+# /apps/audit-api/src/auth/                  @your-org/security-reviewers
+# /apps/audit-api/src/access/                @your-org/security-reviewers
+# /apps/audit-api/src/common/                @your-org/security-reviewers
+# /apps/audit-api/src/env/                   @your-org/security-reviewers
+# /apps/audit-api/src/ingest/                @your-org/security-reviewers
+# /apps/audit-api/src/integrity/             @your-org/security-reviewers
+# /apps/audit-api/src/observability/         @your-org/security-reviewers
+# /apps/audit-api/src/app.setup.ts           @your-org/security-reviewers
+# /apps/audit-api/src/app.module.ts          @your-org/security-reviewers
+# /apps/audit-api/prisma/                    @your-org/backend
+# /apps/audit-panel/src/auth/                @your-org/security-reviewers
+# /apps/audit-panel/src/monitoring/          @your-org/security-reviewers
+# /apps/audit-panel/nginx/                   @your-org/security-reviewers
+# /packages/audit-contract/                  @your-org/security-reviewers
+# /packages/audit-nestjs/                    @your-org/backend
+# /packages/audit-web/                       @your-org/frontend
+# /packages/audit-expo/                      @your-org/mobile
+# prometeo:end audit
+# prometeo:begin api
+# Schema, migrations and the API contracts.
 # /apps/api/prisma/                          @your-org/backend
-# /openapi/                                  @your-org/backend @your-org/mobile
+# prometeo:end api
+# /openapi/                                  @your-org/backend @your-org/frontend @your-org/mobile
+# prometeo:begin mobile
 # Native configuration, signing and releases: a mistake here ships to stores.
 # /apps/mobile/app.config.ts                 @your-org/mobile-leads
 # /apps/mobile/eas.json                      @your-org/mobile-leads
 # /apps/mobile/assets/images/                @your-org/mobile-leads
-# /.github/release-please-config.json        @your-org/mobile-leads
+# prometeo:end mobile
+# /.github/release-please-config.json        @your-org/maintainers
 # Supply chain: dependencies and install settings.
-# /pnpm-workspace.yaml                       @your-org/mobile-leads
-# /pnpm-lock.yaml                            @your-org/mobile-leads
-# package.json                               @your-org/mobile-leads
+# /pnpm-workspace.yaml                       @your-org/maintainers
+# /pnpm-lock.yaml                            @your-org/maintainers
+# package.json                               @your-org/maintainers
 # Server images and the local services.
 # Dockerfile                                 @your-org/backend
 # /.dockerignore                             @your-org/backend
 # /docker-compose.yml                        @your-org/backend
-# The server: its deployment, its infrastructure, and the dashboards and
-# alerts that watch it.
+# The servers (the product's deploy/vps, Audit Hub's deploy/audit-vps):
+# their deployments, their infrastructure, and the dashboards and alerts
+# that watch them.
 # /deploy/                                   @your-org/backend
 # /infra/                                    @your-org/backend
 # /observability/                            @your-org/backend
+# The public web image's routes and headers: after /deploy/, so they win.
+# /deploy/web-image/nginx/                   @your-org/security-reviewers
 # Gates: CI, hooks and the checks they run. Owning these is what keeps the
 # rules above from being edited away.
-# /.github/                                  @your-org/mobile-leads
+# /.github/                                  @your-org/maintainers
 # The rules of the dynamic analysis live in .github/: after it, so they win.
-# /.github/zap-rules.tsv                     @your-org/security-reviewers
-# /.husky/                                   @your-org/mobile-leads
-# /scripts/                                  @your-org/mobile-leads
-# /eslint.config.mjs                         @your-org/mobile-leads
+# /.github/zap-rules*.tsv                    @your-org/security-reviewers
+# /.husky/                                   @your-org/maintainers
+# /scripts/                                  @your-org/maintainers
+# /eslint.config.mjs                         @your-org/maintainers
+# prometeo:begin mobile
 # /apps/mobile/tsconfig.json                 @your-org/mobile-leads
-# /commitlint.config.mjs                     @your-org/mobile-leads
-# /.gitignore                                @your-org/mobile-leads
+# prometeo:end mobile
+# /commitlint.config.mjs                     @your-org/maintainers
+# /.gitignore                                @your-org/maintainers
+# prometeo:begin mobile
 # /apps/mobile/jest.config.js                @your-org/mobile-leads
+# prometeo:end mobile
+# prometeo:begin api
 # /apps/api/vitest.config.ts                 @your-org/backend
 # /apps/api/vitest.config.int.ts             @your-org/backend
-# /tsconfig.json                             @your-org/mobile-leads
-# /tsconfig.base.json                        @your-org/mobile-leads
+# prometeo:end api
+# prometeo:begin audit
+# /apps/audit-api/vitest.config.ts           @your-org/backend
+# /apps/audit-api/vitest.config.int.ts       @your-org/backend
+# prometeo:end audit
+# /tsconfig.json                             @your-org/maintainers
+# /tsconfig.base.json                        @your-org/maintainers
+# prometeo:begin mobile
 # /apps/mobile/bundle-budget.json            @your-org/mobile-leads
 # /apps/mobile/scripts/                      @your-org/mobile-leads
-# /lint-staged.config.mjs                    @your-org/mobile-leads
-# /.secretlintrc.json                        @your-org/mobile-leads
-# /.secretlintignore                         @your-org/mobile-leads
+# prometeo:end mobile
+# /lint-staged.config.mjs                    @your-org/maintainers
+# /.secretlintrc.json                        @your-org/maintainers
+# /.secretlintignore                         @your-org/maintainers
 # /.semgrepignore                            @your-org/security-reviewers
 # What AI coding agents may run and reach in this repository.
 # /.claude/settings.json                     @your-org/security-reviewers

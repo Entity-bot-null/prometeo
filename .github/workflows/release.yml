@@ -3,14 +3,17 @@ name: Release
 # Release management (docs/releases.md#versioning). release-please reads the
 # Conventional Commits that reach main (the squashed pull request titles) and
 # keeps one release pull request open: the next semantic version, one for the
-# whole repository (package.json; as extra-files of .github/release-please-config.json,
-# apps/mobile/package.json, the app's user-visible version that
-# apps/mobile/app.config.ts reads, apps/api/package.json and the contract's
-# info.version in openapi/openapi.json), and the CHANGELOG.md entry. Merging
-# it, after review and CI like any pull request, tags vX.Y.Z (immutable, .github/rulesets/tags.json), publishes the
-# GitHub release with those notes and attaches the SBOM. Building and
-# submitting that version is a separate, manual step (eas-build.yml with the
-# tag): nothing here touches EAS or the stores.
+# whole repository, and the CHANGELOG.md entry. The version is written to the
+# root package.json and, as extra-files of .github/release-please-config.json,
+# to each app's package.json (apps/mobile's is the app's user-visible version
+# that apps/mobile/app.config.ts reads) and to each API contract's
+# info.version (openapi/api.json, openapi/audit-api.json); a file of an app the
+# project does not hold is skipped. Merging it, after review and CI like any
+# pull request, tags vX.Y.Z (immutable, .github/rulesets/tags.json), publishes
+# the GitHub release with those notes and attaches the SBOM. Shipping that
+# version is a separate, manual step per platform, from the tag: Deploy (the
+# product's server), Deploy Audit Hub (its own server), EAS build (the mobile
+# app); nothing here touches a server, EAS or the stores.
 on:
   push:
     branches: [main]

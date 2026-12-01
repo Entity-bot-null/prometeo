@@ -1,8 +1,7 @@
 // Tests of scripts/connector-check.mjs (`pnpm connector:check`): which kinds
-// it checks, the copy of the repository it works in, and the integration
-// points it wires, against this repository's own product API when it has one
-// (an integration point that moved fails here, long before the full check
-// runs). The full check installs and runs every app's gates: CI runs it.
+// it checks, the copy of the repository it works in, and the dependencies it
+// adds (the integration points `pnpm connector add` wires are tested with it,
+// in connector.test.mjs). The full check installs and runs every app's gates: CI runs it.
 // Run: pnpm test:scripts
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -11,15 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import {
-  APPS,
-  copyRepository,
-  insertAt,
-  kindsToCheck,
-  sdkRange,
-  wireApi,
-  withZod,
-} from './connector-check.mjs';
+import { copyRepository, kindsToCheck, sdkRange, withZod } from './connector-check.mjs';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const TMP = mkdtempSync(join(tmpdir(), 'connector-check-test-'));
@@ -78,70 +69,6 @@ describe('copyRepository', () => {
     for (const path of ['gone.txt', 'node_modules', '.env']) {
       assert.equal(existsSync(join(to, path)), false, path);
     }
-  });
-});
-
-describe('insertAt', () => {
-  test('after the anchor, before it, or after the first one past `from`', () => {
-    const text = 'a\nb\nc\nb\n';
-    assert.equal(insertAt({ text, file: 'f', anchor: 'b\n', insertion: 'x\n' }), 'a\nb\nx\nc\nb\n');
-    assert.equal(
-      insertAt({ text, file: 'f', anchor: 'b\n', insertion: 'x\n', before: true }),
-      'a\nx\nb\nc\nb\n',
-    );
-    assert.equal(
-      insertAt({ text, file: 'f', anchor: 'b\n', insertion: 'x\n', from: 'c\n' }),
-      'a\nb\nc\nb\nx\n',
-    );
-  });
-
-  test('an integration point that moved is named, never guessed', () => {
-    assert.throws(
-      () => insertAt({ text: 'a\n', file: 'src/x.ts', anchor: 'b', insertion: 'x' }),
-      /^Error: src\/x\.ts: no "b"\. The integration point moved/,
-    );
-    assert.throws(
-      () => insertAt({ text: 'b\na\n', file: 'src/x.ts', anchor: 'b', insertion: 'x', from: 'a' }),
-      /^Error: src\/x\.ts: no "b" after "a"\./,
-    );
-  });
-});
-
-describe('wireApi', () => {
-  const hasApi = existsSync(join(REPO, APPS.api, 'package.json'));
-
-  test(
-    "this repository's API: the connector's variables, module and webhook route",
-    { skip: !hasApi },
-    () => {
-      const files = wireApi((path) => readFileSync(join(REPO, path), 'utf8'));
-      const schema = files.get('apps/api/src/env/env.schema.ts') ?? '';
-      assert.match(
-        schema,
-        /^import \{ AUDIT_ENV_SHAPE, checkAuditEnv \} from '\.\.\/audit\/audit-env\.js';$/m,
-      );
-      assert.match(
-        schema,
-        /\.\.\.AUDIT_ENV_SHAPE,\n {2}\}\)\n {2}\.superRefine\(\(values, ctx\) => \{\n {4}checkAuditEnv\(values, ctx\);\n/,
-      );
-      const module = files.get('apps/api/src/app.module.ts') ?? '';
-      assert.match(module, /^import \{ AuditModule \} from '\.\/audit\/audit\.module\.js';$/m);
-      assert.match(
-        module,
-        /^ {4}MailModule,\n(?: {4}\/\/.*\n)* {4}AuditModule\.forRoot\(auditConfigFromEnv\(env\)\),$/m,
-      );
-      assert.match(
-        files.get('apps/api/src/openapi/openapi.spec.ts') ?? '',
-        /^ {4}'POST \/api\/audit\/webhooks',$/m,
-      );
-    },
-  );
-
-  test('an API without an anchor is refused', () => {
-    assert.throws(
-      () => wireApi(() => 'export const nothing = 1;\n'),
-      /env\.schema\.ts: no "import \{ z \} from 'zod';\\n"/,
-    );
   });
 });
 

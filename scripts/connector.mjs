@@ -479,11 +479,127 @@ export function migration(
   return path;
 }
 
+/**
+ * `text` with `insertion` put right after (or before) the first `anchor`
+ * found from `from` on; an anchor that is not there is an integration point
+ * that moved: say where, never guess.
+ * @param {{ text: string; file: string; anchor: string; insertion: string; before?: boolean; from?: string }} edit
+ */
+export function insertAt({ text, file, anchor, insertion, before = false, from }) {
+  const start = from === undefined ? 0 : text.indexOf(from);
+  const at = start === -1 ? -1 : text.indexOf(anchor, start);
+  if (at === -1) {
+    throw new Error(
+      `${file}: no ${JSON.stringify(anchor)}${from === undefined ? '' : ` after ${JSON.stringify(from)}`}. The integration point moved: update scripts/connector-check.mjs and docs/audit/connection-guide.md.`,
+    );
+  }
+  const index = before ? at : at + anchor.length;
+  return `${text.slice(0, index)}${insertion}${text.slice(index)}`;
+}
+
+/**
+ * The API connector's mechanical integration points (`pnpm connector add`
+ * prints them): its variables in the environment schema, its module after
+ * MailModule, its webhook route among the public ones of the contract spec.
+ * Answers the edited files: path → content.
+ * @param {(path: string) => string} read  A file of the repository, by its path.
+ * @returns {Map<string, string>}
+ */
+export function wireApi(read) {
+  /** @type {Map<string, string>} */
+  const files = new Map();
+  const schemaPath = 'apps/api/src/env/env.schema.ts';
+  let schema = read(schemaPath);
+  schema = insertAt({
+    text: schema,
+    file: schemaPath,
+    anchor: "import { z } from 'zod';\n",
+    insertion: "import { AUDIT_ENV_SHAPE, checkAuditEnv } from '../audit/audit-env.js';\n",
+  });
+  schema = insertAt({
+    text: schema,
+    file: schemaPath,
+    from: 'export const EnvSchema',
+    anchor: '\n  })\n  .superRefine((values, ctx) => {\n',
+    insertion:
+      '\n    // Audit Hub connector (docs/audit/connection-guide.md): unset, it is off.\n    ...AUDIT_ENV_SHAPE,',
+    before: true,
+  });
+  schema = insertAt({
+    text: schema,
+    file: schemaPath,
+    from: 'export const EnvSchema',
+    anchor: '  .superRefine((values, ctx) => {\n',
+    insertion: '    checkAuditEnv(values, ctx);\n',
+  });
+  files.set(schemaPath, schema);
+
+  const modulePath = 'apps/api/src/app.module.ts';
+  let module = read(modulePath);
+  if (!module.includes("import { env } from './env/env.js';")) {
+    throw new Error(
+      `${modulePath}: no import of env. The integration point moved: update scripts/connector-check.mjs.`,
+    );
+  }
+  module = insertAt({
+    text: module,
+    file: modulePath,
+    anchor: "import { AuthModule } from './auth/auth.module.js';\n",
+    insertion:
+      "import { auditConfigFromEnv } from './audit/audit-env.js';\nimport { AuditModule } from './audit/audit.module.js';\n",
+    before: true,
+  });
+  module = insertAt({
+    text: module,
+    file: modulePath,
+    anchor: '    MailModule,\n',
+    insertion:
+      '    // Audit Hub connector (docs/audit/connection-guide.md); off without its\n    // variables. After PrismaModule: its forwarder stops before the pool closes.\n    AuditModule.forRoot(auditConfigFromEnv(env)),\n',
+  });
+  files.set(modulePath, module);
+
+  const specPath = 'apps/api/src/openapi/openapi.spec.ts';
+  files.set(
+    specPath,
+    insertAt({
+      text: read(specPath),
+      file: specPath,
+      anchor: 'const PUBLIC_ROUTES = new Set([\n',
+      insertion:
+        "    // Audit Hub's webhooks: signed with Audit Hub's key instead (src/audit).\n    'POST /api/audit/webhooks',\n",
+    }),
+  );
+  return files;
+}
+
+/** In the environment schema once the API's integration points are wired. */
+export const API_WIRING_MARK = 'AUDIT_ENV_SHAPE';
+
+/**
+ * Wires the API connector into a project created from Prometeo, at the
+ * integration points that are mechanical (wireApi): all or nothing. Answers
+ * the files edited, or why nothing was (a project whose files are not where
+ * Prometeo has them: its next steps say what to do by hand), or nothing when
+ * they were wired already.
+ * @returns {{ wired: string[]; skipped?: string }}
+ */
+export function wireProject(/** @type {string} */ target) {
+  const read = (/** @type {string} */ path) => readFileSync(join(target, path), 'utf8');
+  try {
+    if (read('apps/api/src/env/env.schema.ts').includes(API_WIRING_MARK)) return { wired: [] };
+    const files = wireApi(read);
+    for (const [path, content] of files) writeFileSync(join(target, path), content);
+    return { wired: [...files.keys()] };
+  } catch (error) {
+    return { wired: [], skipped: error instanceof Error ? error.message : String(error) };
+  }
+}
+
 /** Installs the connector; refuses a project that has one. */
 export function add(
   /** @type {string} */ target,
   /** @type {string} */ kindName = 'api',
-  /** @type {{ hub?: string; migration?: boolean; now?: Date }} */ options = {},
+  /** @type {{ hub?: string; migration?: boolean; wire?: boolean; now?: Date }} */ options = {},
 ) {
   const hub = options.hub ?? ROOT;
   const kind = KINDS[kindName];
@@ -521,8 +637,11 @@ export function add(
     before !== undefined && options.migration !== false
       ? writeMigration(kind, target, before, hub, options.now)
       : undefined;
+  // The API's mechanical integration points, in a project created from
+  // Prometeo; elsewhere the next steps say them.
+  const wiring = kindName === 'api' && options.wire !== false ? wireProject(target) : { wired: [] };
   writeManifest(target, manifest);
-  return { manifest, kept, schemaChanged: before !== undefined, migration };
+  return { manifest, kept, schemaChanged: before !== undefined, migration, wiring };
 }
 
 /**
@@ -763,7 +882,9 @@ export function diff(/** @type {string} */ target, /** @type {string} */ hub = R
 }
 
 /** What is left to do after `add`, for the person running it. */
-export function nextSteps(/** @type {ReturnType<typeof add>} */ result) {
+export function nextSteps(
+  /** @type {Omit<ReturnType<typeof add>, 'wiring'> & { wiring?: { wired: string[]; skipped?: string } }} */ result,
+) {
   const installed = [
     `Installed ${result.manifest.connector} ${result.manifest.version} (contract ${String(result.manifest.contractVersion)}).`,
     ...(result.kept.length > 0 ? [`Kept the project's own: ${result.kept.join(', ')}.`] : []),
@@ -796,11 +917,19 @@ export function nextSteps(/** @type {ReturnType<typeof add>} */ result) {
         ? '1. The models are in apps/api/prisma/schema.prisma. After `pnpm install`: `pnpm connector migration --target <this project>`, then `pnpm db:migrate`.'
         : '1. The schema had the models already.'
       : `1. Migration written: ${result.migration}. Apply it: \`pnpm db:migrate\`.`,
-    '2. apps/api/src/env/env.schema.ts: spread AUDIT_ENV_SHAPE into the schema and call checkAuditEnv(values, ctx) in its superRefine.',
-    '3. apps/api/src/app.module.ts: import AuditModule.forRoot(auditConfigFromEnv(env)), after MailModule.',
-    '4. apps/api/src/openapi/openapi.spec.ts: add /api/audit/webhooks to the public routes (Audit Hub signs it).',
-    '5. Record the template flows: docs/audit/connection-guide.md#integration-points.',
-    '6. Register the application in Audit Hub, set the AUDIT_HUB_* variables, redeploy.',
+    ...[
+      ...((result.wiring?.wired.length ?? 0) > 0
+        ? [
+            `Wired: ${(result.wiring?.wired ?? []).join(', ')}. Then \`pnpm contract\`: the contract gets the connector's routes.`,
+          ]
+        : [
+            'apps/api/src/env/env.schema.ts: spread AUDIT_ENV_SHAPE into the schema and call checkAuditEnv(values, ctx) in its superRefine.',
+            'apps/api/src/app.module.ts: import AuditModule.forRoot(auditConfigFromEnv(env)), after MailModule.',
+            'apps/api/src/openapi/openapi.spec.ts: add /api/audit/webhooks to the public routes (Audit Hub signs it).',
+          ]),
+      'Record the template flows: docs/audit/connection-guide.md#integration-points.',
+      'Register the application in Audit Hub, set the AUDIT_HUB_* variables, redeploy.',
+    ].map((step, index) => `${String(index + 2)}. ${step}`),
   ].join('\n');
 }
 
@@ -814,6 +943,8 @@ function main() {
       kind: { type: 'string' },
       check: { type: 'boolean', default: false },
       'no-migration': { type: 'boolean', default: false },
+      // The API's integration points are left to do by hand.
+      'no-wire': { type: 'boolean', default: false },
     },
   });
   const [command] = positionals;
@@ -837,7 +968,10 @@ function main() {
     }
   }
   if (command === 'add') {
-    const result = add(target, kindName, { migration: !values['no-migration'] });
+    const result = add(target, kindName, {
+      migration: !values['no-migration'],
+      wire: !values['no-wire'],
+    });
     console.log(nextSteps(result));
   } else if (command === 'status') {
     const result = status(target);

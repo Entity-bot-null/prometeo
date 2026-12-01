@@ -2,9 +2,9 @@
 // product apps (docs/audit/adr/0017, which replaced the pinned example
 // projects of docs/audit/adr/0010). In a throwaway copy of the repository, as
 // it is on disk, each connector is installed the way `pnpm connector add`
-// installs it in a project created from Prometeo, the integration points its
-// next steps name that are mechanical are wired (the API's environment
-// schema, module and public route; the contract exported again and the
+// installs it in a project created from Prometeo (which wires the API's
+// environment schema, module and public route), the integration points left
+// that are mechanical are done (the contract exported again and the
 // clients' types generated from it; the web app's zod, the Expo app's
 // expo-crypto), and every app a connector went into must then pass its own
 // gates there, with its own thresholds: its lint (when it has a lint
@@ -39,6 +39,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { API_WIRING_MARK } from './connector.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -102,99 +103,6 @@ function isLink(/** @type {string} */ path) {
   } catch {
     return false;
   }
-}
-
-/**
- * `text` with `insertion` put right after (or before) the first `anchor`
- * found from `from` on; an anchor that is not there is an integration point
- * that moved: say where, never guess.
- * @param {{ text: string; file: string; anchor: string; insertion: string; before?: boolean; from?: string }} edit
- */
-export function insertAt({ text, file, anchor, insertion, before = false, from }) {
-  const start = from === undefined ? 0 : text.indexOf(from);
-  const at = start === -1 ? -1 : text.indexOf(anchor, start);
-  if (at === -1) {
-    throw new Error(
-      `${file}: no ${JSON.stringify(anchor)}${from === undefined ? '' : ` after ${JSON.stringify(from)}`}. The integration point moved: update scripts/connector-check.mjs and docs/audit/connection-guide.md.`,
-    );
-  }
-  const index = before ? at : at + anchor.length;
-  return `${text.slice(0, index)}${insertion}${text.slice(index)}`;
-}
-
-/**
- * The API connector's mechanical integration points (`pnpm connector add`
- * prints them): its variables in the environment schema, its module after
- * MailModule, its webhook route among the public ones of the contract spec.
- * Answers the edited files: path → content.
- * @param {(path: string) => string} read  A file of the repository, by its path.
- * @returns {Map<string, string>}
- */
-export function wireApi(read) {
-  /** @type {Map<string, string>} */
-  const files = new Map();
-  const schemaPath = 'apps/api/src/env/env.schema.ts';
-  let schema = read(schemaPath);
-  schema = insertAt({
-    text: schema,
-    file: schemaPath,
-    anchor: "import { z } from 'zod';\n",
-    insertion: "import { AUDIT_ENV_SHAPE, checkAuditEnv } from '../audit/audit-env.js';\n",
-  });
-  schema = insertAt({
-    text: schema,
-    file: schemaPath,
-    from: 'export const EnvSchema',
-    anchor: '\n  })\n  .superRefine((values, ctx) => {\n',
-    insertion:
-      '\n    // Audit Hub connector (docs/audit/connection-guide.md): unset, it is off.\n    ...AUDIT_ENV_SHAPE,',
-    before: true,
-  });
-  schema = insertAt({
-    text: schema,
-    file: schemaPath,
-    from: 'export const EnvSchema',
-    anchor: '  .superRefine((values, ctx) => {\n',
-    insertion: '    checkAuditEnv(values, ctx);\n',
-  });
-  files.set(schemaPath, schema);
-
-  const modulePath = 'apps/api/src/app.module.ts';
-  let module = read(modulePath);
-  if (!module.includes("import { env } from './env/env.js';")) {
-    throw new Error(
-      `${modulePath}: no import of env. The integration point moved: update scripts/connector-check.mjs.`,
-    );
-  }
-  module = insertAt({
-    text: module,
-    file: modulePath,
-    anchor: "import { AuthModule } from './auth/auth.module.js';\n",
-    insertion:
-      "import { auditConfigFromEnv } from './audit/audit-env.js';\nimport { AuditModule } from './audit/audit.module.js';\n",
-    before: true,
-  });
-  module = insertAt({
-    text: module,
-    file: modulePath,
-    anchor: '    MailModule,\n',
-    insertion:
-      '    // Audit Hub connector (docs/audit/connection-guide.md); off without its\n    // variables. After PrismaModule: its forwarder stops before the pool closes.\n    AuditModule.forRoot(auditConfigFromEnv(env)),\n',
-  });
-  files.set(modulePath, module);
-
-  const specPath = 'apps/api/src/openapi/openapi.spec.ts';
-  files.set(
-    specPath,
-    insertAt({
-      text: read(specPath),
-      file: specPath,
-      anchor: 'const PUBLIC_ROUTES = new Set([\n',
-      insertion:
-        "    // Audit Hub's webhooks: signed with Audit Hub's key instead (src/audit).\n    'POST /api/audit/webhooks',\n",
-    }),
-  );
-  return files;
 }
 
 /**
@@ -290,16 +198,12 @@ function main() {
       kind,
     ]);
   const read = (/** @type {string} */ path) => readFileSync(join(work, path), 'utf8');
-  const apply = (/** @type {string} */ kind, /** @type {() => Map<string, string>} */ edits) => {
-    try {
-      for (const [path, content] of edits()) writeFileSync(join(work, path), content);
-      steps.push({ kind, name: 'integration points', ok: true });
-      return true;
-    } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
-      steps.push({ kind, name: 'integration points', ok: false });
-      return false;
-    }
+  /** `pnpm connector add` wired the API's integration points (wireProject). */
+  const wired = () => {
+    const ok = read('apps/api/src/env/env.schema.ts').includes(API_WIRING_MARK);
+    if (!ok) console.error('connector add left the API unwired: its integration points moved.');
+    steps.push({ kind: 'api', name: 'integration points', ok });
+    return ok;
   };
 
   try {
@@ -341,7 +245,7 @@ function main() {
     }
 
     // The API's routes reach the contract, and the clients' types follow it.
-    if (added.api === true && apply('api', () => wireApi(read))) {
+    if (added.api === true && wired()) {
       // The export boots the app's module graph: a valid environment.
       run('api', 'contract', 'pnpm', ['--filter', 'api', 'openapi:export'], {
         NODE_ENV: 'development',

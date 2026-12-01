@@ -26,6 +26,7 @@ import {
   add,
   adaptersOf,
   addModels,
+  insertAt,
   compareVersions,
   diff,
   EXPO_CONTRACT_FILES,
@@ -44,6 +45,8 @@ import {
   status,
   update,
   walk,
+  wireApi,
+  wireProject,
   withBackRelations,
   withoutConnector,
   writeMigration,
@@ -961,6 +964,124 @@ describe('diff', () => {
 
   test('a project without the connector is refused', () => {
     assert.throws(() => diff(project()), /has no connector \(audit-connector\.json\)/);
+  });
+});
+
+describe('insertAt', () => {
+  test('after the anchor, before it, or after the first one past `from`', () => {
+    const text = 'a\nb\nc\nb\n';
+    assert.equal(insertAt({ text, file: 'f', anchor: 'b\n', insertion: 'x\n' }), 'a\nb\nx\nc\nb\n');
+    assert.equal(
+      insertAt({ text, file: 'f', anchor: 'b\n', insertion: 'x\n', before: true }),
+      'a\nx\nb\nc\nb\n',
+    );
+    assert.equal(
+      insertAt({ text, file: 'f', anchor: 'b\n', insertion: 'x\n', from: 'c\n' }),
+      'a\nb\nc\nb\nx\n',
+    );
+  });
+
+  test('an integration point that moved is named, never guessed', () => {
+    assert.throws(
+      () => insertAt({ text: 'a\n', file: 'src/x.ts', anchor: 'b', insertion: 'x' }),
+      /^Error: src\/x\.ts: no "b"\. The integration point moved/,
+    );
+    assert.throws(
+      () => insertAt({ text: 'b\na\n', file: 'src/x.ts', anchor: 'b', insertion: 'x', from: 'a' }),
+      /^Error: src\/x\.ts: no "b" after "a"\./,
+    );
+  });
+});
+
+describe('wireApi', () => {
+  const hasApi = existsSync(join(REPO, 'apps/api/package.json'));
+
+  test(
+    "this repository's API: the connector's variables, module and webhook route",
+    { skip: !hasApi },
+    () => {
+      const files = wireApi((path) => readFileSync(join(REPO, path), 'utf8'));
+      const schema = files.get('apps/api/src/env/env.schema.ts') ?? '';
+      assert.match(
+        schema,
+        /^import \{ AUDIT_ENV_SHAPE, checkAuditEnv \} from '\.\.\/audit\/audit-env\.js';$/m,
+      );
+      assert.match(
+        schema,
+        /\.\.\.AUDIT_ENV_SHAPE,\n {2}\}\)\n {2}\.superRefine\(\(values, ctx\) => \{\n {4}checkAuditEnv\(values, ctx\);\n/,
+      );
+      const module = files.get('apps/api/src/app.module.ts') ?? '';
+      assert.match(module, /^import \{ AuditModule \} from '\.\/audit\/audit\.module\.js';$/m);
+      assert.match(
+        module,
+        /^ {4}MailModule,\n(?: {4}\/\/.*\n)* {4}AuditModule\.forRoot\(auditConfigFromEnv\(env\)\),$/m,
+      );
+      assert.match(
+        files.get('apps/api/src/openapi/openapi.spec.ts') ?? '',
+        /^ {4}'POST \/api\/audit\/webhooks',$/m,
+      );
+    },
+  );
+
+  test('an API without an anchor is refused', () => {
+    assert.throws(
+      () => wireApi(() => 'export const nothing = 1;\n'),
+      /env\.schema\.ts: no "import \{ z \} from 'zod';\\n"/,
+    );
+  });
+});
+
+describe('wireProject, as add runs it', () => {
+  const hasApi = existsSync(join(REPO, 'apps/api/package.json'));
+  const WIRED = [
+    'apps/api/src/env/env.schema.ts',
+    'apps/api/src/app.module.ts',
+    'apps/api/src/openapi/openapi.spec.ts',
+  ];
+
+  /** A project with this repository's API files where the wiring goes. */
+  function prometeoApi() {
+    const dir = project();
+    for (const file of WIRED) write(dir, file, read(REPO, file));
+    return dir;
+  }
+
+  test('add wires a project created from Prometeo, once, and says so', { skip: !hasApi }, () => {
+    const target = prometeoApi();
+    const result = add(target, 'api', { migration: false });
+    assert.deepEqual(result.wiring, { wired: WIRED });
+    assert.match(read(target, WIRED[0] ?? ''), /\.\.\.AUDIT_ENV_SHAPE,/);
+    assert.match(nextSteps(result), /^2\. Wired: apps\/api\/src\/env\/env\.schema\.ts, /m);
+    // Wired already: nothing written again.
+    const before = WIRED.map((file) => read(target, file));
+    assert.deepEqual(wireProject(target), { wired: [] });
+    assert.deepEqual(
+      WIRED.map((file) => read(target, file)),
+      before,
+    );
+  });
+
+  test('a project whose files differ: nothing edited, the steps by hand', { skip: !hasApi }, () => {
+    const target = prometeoApi();
+    const module = read(target, WIRED[1] ?? '').replace('    MailModule,\n', '');
+    write(target, WIRED[1] ?? '', module);
+    const schema = read(target, WIRED[0] ?? '');
+    const result = add(target, 'api', { migration: false });
+    assert.deepEqual(result.wiring.wired, []);
+    assert.match(result.wiring.skipped ?? '', /app\.module\.ts: no " {4}MailModule,\\n"/);
+    // All or nothing: the schema edited before the module failed is left as it was.
+    assert.equal(read(target, WIRED[0] ?? ''), schema);
+    assert.match(
+      nextSteps(result),
+      /^2\. apps\/api\/src\/env\/env\.schema\.ts: spread AUDIT_ENV_SHAPE/m,
+    );
+  });
+
+  test('add --no-wire leaves the integration points to do by hand', { skip: !hasApi }, () => {
+    const target = prometeoApi();
+    const result = add(target, 'api', { migration: false, wire: false });
+    assert.deepEqual(result.wiring, { wired: [] });
+    assert.doesNotMatch(read(target, WIRED[0] ?? ''), /AUDIT_ENV_SHAPE/);
   });
 });
 

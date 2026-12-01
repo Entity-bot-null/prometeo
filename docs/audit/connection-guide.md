@@ -130,7 +130,11 @@ It prints the remaining steps. Then, in the project: `pnpm db:migrate`.
 
 ## Wire it
 
-Four edits, the same in every project from the template:
+In a project created from Prometeo, `add` makes edits 1 to 3 itself and lists the files it
+edited: the API is wired, and `pnpm contract` gives the contract the connector's routes (`--no-wire`
+leaves them to you). It makes all of them or none: in a project whose files are not where
+Prometeo has them (one from the former templates, or one that moved them), it says so and prints
+the steps, and you make these four edits by hand:
 
 1. `src/env/env.schema.ts`: spread the connector's variables into the schema and check them
    together:

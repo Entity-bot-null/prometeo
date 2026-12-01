@@ -5,8 +5,8 @@ import type { AuditHandlers, SecurityPrompt } from './audit.ports.js';
 import { FakePushSender, MemoryStore, TEST_CONFIG, TEST_PUSH_CONFIG } from './audit.testing.js';
 import { PushService } from './push.service.js';
 
-const ANA = { id: 'user-1', role: 'member' } as const;
-const LUIS = { id: 'user-2', role: 'member' } as const;
+const ANA = { id: 'user-1', role: 'member', client: 'mobile' } as const;
+const LUIS = { id: 'user-2', role: 'member', client: 'mobile' } as const;
 const PHONE = 'ExponentPushToken[phone-of-ana-1]';
 
 /** Nest's logger, recorded: the service logs a push it could not send. */

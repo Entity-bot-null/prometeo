@@ -23,6 +23,8 @@ export interface RequestUser {
   id: string;
   /** The template's roles (common/types/request-user.ts). */
   role: 'admin' | 'member';
+  /** The client whose session minted the access token (claim cl). */
+  client: 'browser' | 'mobile';
 }
 
 /** Signed in (any role): the template's @Auth(). */

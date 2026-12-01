@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { resetForTests, setSession } from '../auth/session';
 import { member } from '../test/fixtures';
-import { failure, ok, stubFetch } from '../test/http';
+import { failure, ok, SESSION_ID, stubFetch } from '../test/http';
 import { outcomeOf, startAudit } from './audit.wiring';
 import { reportAudit } from './report';
 
@@ -34,7 +34,7 @@ async function pageHide(calls: Request[], count: number) {
 describe('the SPA connector in the app', () => {
   it("sends the page's events for the signed-in user, with the session's token, kept alive", async () => {
     const { calls } = stubFetch({ [ROUTE]: () => ok({ results: [] }) });
-    setSession({ accessToken: 'token-1', expiresIn: 900, user: member });
+    setSession({ accessToken: 'token-1', expiresIn: 900, sessionId: SESSION_ID, user: member });
     const stop = startAudit();
     reportAudit('client.navigation.return_path_rejected');
     await pageHide(calls, 1);
@@ -52,7 +52,7 @@ describe('the SPA connector in the app', () => {
   it('keeps the events when the API cannot take them now, and drops them when it refuses', async () => {
     let answer = () => failure(503, 'Unavailable');
     const { calls } = stubFetch({ [ROUTE]: () => answer() });
-    setSession({ accessToken: 'token-1', expiresIn: 900, user: member });
+    setSession({ accessToken: 'token-1', expiresIn: 900, sessionId: SESSION_ID, user: member });
     const stop = startAudit();
     reportAudit('client.navigation.return_path_rejected');
     await pageHide(calls, 1);

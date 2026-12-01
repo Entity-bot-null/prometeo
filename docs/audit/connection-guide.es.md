@@ -131,7 +131,11 @@ Imprime los pasos que faltan. Después, en el proyecto: `pnpm db:migrate`.
 
 ## Conectarlo
 
-Cuatro ediciones, las mismas en todos los proyectos creados desde la plantilla:
+En un proyecto creado desde Prometeo, `add` hace las ediciones 1 a 3 por sí mismo y lista los
+archivos que editó: la API queda conectada, y `pnpm contract` lleva al contrato las rutas del
+conector (`--no-wire` te las deja a ti). Las hace todas o ninguna: en un proyecto cuyos archivos no
+están donde Prometeo los tiene (uno de las antiguas plantillas, o uno que los movió), lo dice e
+imprime los pasos, y haces estas cuatro ediciones a mano:
 
 1. `src/env/env.schema.ts`: agrega las variables del conector al schema (con spread) y valídalas
    juntas:

@@ -33,19 +33,31 @@ untracked files, never ignored ones):
 2. each connector whose app the repository has is installed exactly as `pnpm connector add`
    installs it in a project created from Prometeo: the API's at the root (into `apps/api`, its
    models and migration into `apps/api/prisma`), the SPA's into `apps/web`, the Expo app's into
-   `apps/mobile`;
-3. the integration points the connectors' next steps name that are mechanical are wired: the API's
-   environment schema (`AUDIT_ENV_SHAPE`, `checkAuditEnv`), its module (`AuditModule.forRoot` after
-   `MailModule`), its webhook route among the contract spec's public routes; the contract exported
-   again, and the web and mobile clients' types generated from it; the web app's `zod` and the Expo
-   app's `expo-crypto` (the newest version within the app's SDK that `minimumReleaseAge` accepts);
-4. every app a connector went into must pass its own gates, with its own thresholds: its
-   `typecheck` and its `test:coverage`; with `--integration`, the API's integration suite.
+   `apps/mobile`. In such a project `add` also wires the API's mechanical integration points itself
+   (`wireProject` in `scripts/connector.mjs`): its environment schema (`AUDIT_ENV_SHAPE`,
+   `checkAuditEnv`), its module (`AuditModule.forRoot` after `MailModule`), its webhook route
+   among the contract spec's public routes; all or nothing, and in a project whose files are not
+   where Prometeo has them, the next steps say them instead;
+3. what is left that is mechanical is done: the contract exported again, and the web and mobile
+   clients' types generated from it; the web app's `zod` and the Expo app's `expo-crypto` (the
+   newest version within the app's SDK that `minimumReleaseAge` accepts);
+4. every app a connector went into must pass its own gates, with its own thresholds: its lint when
+   it has a script of its own, its `typecheck` and its `test:coverage`; with `--integration`, the
+   API's integration suite.
 
-An anchor the wiring relies on that moved fails the check and names the file: the integration point
-changed, and `scripts/connector-check.mjs` and the connection guide change with it. Its unit tests
-(`scripts/connector-check.test.mjs`, in `pnpm test:scripts`) wire this repository's own
+An anchor the wiring relies on that moved fails `add`'s wiring, and the check, naming the file: the
+integration point changed, and the wiring and the connection guide change with it. The installer's
+unit tests (`scripts/connector.test.mjs`, in `pnpm test:scripts`) wire this repository's own
 `apps/api` on every run, so such a move fails fast, long before the full check.
+
+**The connectors stay opt-in.** The product apps do not ship with a connector installed: a project
+that wants Audit Hub runs `pnpm connector add`, and this check is the guarantee that, on the
+current product apps, it installs and passes every gate. So the adapters `add` creates (`host.ts`,
+`audit.wiring.ts`, `app-catalog.ts`, the apps' `src/api/audit.ts`...) are written for Prometeo's
+product apps; in a project from the former templates, or one that moved them, they are edited by
+hand once (they are the project's code from then on, [0009](0009-distribute-connectors-as-vendored-source.md)).
+A change that edits what a connector installs bumps its version (SemVer, its `package.json`, the
+version its events carry) and says what changed in the package's `CHANGELOG.md`.
 
 The check is profile-aware: a project that dropped an app checks the connectors it still has, and
 one without the audit target has neither the connectors nor the check.
@@ -72,9 +84,9 @@ product API records the flows (below).
   - the cross browser suite (Audit Hub and a connected app in one browser) and the Expo app's
     Maestro flows of the connector.
 
-  Whether the product apps ship the connectors installed and off, as the template patches made the
-  examples do, is a product decision to take in its own ADR; this check then grows into that
-  configuration's gates.
+  The product apps do not ship the connectors installed (above): the flows a fully wired
+  connection records are added by `add` too, in a later version, and this check then runs
+  `--integration` as a gate.
 
 - We would know this was wrong if the mechanical wiring grew into a fork of the product apps'
   code. Then the integration points belong in the product apps themselves, and the check only

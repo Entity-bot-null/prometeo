@@ -1,5 +1,5 @@
+import { expect, test } from '../support/fixtures.js';
 import { registerApplication } from './support/apps.js';
-import { expect, test } from './support/fixtures.js';
 import { ingest } from './support/ingest.js';
 import { ADMIN, signIn } from './support/session.js';
 

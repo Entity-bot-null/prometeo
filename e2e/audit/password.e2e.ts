@@ -1,8 +1,8 @@
 import type { Browser } from '@playwright/test';
+import { expect, test } from '../support/fixtures.js';
 import { type Account, createAccount } from './support/accounts.js';
-import { expect, test } from './support/fixtures.js';
+import { tokenLink } from './support/links.js';
 import { deleteMessagesTo, waitForMessage, withoutMailpit } from './support/mailpit.js';
-import { tokenLink } from './support/servers.js';
 import { signIn, submitPassword } from './support/session.js';
 
 // Password recovery and change in a real browser, with the real messages

@@ -65,7 +65,7 @@ export default defineConfig({
   },
   // `vite preview` reuses server.proxy.
   preview: {
-    port: 4171,
+    port: 4273,
     strictPort: true,
     headers: clientHints,
   },

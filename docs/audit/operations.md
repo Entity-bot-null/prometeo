@@ -4,8 +4,8 @@ How to run Audit Hub (`apps/audit-api`, `apps/audit-panel`) on a development mac
 configuration, and what an operator does with it. Prometeo's generic guides apply to it too:
 [environment.md](../environment.md) (the variables both APIs share),
 [database.md](../database.md), [observability.md](../observability.md),
-[incident-response.md](../incident-response.md). Its security:
-[security.md](security.md). Connecting an application to it:
+[incident-response.md](../incident-response.md). Its runbooks:
+[incident-response.md](incident-response.md). Its security: [security.md](security.md). Connecting an application to it:
 [connection-guide.md](connection-guide.md).
 
 ## Contents
@@ -87,9 +87,9 @@ auditor and viewer the demo's applications again if they lost them).
 
 Tests: `pnpm --filter audit-api test` and `pnpm --filter audit-panel test` (unit),
 `pnpm --filter audit-api test:integration` (on `audit_test`, services up), and the browser suite,
-`pnpm test:e2e:audit` (`pnpm exec playwright test --config e2e/audit/playwright.config.ts`: the
-built API and panel on ports of their own, the API on `audit_e2e`, reseeded every run; build them
-first, and install the browser once with `pnpm exec playwright install chromium`). After a change
+`E2E_SUITES=audit pnpm test:e2e` (the `audit` project of `e2e/playwright.config.ts`: the built API
+on 3300 and the built panel on Vite's preview server on 4273, the API on `audit_e2e`, reseeded every
+run; build them first, and install the browser once with `pnpm exec playwright install chromium`). After a change
 to the API's contract: `pnpm contract` (also regenerates `openapi/audit-api.json` and the panel's
 types). After a change to a connector: `pnpm connector:check`.
 
@@ -109,9 +109,9 @@ Audit Hub's API scripts, `pnpm --filter audit-api <script>`, besides `dev`, `bui
 | `dev:totp`       | the current code of the seed's second factor (`pnpm dev:totp` at the root), or of the base32 key given as its argument                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `mail`           | the email outbox's operator commands ([Email](#email)): `mail test --to <address>` (queue a test message, wait for its delivery), `mail status [--to <address>]`, `mail retry --id <id> \| --failed [--kind <kind>]`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `audit`          | Audit Hub's integrity commands, on the database of `DATABASE_URL` (no `--` before the options): `audit status` (streams, seals, last verifications), `audit verify [--app <slug>] [--since <date>]` (exit code 1 on a failure, named by id), `audit seal`, `audit checkpoint` (prints the digest to keep outside Audit Hub), `audit retention` (the retention sweep now), `audit geoip [--ip <address>]` (the geolocation files loaded, and a lookup), `audit export --app <slug> --from <date> --to <date> [--out <file>]`, `audit verify-export --file <file>` (offline), `audit secrets:reencrypt` (after rotating `AUDIT_SECRETS_KEY`), `audit app:delete --app <slug> --confirm <slug>` (the end of a suspended application's service, [below](#privacy-requests-accounts-and-the-end-of-an-application)) |
-| `e2e:server`     | prepares `<db>_e2e` and runs the built API for Playwright (started by `pnpm test:e2e:audit`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `e2e:server`     | prepares `<db>_e2e` and runs the built API for Playwright (started by `E2E_SUITES=audit pnpm test:e2e`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
-At the root: `pnpm dev:totp`, `pnpm dev:demo` (above), `pnpm contract`, `pnpm test:e2e:audit`,
+At the root: `pnpm dev:totp`, `pnpm dev:demo` (above), `pnpm contract`, `E2E_SUITES=audit pnpm test:e2e`,
 `pnpm connector <add|status|diff|update|migration> --target <project> [--kind api|spa|expo]`
 ([connection-guide.md](connection-guide.md)) and `pnpm connector:check` (each connector against a
 temporary copy of the product apps,
@@ -197,7 +197,7 @@ messages land in spam or are refused. Then, from the API image:
 are named by id; `--to <address>` finds one address's messages); `mail retry --failed` sends failed
 messages again once the cause is fixed, each with a new validity (an outage longer than it does not
 drop them; links still start their own validity when they are sent). The runbook:
-[incident-response.md](../incident-response.md#16-email-not-delivered). To rotate the SMTP
+[incident-response.md](incident-response.md#16-email-not-delivered). To rotate the SMTP
 credentials, create the new ones at the provider, update `MAIL_SMTP_URL`, redeploy, then revoke the
 old ones; messages waiting meanwhile go out with their next attempt.
 
@@ -285,7 +285,7 @@ mounted, and restart the API. Locally, point the same variables of `apps/audit-a
 files. The log says `IP geolocation on: database built N days ago`; check what is loaded, and what
 it says of an address, with `pnpm --filter audit-api audit geoip --ip 8.8.8.8`. The gauge
 `app_geoip_database_age_days` warns past 45 days
-([runbook 27](../incident-response.md#27-ip-geolocation-database-stale)). Delete the files of
+([runbook 27](incident-response.md#27-ip-geolocation-database-stale)). Delete the files of
 earlier months.
 
 ## Web Vitals

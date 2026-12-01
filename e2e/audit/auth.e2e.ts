@@ -1,6 +1,6 @@
 import type { BrowserContext } from '@playwright/test';
+import { expect, test } from '../support/fixtures.js';
 import { createAccount } from './support/accounts.js';
-import { expect, test } from './support/fixtures.js';
 import {
   ADMIN,
   MEMBER,

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
-import { expect } from './fixtures.js';
+import { expect } from '../../support/fixtures.js';
 import { credentialsOf, type Credentials } from './ingest.js';
 import { ADMIN, nextCode, SEED_TOTP_SECRET } from './session.js';
 

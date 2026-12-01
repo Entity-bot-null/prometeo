@@ -82,9 +82,10 @@ Option 4, with option 5 kept for the optional archive.
   what a legal hold matches, and records an `erasure_runs` row. With scope `personal` the event
   itself stays, pseudonymized: an app's user id, an HMAC of the email, no label, no IP, no device.
   The legal basis (keeping security records, Art. 17(3)(b) and (e) GDPR; LFPDPPP art. 25) goes in
-  docs/security.md and in the DPIA template. The subject is then blocked in the per-person reads
-  for what occurred up to the erasure (LFPDPPP art. 24, docs/security.md). An event of before that
-  arrives later loses its satellite rows when the rules read it (`audit_erase_late(event)`).
+  docs/audit/security.md and in the DPIA template. The subject is then blocked in the per-person
+  reads for what occurred up to the erasure (LFPDPPP art. 24, docs/audit/security.md). An event of
+  before that arrives later loses its satellite rows when the rules read it
+  (`audit_erase_late(event)`).
 - **Deleting events, besides retention:** `audit_delete_events(app, erasure_run, limit)` is the only
   other function that deletes events. With scope `events` (the controller cancelled the
   subject's data) it deletes the subject's sealed events; with no erasure run, every event of a
@@ -112,7 +113,7 @@ Option 4, with option 5 kept for the optional archive.
   `audit_access`), answer an erasure request (a subject's personal data, or all their events), or
   end a suspended application's service (its whole log). Each goes through its function and is
   recorded per seal, so the verification tells it apart from tampering.
-- `roles.sql`, the guide in docs/deploy-vps.md section 5 and the restore steps in
+- `roles.sql`, the database step of Audit Hub's deployment (deploy/) and the restore steps in
   docs/disaster-recovery.md must call `audit_apply_runtime_privileges('app_runtime')` after
   granting. A restore that forgets it is caught by the boot check.
 - Whoever owns the database (the migration role, a superuser) can still disable the trigger. That

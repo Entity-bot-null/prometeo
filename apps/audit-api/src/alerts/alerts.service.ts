@@ -93,7 +93,7 @@ type Tx = Prisma.TransactionClient;
 /** An alert's row with its application's slug: what an answer is built from. */
 export type AlertRow = Prisma.AlertGetPayload<{ include: { app: { select: { slug: true } } } }>;
 
-// Alerts (docs/design/audit-hub): grouped so a burst never floods anyone (one
+// Alerts (docs/audit/design/): grouped so a burst never floods anyone (one
 // open alert per group key, partial unique index alerts_open_group_key: a
 // rule firing again adds an occurrence), notified once when created (the
 // application's webhook; email to the administrators and the application's

@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import type { ClientHints } from 'audit-contract';
-import { emailHmac } from 'audit-contract/node';
+import type { ClientHints } from '@prometeo/audit-contract';
+import { emailHmac } from '@prometeo/audit-contract/node';
 import type { Request } from 'express';
 import { AppAccessService } from '../access/app-access.service.js';
 import type { RequestUser } from '../common/types/request-user.js';
@@ -93,7 +93,7 @@ const filterNames = (filters: EventFilters) =>
 // security overview and the overview of every application. Access by
 // application is part of every query (AppAccessService): an event of another
 // application answers 404, as one that does not exist. Each read is an
-// audit_access event of Audit Hub's own (docs/design/audit-hub).
+// audit_access event of Audit Hub's own (docs/audit/design/).
 @Injectable()
 export class ExplorerService {
   constructor(

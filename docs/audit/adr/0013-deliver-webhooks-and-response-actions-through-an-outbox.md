@@ -28,8 +28,8 @@ What the template offers (checked in its code):
   up to 15 minutes. The flows that end access (password change, reset, email change) call
   `revokeSessionsLocked(tx, …)` and increment the version in the same transaction.
 - **Forcing a password change:** no such flag exists in the template.
-- **Disabling an account:** no deactivation exists either. ADR 0004 of the template names it as
-  future work.
+- **Disabling an account:** no deactivation exists either. ADR 0004 of the template (Prometeo's
+  [0006](../../adr/0006-security-version-in-access-tokens.md)) names it as future work.
 - **Push:** the backend has no push sender, and the app's push-token registration is "REQUIERE
   CONFIGURACIÓN".
 
@@ -38,9 +38,10 @@ What the template offers (checked in its code):
 1. **Call the application synchronously** when an alert or action is created. It is simple, but
    an application that is down loses the call, the admin's request waits on someone else's
    uptime, and nothing retries.
-2. **A webhook outbox in Audit Hub's database**, built like the template's mail outbox (ADR 0003):
-   written in the transaction that calls for it, claimed with a lease (`FOR UPDATE SKIP LOCKED`),
-   retried with backoff and signed when sent.
+2. **A webhook outbox in Audit Hub's database**, built like the template's mail outbox
+   ([ADR 0005](../../adr/0005-transactional-email-outbox.md)): written in the transaction that calls
+   for it, claimed with a lease (`FOR UPDATE SKIP LOCKED`), retried with backoff and signed when
+   sent.
 3. **Let the application poll** Audit Hub for actions. That needs no inbound route in the
    application, but adds latency, and every application would carry a polling worker.
 
@@ -49,7 +50,7 @@ What the template offers (checked in its code):
 Option 2. The application's side goes in the NestJS connector.
 
 - **Outbox (`webhook_deliveries`):**
-  - One worker per instance, as in ADR 0003.
+  - One worker per instance, as in [ADR 0005](../../adr/0005-transactional-email-outbox.md).
   - Backoff from 30 s doubling to 1 h, with jitter; 12 attempts; deliveries expire after 24 h.
   - A `401` from the application fails at once, and alerts: a secret mismatch is not transient.
   - Gauges `app_webhook_outbox_waiting` and `app_webhook_outbox_oldest_age_seconds`, counter
@@ -86,7 +87,8 @@ Option 2. The application's side goes in the NestJS connector.
     `security_version + 1` + the audit event, so the next request answers 401. Works out of the
     box.
   - `require_password_change` and `disable_account`: the template had neither, so its patches
-    (`examples/web/template-patch/`, prepared locally, never pushed; ADR 0010) add both, as
+    (`examples/web/template-patch/`, prepared locally, never pushed; ADR 0010, superseded by
+    [ADR 0017](0017-check-the-connectors-against-the-product-apps.md)) add both, as
     expand steps:
     - `users.disabled_at`, which sign-in, refresh and `JwtAuthGuard` refuse (sign-in answers the
       same 401 as a wrong password, so an account's state isn't disclosed);

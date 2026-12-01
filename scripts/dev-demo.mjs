@@ -7,7 +7,7 @@
 // reviewed, as an auditor would have over those weeks. Then a few attacks
 // happen now, which the detection rules turn into alerts: at once for the
 // real-time ones, within five minutes for the periodic ones
-// (docs/security.md#detection-rules).
+// (docs/audit/security.md#detection-rules).
 //
 // The applications are connected as docs/audit/connection-guide.md says: one
 // per backend and environment. The shop is one API with a web app and a
@@ -16,7 +16,7 @@
 // backend. What a device declares (a session expired, where the phone is)
 // reaches Audit Hub through its API, never directly.
 //
-//   pnpm dev:demo [--api http://127.0.0.1:3200] [--days 21] [--suffix <x>]
+//   pnpm dev:demo [--api http://127.0.0.1:3071] [--days 21] [--suffix <x>]
 //
 // Development only: it signs in with public credentials, so it refuses an API
 // that is not on this machine. A second run changes nothing else (the
@@ -47,7 +47,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DAY_MS = 86_400_000;
 const MINUTE_MS = 60_000;
 
-/** The seed's administrator and its public second factor (apps/api/src/seed/seed.ts). */
+/** The seed's administrator and its public second factor (apps/audit-api/src/seed/seed.ts). */
 const ADMIN = { email: 'admin@example.com', password: 'admin-password' };
 const SEED_TOTP_SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'; // nosemgrep: generic.secrets.security.detected-generic-secret.detected-generic-secret -- the seed's public development key
 
@@ -717,7 +717,7 @@ const MADRID = { latitude: 40.41689, longitude: -3.70379 };
 export const TRAVELLER = 4;
 
 /**
- * What happens now, past the rules' thresholds (apps/api/src/rules/rules.constants.ts):
+ * What happens now, past the rules' thresholds (apps/audit-api/src/rules/rules.constants.ts):
  * guessing one account's password, trying many accounts from one address on
  * the shop and then the back office, a refresh token used again, a sign-in
  * from a new phone, a role raised, the sales report exported again and again.
@@ -951,11 +951,11 @@ export function localApi(/** @type {string} */ value) {
   return url.origin;
 }
 
-/** The development API's address, from apps/api/.env (PORT), else its default. */
+/** The development API's address, from apps/audit-api/.env (PORT), else its default. */
 function defaultApi() {
-  const file = join(ROOT, 'apps/api/.env');
+  const file = join(ROOT, 'apps/audit-api/.env');
   const port = existsSync(file) ? parseEnv(readFileSync(file, 'utf8')).PORT : undefined;
-  return `http://127.0.0.1:${port === undefined || port === '' ? '3200' : port}`;
+  return `http://127.0.0.1:${port === undefined || port === '' ? '3071' : port}`;
 }
 
 // --- Talking to Audit Hub ------------------------------------------------------
@@ -994,7 +994,7 @@ const MAX_ASSIGNED = 32;
 
 /**
  * Lets the seed's auditor and viewer see the demo's applications, keeping
- * any they had: without one they could not sign in (docs/security.md#who-may-sign-in).
+ * any they had: without one they could not sign in (docs/audit/security.md#who-may-sign-in).
  * @param {string} api
  * @param {Record<string, string>} bearer a stepped-up administrator's
  * @param {string[]} appIds
@@ -1035,7 +1035,7 @@ async function signIn(/** @type {string} */ api) {
   });
   if (started.status !== 200 || started.data?.mfa !== 'verify') {
     throw new Error(
-      `Could not sign in as ${ADMIN.email} (${String(started.status)} ${started.message ?? ''}): run \`pnpm db:seed\` first.`,
+      `Could not sign in as ${ADMIN.email} (${String(started.status)} ${started.message ?? ''}): run \`pnpm --filter audit-api db:seed\` first.`,
     );
   }
   // A code is taken once: if this one was just used (someone signed in), the next one.
@@ -1229,7 +1229,9 @@ async function main() {
 
   const ready = await call(api, '/api/health/ready').catch(() => undefined);
   if (ready?.status !== 200)
-    throw new Error(`Audit Hub does not answer at ${api}: start it with \`pnpm dev\`.`);
+    throw new Error(
+      `Audit Hub does not answer at ${api}: start it with \`pnpm --filter audit-api dev\`.`,
+    );
 
   const bearer = { Authorization: `Bearer ${await stepUp(api, await signIn(api))}` };
   const existing = await call(api, '/api/connected-apps', { headers: bearer });
@@ -1378,7 +1380,7 @@ async function main() {
   console.log(
     [
       '',
-      'Open Audit Hub (pnpm dev: http://localhost:5273) as admin@example.com:',
+      'Open Audit Hub (its panel, pnpm --filter audit-panel dev: http://localhost:5171) as admin@example.com:',
       '  Overview  the three applications and their heartbeats; staging is silent, with a gap',
       '  Events    weeks of activity; filter by application, client (web, iOS, Android), action',
       '  Security  failed sign-ins by day, the addresses behind them',

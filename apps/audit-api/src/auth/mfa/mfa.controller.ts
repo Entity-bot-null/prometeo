@@ -39,7 +39,7 @@ import {
 import { MFA_RATE_LIMIT } from './mfa.constants.js';
 import { MfaService } from './mfa.service.js';
 
-// The second factor's step of a sign-in (docs/adr/0012): under /api/auth, where
+// The second factor's step of a sign-in (docs/audit/adr/0012): under /api/auth, where
 // the web app sends no access token and the refresh cookie travels. The
 // challenge token from sign-in (or from a confirmed sign-up or invitation) is
 // the credential; the session starts here.
@@ -54,7 +54,7 @@ export class MfaController {
   @ApiOperation({
     summary: 'Finish signing in with a code from the authenticator app, or a recovery code',
     description:
-      "Starts the session like the template's sign-in did (refresh cookie, access token). A recovery code works once and sends a notice by email. 401: the code is wrong or used (5 attempts per challenge), or the challenge expired or was used: sign in again. 403: the account may no longer use the panel (docs/security.md#who-may-sign-in).",
+      "Starts the session like the template's sign-in did (refresh cookie, access token). A recovery code works once and sends a notice by email. 401: the code is wrong or used (5 attempts per challenge), or the challenge expired or was used: sign in again. 403: the account may no longer use the panel (docs/audit/security.md#who-may-sign-in).",
   })
   @ZodBody(MfaVerifySchema)
   @ApiData(AuthSessionSchema)
@@ -97,7 +97,7 @@ export class MfaController {
   @ApiOperation({
     summary: 'Confirm the new second factor with a code: the session starts',
     description:
-      'Answers the session and ten recovery codes, shown this once. 401: the code is wrong (5 attempts per challenge) or the challenge expired. 403: the account may not use the panel (docs/security.md#who-may-sign-in): nothing is set up, and no session starts. 409: start the set-up again.',
+      'Answers the session and ten recovery codes, shown this once. 401: the code is wrong (5 attempts per challenge) or the challenge expired. 403: the account may not use the panel (docs/audit/security.md#who-may-sign-in): nothing is set up, and no session starts. 409: start the set-up again.',
   })
   @ZodBody(MfaEnrollConfirmSchema)
   @ApiData(EnrolledSessionSchema)

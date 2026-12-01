@@ -110,7 +110,7 @@ function SecurityOf({ apps }: { apps: VisibleApp[] }) {
                 />
               ) : (
                 <p className="muted">
-                  Countries need the IP geolocation files (docs/deploy-vps.md#ip-geolocation).
+                  Countries need the IP geolocation files (docs/audit/operations.md#ip-geolocation).
                 </p>
               )}
             </div>

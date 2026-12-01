@@ -1,6 +1,6 @@
 /* Minimal, framework-free base styles. Replace with the project's design
-   system (docs/architecture.md#web). Colors are custom properties, light and
-   dark (docs/adr/0014): the admin pages and their charts use them only. */
+   system. Colors are custom properties, light and dark
+   (docs/audit/adr/0014): the admin pages and their charts use them only. */
 :root {
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
@@ -248,7 +248,7 @@ h1[tabindex='-1']:focus {
   gap: 1rem;
 }
 
-/* The admin pages (docs/adr/0014). */
+/* The admin pages (docs/audit/adr/0014). */
 .muted {
   color: var(--muted);
 }

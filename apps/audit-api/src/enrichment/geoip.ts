@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { type AsnResponse, type CityResponse, Reader } from 'mmdb-lib';
 
-// IP geolocation from local .mmdb files (docs/adr/0011): optional, off unless
+// IP geolocation from local .mmdb files (docs/audit/adr/0011): optional, off unless
 // GEOIP_CITY_DB_PATH or GEOIP_ASN_DB_PATH is set. Users' IPs never leave Audit
 // Hub for a lookup. The recommended data is DB-IP Lite (CC BY 4.0, attribution
 // "IP Geolocation by DB-IP"); any .mmdb with the GeoLite2 fields works.
@@ -84,7 +84,7 @@ export class MmdbGeoIpReader implements GeoIpReader {
 /**
  * The reader for the configured files. A path that is set but unreadable, or
  * not an .mmdb, fails the boot: asking for a feature without what it needs is
- * a configuration error (docs/adr/0011).
+ * a configuration error (docs/audit/adr/0011).
  */
 export function geoIpReaderFromFiles(paths: { city?: string; asn?: string }): GeoIpReader {
   if (paths.city === undefined && paths.asn === undefined) return NO_GEOIP;
@@ -105,7 +105,7 @@ export function geoIpReaderFromFiles(paths: { city?: string; asn?: string }): Ge
 /**
  * The hosting and VPN networks the operator lists (GEOIP_HOSTING_ASNS_PATH):
  * one ASN per line, "AS" prefix optional, "#" starts a comment. Unset: the
- * hosting rule stays off (no permissive dataset exists, docs/adr/0011).
+ * hosting rule stays off (no permissive dataset exists, docs/audit/adr/0011).
  */
 export function hostingAsnsFromFile(path: string | undefined): ReadonlySet<number> {
   if (path === undefined) return new Set();

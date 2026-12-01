@@ -1,7 +1,7 @@
 import { createHash, hkdfSync } from 'node:crypto';
 import { env } from '../env/env.js';
 
-// The keys that sign seals and checkpoints (docs/adr/0008): AUDIT_INTEGRITY_KEY
+// The keys that sign seals and checkpoints (docs/audit/adr/0008): AUDIT_INTEGRITY_KEY
 // signs and verifies, AUDIT_INTEGRITY_KEY_PREVIOUS only verifies. They never
 // live in the database: whoever can edit the tables cannot re-sign them.
 

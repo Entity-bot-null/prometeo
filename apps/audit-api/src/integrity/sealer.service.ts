@@ -24,7 +24,7 @@ import {
 /**
  * How far behind now a window may end: ingest transactions are bounded to
  * 15 s (the trigger refuses any other), so nothing can still commit into a
- * window that ended 2 minutes ago (docs/adr/0008).
+ * window that ended 2 minutes ago (docs/audit/adr/0008).
  */
 export const SEAL_HORIZON_MS = 2 * 60_000;
 /** Events per seal at most: bounds the leaves row and one transaction's work. */
@@ -45,7 +45,7 @@ interface LastSeal {
 
 // Seals every stream (application, category) in time windows, as a chain of
 // hashes signed with AUDIT_INTEGRITY_KEY, and signs a daily checkpoint of
-// every stream's head (IntegrityJobsService schedules it; docs/adr/0008).
+// every stream's head (IntegrityJobsService schedules it; docs/audit/adr/0008).
 // Each stream is sealed under a transaction-level advisory lock, so instances
 // never seal one twice.
 @Injectable()

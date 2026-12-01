@@ -1,9 +1,9 @@
-import type { AuditEvent } from 'audit-contract';
+import type { AuditEvent } from '@prometeo/audit-contract';
 import type { IpScope } from '../enrichment/ip.js';
 
 // The ingest-time risk score (0–100): what is known when the event arrives.
 // Rules that need history (a new device, impossible travel) raise alerts
-// instead; the stored event never changes (docs/adr/0007).
+// instead; the stored event never changes (docs/audit/adr/0007).
 
 const SEVERITY_WEIGHT: Record<string, number> = {
   info: 0,

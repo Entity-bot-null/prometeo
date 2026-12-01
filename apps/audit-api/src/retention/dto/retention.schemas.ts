@@ -1,4 +1,4 @@
-import { ID_PATTERN, RESOURCE_TYPE_PATTERN } from 'audit-contract';
+import { ID_PATTERN, RESOURCE_TYPE_PATTERN } from '@prometeo/audit-contract';
 import { z } from 'zod';
 
 export const RETENTION_CLASS_VALUES = [

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import type { AuditEvent, CatalogDocument } from 'audit-contract';
-import { emailHmac, secretKey } from 'audit-contract/node';
+import type { AuditEvent, CatalogDocument } from '@prometeo/audit-contract';
+import { emailHmac, secretKey } from '@prometeo/audit-contract/node';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestApp, resetDatabase, type TestApp } from '../../test/app.js';

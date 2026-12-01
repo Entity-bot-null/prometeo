@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 
-// Every session passed a second factor (docs/adr/0012): its tokens say so.
+// Every session passed a second factor (docs/audit/adr/0012): its tokens say so.
 const MFA = { mfa: true, amr: ['pwd', 'otp'] };
 const env = vi.hoisted(() => ({
   JWT_ACCESS_SECRET: 'spec-only-current-secret-'.padEnd(64, '0'),
@@ -45,7 +45,7 @@ afterEach(() => {
 });
 
 describe('JwtAuthGuard', () => {
-  it('refuses a token that does not say a second factor was passed (docs/adr/0012)', async () => {
+  it('refuses a token that does not say a second factor was passed (docs/audit/adr/0012)', async () => {
     const withoutMfa = await jwt.signAsync({ sub: USER_ID, role: 'admin', sv: 0 });
     await expect(guard.canActivate(contextWith(`Bearer ${withoutMfa}`).context)).rejects.toThrow(
       UnauthorizedException,

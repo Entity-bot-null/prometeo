@@ -285,7 +285,7 @@ describe('InvitationsService.accept', () => {
   it('creates the account with the invitation role under its lock, then asks for its second factor', async () => {
     const { service, tx, challenges, calls, challenge } = setup();
     const result = await service.accept(TOKEN, 'Ada Lovelace', GOOD, NOW);
-    // No session before a second factor is set up (docs/adr/0012).
+    // No session before a second factor is set up (docs/audit/adr/0012).
     expect(calls).toEqual([
       'lock address',
       'lock invitation',

@@ -1,5 +1,5 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { emailHmac } from 'audit-contract/node';
+import { emailHmac } from '@prometeo/audit-contract/node';
 import type { Request } from 'express';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppAccessService } from '../access/app-access.service.js';

@@ -11,7 +11,7 @@ import {
   HeartbeatSchema,
   SIGNATURE_HEADERS,
   SUPPORTED_CONTRACT_VERSIONS,
-} from 'audit-contract';
+} from '@prometeo/audit-contract';
 import type { Response } from 'express';
 import type { z } from 'zod';
 import { ApiData, ApiErrors, ZodBody } from '../common/openapi/index.js';
@@ -32,10 +32,10 @@ function checkContractVersion(version: number, res: Response): void {
   );
 }
 
-// The ingestion API (docs/design/audit-hub/contract.md): connected
+// The ingestion API (docs/audit/design/contract.md): connected
 // applications' APIs, never people. Public in the bearer sense (no @Auth(),
 // listed in openapi.spec.ts with its reason) and protected by a signature
-// instead (docs/adr/0006).
+// instead (docs/audit/adr/0006).
 @ApiTags('ingest')
 @Controller('ingest')
 @AppSignature()

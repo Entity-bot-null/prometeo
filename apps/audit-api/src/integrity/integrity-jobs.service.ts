@@ -15,7 +15,7 @@ const DAY_MS = 86_400_000;
 /** A full verification every this many days; incremental runs in between. */
 const FULL_EVERY_DAYS = 7;
 
-// The daily integrity jobs (docs/adr/0008): verify what was sealed since the
+// The daily integrity jobs (docs/audit/adr/0008): verify what was sealed since the
 // last passed verification (everything once a week), then sign a checkpoint
 // of every stream's head. They run when a day has passed since the last
 // successful verification (JobRunsService.due, checked every hour). Each run

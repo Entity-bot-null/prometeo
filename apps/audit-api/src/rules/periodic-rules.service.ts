@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { AlertsService, type RaiseAlert } from '../alerts/alerts.service.js';
 import { RuleSettingsService } from '../alerts/rule-settings.service.js';
-import type { Tag } from 'audit-contract';
+import type { Tag } from '@prometeo/audit-contract';
 import { errorSummary } from '../common/logging/error-summary.js';
 import { SYSTEM_APP_ID } from '../connected-apps/connected-apps.service.js';
 import { hubActionsTagged } from '../hub-audit/hub-actions.js';
@@ -61,7 +61,7 @@ interface FailureThresholds {
   multiAppFailures: number;
 }
 
-// The rules over a window of events (docs/security.md#detection-rules), every
+// The rules over a window of events (docs/audit/security.md#detection-rules), every
 // 5 minutes on the last 15: brute force against an account or from an IP,
 // credential stuffing, bulk exports, deletions and reads, one session used by
 // several accounts, one IP failing against several applications. A group

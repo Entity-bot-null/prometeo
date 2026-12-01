@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test } from './support/fixtures.js';
+import { expect, test } from '../support/fixtures.js';
+import { tokenLink } from './support/links.js';
 import { deleteMessagesTo, waitForMessage, withoutMailpit } from './support/mailpit.js';
 // ADMIN: the development administrator created by the API seed.
 import { ADMIN, setUpSecondFactor, signIn } from './support/session.js';
@@ -8,7 +9,6 @@ import { ADMIN, setUpSecondFactor, signIn } from './support/session.js';
 // administrator invites, the person accepts with their own name and password.
 
 const PASSWORD = 'quiet orchard compass 42';
-const ACCEPT_LINK = /http:\/\/localhost:4273\/accept-invitation#token=[A-Za-z0-9_-]{43}/;
 const addresses: string[] = [];
 
 test.afterEach(async () => {
@@ -38,7 +38,9 @@ test.describe('with email', () => {
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/sign-in$/);
 
-    const link = ACCEPT_LINK.exec(await waitForMessage(email, 'You are invited to App'))?.[0];
+    const link = tokenLink('/accept-invitation').exec(
+      await waitForMessage(email, 'You are invited to App'),
+    )?.[0];
     expect(link, 'the invitation link in the message').toBeDefined();
     await page.goto(link ?? '');
     await expect(page.getByRole('heading', { name: 'Accept your invitation' })).toBeVisible();

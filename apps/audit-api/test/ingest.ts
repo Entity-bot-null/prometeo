@@ -1,7 +1,12 @@
 import type { Server } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
-import { type AuditEvent, type CatalogDocument, canonicalQuery, uuidv7 } from 'audit-contract';
-import { nodeRandomFill, secretKey, signRequest } from 'audit-contract/node';
+import {
+  type AuditEvent,
+  type CatalogDocument,
+  canonicalQuery,
+  uuidv7,
+} from '@prometeo/audit-contract';
+import { nodeRandomFill, secretKey, signRequest } from '@prometeo/audit-contract/node';
 import request from 'supertest';
 import { ConnectedAppsService } from '../src/connected-apps/connected-apps.service.js';
 

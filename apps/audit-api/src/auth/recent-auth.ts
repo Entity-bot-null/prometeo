@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ApiResponse } from '@nestjs/swagger';
-import { SIGNATURE_HEADERS } from 'audit-contract';
+import { SIGNATURE_HEADERS } from '@prometeo/audit-contract';
 import type { Request, Response } from 'express';
 import { errorResponse } from '../common/openapi/api.decorators.js';
 
@@ -20,7 +20,7 @@ export const RECENT_AUTH_MAX_AGE_SEC = 300;
 export const REAUTHENTICATION_REQUIRED = 'reauthentication_required';
 
 /**
- * Recent authentication for a sensitive action (docs/adr/0012): the access
+ * Recent authentication for a sensitive action (docs/audit/adr/0012): the access
  * token must come from a step-up (POST /api/account/step-up) at most
  * `maxAgeSec` ago. Else 403 with `Audit-Error: reauthentication_required`.
  * Goes on a handler of an @Auth() controller: its guard runs after them.

@@ -23,7 +23,7 @@ const NONE: Errors = { name: null, slug: null, environment: null, webhookUrl: nu
 
 // Registers an application (an environment of a project): the answer holds
 // its signing key and pseudonymization key, shown this once
-// (docs/design/audit-hub/contract.md). Needs a step-up.
+// (docs/audit/design/contract.md). Needs a step-up.
 export function AppNewPage() {
   const navigate = useNavigate();
   const stepUp = useStepUp();

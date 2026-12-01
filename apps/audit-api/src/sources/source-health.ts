@@ -1,5 +1,5 @@
 // The state of an application's event source, from what Audit Hub knows of it
-// (docs/security.md#source-health): its connector's heartbeats (and the queue
+// (docs/audit/security.md#the-rules): its connector's heartbeats (and the queue
 // they report) and the events it received. Pure: the health rules and the
 // SOC view share it.
 //

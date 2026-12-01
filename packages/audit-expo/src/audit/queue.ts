@@ -1,7 +1,7 @@
 import type { AuditQueue, MetaKey, QueuedRow, SqlDatabase } from './audit.ports';
 
 // The device's events waiting to be sent, in their own SQLite file
-// (docs/MOBILE_ARCHITECTURE.md#offline): one row per event, of one user, kept
+// (docs/mobile-architecture.md#offline): one row per event, of one user, kept
 // until the API answers for it, the user signs out, or the queue is full.
 // The schema is the connector's: `pnpm connector update` brings its
 // migrations, numbered by PRAGMA user_version.

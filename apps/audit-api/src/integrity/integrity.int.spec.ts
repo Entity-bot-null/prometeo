@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { Logger } from '@nestjs/common';
+import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestApp, resetDatabase, type TestApp } from '../../test/app.js';
+import { testDatabaseUrl } from '../../test/db-url.js';
 import {
   batch,
   publishCatalog,
@@ -24,8 +27,8 @@ const MINUTE_MS = 60_000;
 const DAY_MS = 86_400_000;
 const ADMIN = '0199e0b1-0000-7000-8000-00000000000a';
 
-// The audit log's guarantees against the real database (docs/adr/0007,
-// docs/adr/0008): the API's role cannot change it, the owner cannot either,
+// The audit log's guarantees against the real database (docs/audit/adr/0007,
+// docs/audit/adr/0008): the API's role cannot change it, the owner cannot either,
 // only retention and erasure delete (inside the database, within their
 // rules), and a verification names whatever changed behind their back.
 // The suite plays the attacker with what only a superuser has:
@@ -125,6 +128,40 @@ describe('audit log integrity (integration)', () => {
           SELECT has_table_privilege(current_user, 'audit_events', 'UPDATE') AS "mutable"`,
       );
       expect(own?.mutable).toBe(false);
+    });
+
+    it('keeps the migration history to its owner: the runtime role can neither read nor change it', async () => {
+      // As a deployment's default privileges leave it (deploy/audit-vps/db-init.sh):
+      // every right on the table the migrator created, then the migration.
+      await t.prisma.$executeRaw`GRANT ALL ON TABLE "_prisma_migrations" TO app_runtime`;
+      const migration = readFileSync(
+        new URL(
+          '../../prisma/migrations/20261201140000_keep_migration_history_to_its_owner/migration.sql',
+          import.meta.url,
+        ),
+        'utf8',
+      );
+      const db = new pg.Client({ connectionString: testDatabaseUrl() });
+      await db.connect();
+      try {
+        await db.query(migration);
+      } finally {
+        await db.end();
+      }
+      const [rights] = await t.prisma.$queryRaw<
+        { select: boolean; insert: boolean; update: boolean; delete: boolean }[]
+      >`
+        SELECT has_table_privilege('app_runtime', '_prisma_migrations', 'SELECT') AS "select",
+               has_table_privilege('app_runtime', '_prisma_migrations', 'INSERT') AS "insert",
+               has_table_privilege('app_runtime', '_prisma_migrations', 'UPDATE') AS "update",
+               has_table_privilege('app_runtime', '_prisma_migrations', 'DELETE') AS "delete"`;
+      expect(rights).toEqual({ select: false, insert: false, update: false, delete: false });
+      await expect(
+        asRuntime(
+          (tx) =>
+            tx.$executeRaw`UPDATE "_prisma_migrations" SET "checksum" = "checksum" WHERE false`,
+        ),
+      ).rejects.toThrow(/permission denied/);
     });
 
     it("refuses the tables' owner too: the trigger stands whatever the grants", async () => {

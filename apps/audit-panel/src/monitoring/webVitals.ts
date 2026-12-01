@@ -1,6 +1,6 @@
 import { type RuntimeConfig, runtimeConfig } from './runtimeConfig';
 
-// Real-user Web Vitals (docs/observability.md#web-vitals): LCP, INP, CLS, FCP
+// Real-user Web Vitals (docs/audit/operations.md#web-vitals): LCP, INP, CLS, FCP
 // and TTFB of this page load, measured in the browser by the web-vitals
 // library and reported to the API, which records them as metrics. Started
 // after the first render, never in its way: this module and the library are

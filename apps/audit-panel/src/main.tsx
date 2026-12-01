@@ -17,7 +17,7 @@ createRoot(container).render(
 );
 
 // After the first render, never in its way, from chunks of their own
-// (docs/observability.md#web-vitals).
+// (docs/audit/operations.md#web-vitals).
 import('./monitoring/webVitals')
   .then((webVitals) => webVitals.startWebVitals())
   .catch((error: unknown) => {

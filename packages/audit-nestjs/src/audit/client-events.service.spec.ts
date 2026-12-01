@@ -22,7 +22,7 @@ const NOW = Date.UTC(2026, 9, 15, 12, 0, 0);
 let now = NOW;
 const clock = () => now;
 
-const USER: RequestUser = { id: 'user-1', role: 'member' };
+const USER: RequestUser = { id: 'user-1', role: 'member', client: 'mobile' };
 const USER_AGENT = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)';
 
 /** An Express request as the API hands it over, with the headers given. */
@@ -225,7 +225,7 @@ describe('ClientEventsService', () => {
     [
       'a user id the contract refuses',
       {},
-      { id: 'someone@example.com', role: 'member' },
+      { id: 'someone@example.com', role: 'member', client: 'mobile' },
       'schema_invalid',
     ],
     [

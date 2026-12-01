@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import type { AuditEvent, CatalogDocument } from 'audit-contract';
+import type { AuditEvent, CatalogDocument } from '@prometeo/audit-contract';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestApp, resetDatabase, type TestApp } from '../../test/app.js';
@@ -78,7 +78,7 @@ function rulesCatalog(): CatalogDocument {
 }
 
 // The rules, alerts, webhooks and response actions against the real
-// database and a real HTTP endpoint for the application (docs/adr/0013).
+// database and a real HTTP endpoint for the application (docs/audit/adr/0013).
 describe('rules, alerts, webhooks and response actions (integration)', () => {
   let t: TestApp;
   let receiver: WebhookReceiver;

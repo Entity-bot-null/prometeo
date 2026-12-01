@@ -1,12 +1,12 @@
+import { expect, test } from '../support/fixtures.js';
 import { registerApplication } from './support/apps.js';
-import { expect, test } from './support/fixtures.js';
 import { ingest } from './support/ingest.js';
 import { ADMIN, signIn } from './support/session.js';
 
 // The admin pages in a real browser, through the real ingestion: an
 // administrator registers an application (after a step-up), the application
 // sends its audit log, and the explorer shows it. Values from events are
-// text, never markup (docs/adr/0014): the payloads below must show as typed
+// text, never markup (docs/audit/adr/0014): the payloads below must show as typed
 // and run nothing.
 
 const PAYLOADS = [

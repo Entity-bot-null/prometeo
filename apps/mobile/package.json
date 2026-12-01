@@ -16,6 +16,9 @@
     "ios": "expo run:ios",
     "prebuild": "expo prebuild --clean",
     "typecheck": "node scripts/api-types.mjs --check && pnpm types:generate && tsc --noEmit",
+    "generate": "expo customize tsconfig.json",
+    "lint": "eslint . --max-warnings=0",
+    "lint:fix": "eslint . --fix",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
@@ -24,7 +27,8 @@
     "expo:doctor": "node scripts/expo-doctor.mjs",
     "api:types": "node scripts/api-types.mjs",
     "build": "expo export --platform android --platform ios --output-dir dist",
-    "bundle:check": "node scripts/check-bundle-size.mjs"
+    "bundle:check": "node scripts/check-bundle-size.mjs",
+    "perf:check": "node scripts/check-bundle-size.mjs"
   },
   "dependencies": {
     "@expo/metro-runtime": "~58.0.17",
@@ -60,11 +64,13 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@prometeo/eslint-config": "workspace:*",
     "@react-native/jest-preset": "^0.88.1",
     "@testing-library/react-native": "^14.1.0",
     "@types/jest": "30.0.0",
     "@types/node": "^24.19.2",
     "@types/react": "~19.3.0",
+    "eslint": "^9.39.5",
     "eslint-config-expo": "~58.0.4",
     "expo-doctor": "^1.21.6",
     "jest": "~30.5.2",

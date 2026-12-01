@@ -1,6 +1,6 @@
 import { canonicalJson, type JsonValue } from './canonical-json.js';
 
-// What an event's content hash covers (docs/adr/0008): every column Audit Hub
+// What an event's content hash covers (docs/audit/adr/0008): every column Audit Hub
 // stores for it, in one canonical document. The verifier rebuilds this
 // document from the database columns, never from the original request, so a
 // changed column, wherever it is, changes the hash. A field added to the

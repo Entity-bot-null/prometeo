@@ -346,7 +346,7 @@ describe('EventDetailPage', () => {
   });
 });
 
-// docs/adr/0014: every value of an event is text. Markup, template syntax,
+// docs/audit/adr/0014: every value of an event is text. Markup, template syntax,
 // attribute breakouts and javascript: URLs come back as the characters they
 // are, never as elements, handlers or links.
 describe('EventDetailPage, hostile values', () => {

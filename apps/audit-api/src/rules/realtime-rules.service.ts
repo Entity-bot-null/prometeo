@@ -60,10 +60,10 @@ export interface RuleEvent {
 
 type Tx = Prisma.TransactionClient;
 
-// The rules that run on every event (docs/security.md#detection-rules), in
+// The rules that run on every event (docs/audit/security.md#detection-rules), in
 // order, behind a cursor: (recorded_at, id) of the last event read. Events
 // newer than 20 s are left for the next pass, since an ingest transaction
-// may still commit with a recorded_at up to 15 s old (docs/adr/0008): none is
+// may still commit with a recorded_at up to 15 s old (docs/audit/adr/0008): none is
 // ever skipped. One instance at a time (an advisory lock), one transaction
 // per batch: the cursor moves with the alerts, webhooks and erasures the
 // batch caused, or not at all.
@@ -335,7 +335,7 @@ export class RealtimeRulesService implements OnApplicationBootstrap, OnModuleDes
         eventPks: [event.id],
         at: event.recordedAt,
       });
-      // "Was it you?": the application asks its user (docs/adr/0013).
+      // "Was it you?": the application asks its user (docs/audit/adr/0013).
       await this.webhooks.toApp(
         {
           appId: event.appId,

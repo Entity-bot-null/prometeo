@@ -63,7 +63,7 @@ describe('Auth (integration)', () => {
       .post('/api/auth/sign-in')
       .send({ email: '  User@Example.com ', password: TEST_PASSWORD })
       .expect(200);
-    // The password alone starts no session (docs/adr/0012).
+    // The password alone starts no session (docs/audit/adr/0012).
     expect(challenge.body).toMatchObject({
       data: { mfa: 'verify', expiresIn: 300 },
       message: 'Second factor required',

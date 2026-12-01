@@ -28,7 +28,7 @@ interface SampledFailure {
 }
 
 // The rules over the sources' state and the log's integrity
-// (docs/security.md#detection-rules), every minute, one instance at a time
+// (docs/audit/security.md#detection-rules), every minute, one instance at a time
 // (an advisory lock): a source disconnected (no heartbeat within its
 // application's timeout, after one was seen), delayed (its oldest queued
 // event older than the threshold), refusing events (rejections in 15

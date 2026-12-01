@@ -2,7 +2,7 @@ import { Global, Logger, Module } from '@nestjs/common';
 import { env } from '../../env/env.js';
 import { SecretBox, secretBoxFromConfig } from './secret-box.js';
 
-// One SecretBox for the whole API, from AUDIT_SECRETS_KEY (docs/adr/0006).
+// One SecretBox for the whole API, from AUDIT_SECRETS_KEY (docs/audit/adr/0006).
 @Global()
 @Module({
   providers: [

@@ -17,7 +17,7 @@ import {
   ErasureResultSchema,
   ID_PATTERN,
   RESOURCE_TYPE_PATTERN,
-} from 'audit-contract';
+} from '@prometeo/audit-contract';
 import type { Request } from 'express';
 import type { z } from 'zod';
 import { Auth, RequireRoles } from '../auth/auth.decorator.js';
@@ -47,7 +47,7 @@ const subjectOf = (value: string) => {
   return value;
 };
 
-// The audit log as the admin pages read it (docs/design/audit-hub): the
+// The audit log as the admin pages read it (docs/audit/design/): the
 // applications the caller may see only (an event of another answers 404);
 // every read is an audit_access event of Audit Hub's own.
 @ApiTags('explorer')

@@ -1,7 +1,7 @@
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { parseSignatureHeader } from 'audit-contract';
-import { bodyDigest, secretKey, verifySignature } from 'audit-contract/node';
+import { parseSignatureHeader } from '@prometeo/audit-contract';
+import { bodyDigest, secretKey, verifySignature } from '@prometeo/audit-contract/node';
 
 // An application's webhook route, as the suites need one: a local HTTP server
 // that records every delivery, checks its signature with the application's

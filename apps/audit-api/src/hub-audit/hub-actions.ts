@@ -1,6 +1,6 @@
-import type { ActionSpec, HubCategory, Tag } from 'audit-contract';
+import type { ActionSpec, HubCategory, Tag } from '@prometeo/audit-contract';
 
-// Audit Hub's own actions (docs/design/audit-hub): what its people do (sign
+// Audit Hub's own actions (docs/audit/design/): what its people do (sign
 // in, change settings, act on alerts) and what they look at (searches,
 // details, exports: audit_access, its own stream and integrity chain). They
 // are events of the system application, with no sequence and no published

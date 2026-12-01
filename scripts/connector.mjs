@@ -1,11 +1,19 @@
 // `pnpm connector`: installs an Audit Hub connector into a project created
-// from the templates, as source (docs/adr/0009), and keeps it up to date.
+// from Prometeo (or from the former web and app templates), as source
+// (docs/audit/adr/0009), and keeps it up to date.
 //
-//   pnpm connector add    --target <project> [--kind api|expo|spa]
-//   pnpm connector status --target <project> [--check]
-//   pnpm connector diff   --target <project>
-//   pnpm connector update --target <project>
+//   pnpm connector add    --target <project> [--kind api|spa|expo]
+//   pnpm connector status --target <project> [--kind api|spa|expo] [--check]
+//   pnpm connector diff   --target <project> [--kind api|spa|expo]
+//   pnpm connector update --target <project> [--kind api|spa|expo]
 //   pnpm connector migration --target <project>
+//
+// The API's connector goes to the project's root (it writes into apps/api);
+// the SPA's and the Expo app's each go to their app's directory, with a
+// manifest of their own. A project created from Prometeo may be named by its
+// root for every kind: --kind spa finds apps/web there, --kind expo
+// apps/mobile (resolveTarget). Any other directory is the app itself, such
+// as a project from the former app template, its Expo app at the root.
 //
 // `add` copies the connector and the contract it is built on, creates the
 // project's adapters once (for the API host.ts, audit.wiring.ts,
@@ -86,12 +94,14 @@ export const SPA_CONTRACT_FILES = EXPO_CONTRACT_FILES.filter(
  *   their .js extension, and an index of the contract files it got.
  * @property {boolean} [jestSpecs] Specs run under Jest (Expo): without their vitest import.
  * @property {string} [schema]   The project's Prisma schema, from its root.
+ * @property {string} [app]      Where the app is in a project created from Prometeo, when the
+ *   connector installs into the app's directory rather than the project's root.
  */
 
 /** @type {Record<string, Kind>} */
 export const KINDS = {
   api: {
-    connector: 'audit-nestjs',
+    connector: '@prometeo/audit-nestjs',
     packageDir: 'packages/audit-nestjs',
     source: 'src/audit',
     target: 'apps/api/src/audit',
@@ -102,7 +112,7 @@ export const KINDS = {
     schema: 'apps/api/prisma/schema.prisma',
   },
   expo: {
-    connector: 'audit-expo',
+    connector: '@prometeo/audit-expo',
     packageDir: 'packages/audit-expo',
     source: 'src/audit',
     target: 'src/lib/audit',
@@ -113,11 +123,15 @@ export const KINDS = {
     contractFiles: EXPO_CONTRACT_FILES,
     extensionless: true,
     jestSpecs: true,
+    // Installed into the Expo app's own directory (--target <project>/apps/mobile),
+    // with a manifest of its own; at the root of a project from the former
+    // app template, whose Expo app is there.
+    app: 'apps/mobile',
   },
   // Installed into the web app's own directory (--target <project>/apps/web),
   // with a manifest of its own: a project has its API's connector at its root.
   spa: {
-    connector: 'audit-web',
+    connector: '@prometeo/audit-web',
     packageDir: 'packages/audit-web',
     source: 'src/audit',
     target: 'src/audit',
@@ -127,8 +141,22 @@ export const KINDS = {
     contractTarget: 'src/audit/contract',
     contractFiles: SPA_CONTRACT_FILES,
     extensionless: true,
+    app: 'apps/web',
   },
 };
+
+/**
+ * The directory a kind installs into, from the directory named: for a kind
+ * installed into its app (spa, expo), the app's directory when `target` is
+ * the root of a project created from Prometeo (it has <app>/package.json);
+ * otherwise `target` itself, the app or the project as given.
+ */
+export function resolveTarget(/** @type {string} */ target, /** @type {string} */ kindName) {
+  const app = KINDS[kindName]?.app;
+  return app !== undefined && existsSync(join(target, app, 'package.json'))
+    ? join(target, app)
+    : target;
+}
 
 /**
  * @typedef {object} Manifest
@@ -451,11 +479,127 @@ export function migration(
   return path;
 }
 
+/**
+ * `text` with `insertion` put right after (or before) the first `anchor`
+ * found from `from` on; an anchor that is not there is an integration point
+ * that moved: say where, never guess.
+ * @param {{ text: string; file: string; anchor: string; insertion: string; before?: boolean; from?: string }} edit
+ */
+export function insertAt({ text, file, anchor, insertion, before = false, from }) {
+  const start = from === undefined ? 0 : text.indexOf(from);
+  const at = start === -1 ? -1 : text.indexOf(anchor, start);
+  if (at === -1) {
+    throw new Error(
+      `${file}: no ${JSON.stringify(anchor)}${from === undefined ? '' : ` after ${JSON.stringify(from)}`}. The integration point moved: update scripts/connector-check.mjs and docs/audit/connection-guide.md.`,
+    );
+  }
+  const index = before ? at : at + anchor.length;
+  return `${text.slice(0, index)}${insertion}${text.slice(index)}`;
+}
+
+/**
+ * The API connector's mechanical integration points (`pnpm connector add`
+ * prints them): its variables in the environment schema, its module after
+ * MailModule, its webhook route among the public ones of the contract spec.
+ * Answers the edited files: path → content.
+ * @param {(path: string) => string} read  A file of the repository, by its path.
+ * @returns {Map<string, string>}
+ */
+export function wireApi(read) {
+  /** @type {Map<string, string>} */
+  const files = new Map();
+  const schemaPath = 'apps/api/src/env/env.schema.ts';
+  let schema = read(schemaPath);
+  schema = insertAt({
+    text: schema,
+    file: schemaPath,
+    anchor: "import { z } from 'zod';\n",
+    insertion: "import { AUDIT_ENV_SHAPE, checkAuditEnv } from '../audit/audit-env.js';\n",
+  });
+  schema = insertAt({
+    text: schema,
+    file: schemaPath,
+    from: 'export const EnvSchema',
+    anchor: '\n  })\n  .superRefine((values, ctx) => {\n',
+    insertion:
+      '\n    // Audit Hub connector (docs/audit/connection-guide.md): unset, it is off.\n    ...AUDIT_ENV_SHAPE,',
+    before: true,
+  });
+  schema = insertAt({
+    text: schema,
+    file: schemaPath,
+    from: 'export const EnvSchema',
+    anchor: '  .superRefine((values, ctx) => {\n',
+    insertion: '    checkAuditEnv(values, ctx);\n',
+  });
+  files.set(schemaPath, schema);
+
+  const modulePath = 'apps/api/src/app.module.ts';
+  let module = read(modulePath);
+  if (!module.includes("import { env } from './env/env.js';")) {
+    throw new Error(
+      `${modulePath}: no import of env. The integration point moved: update scripts/connector-check.mjs.`,
+    );
+  }
+  module = insertAt({
+    text: module,
+    file: modulePath,
+    anchor: "import { AuthModule } from './auth/auth.module.js';\n",
+    insertion:
+      "import { auditConfigFromEnv } from './audit/audit-env.js';\nimport { AuditModule } from './audit/audit.module.js';\n",
+    before: true,
+  });
+  module = insertAt({
+    text: module,
+    file: modulePath,
+    anchor: '    MailModule,\n',
+    insertion:
+      '    // Audit Hub connector (docs/audit/connection-guide.md); off without its\n    // variables. After PrismaModule: its forwarder stops before the pool closes.\n    AuditModule.forRoot(auditConfigFromEnv(env)),\n',
+  });
+  files.set(modulePath, module);
+
+  const specPath = 'apps/api/src/openapi/openapi.spec.ts';
+  files.set(
+    specPath,
+    insertAt({
+      text: read(specPath),
+      file: specPath,
+      anchor: 'const PUBLIC_ROUTES = new Set([\n',
+      insertion:
+        "    // Audit Hub's webhooks: signed with Audit Hub's key instead (src/audit).\n    'POST /api/audit/webhooks',\n",
+    }),
+  );
+  return files;
+}
+
+/** In the environment schema once the API's integration points are wired. */
+export const API_WIRING_MARK = 'AUDIT_ENV_SHAPE';
+
+/**
+ * Wires the API connector into a project created from Prometeo, at the
+ * integration points that are mechanical (wireApi): all or nothing. Answers
+ * the files edited, or why nothing was (a project whose files are not where
+ * Prometeo has them: its next steps say what to do by hand), or nothing when
+ * they were wired already.
+ * @returns {{ wired: string[]; skipped?: string }}
+ */
+export function wireProject(/** @type {string} */ target) {
+  const read = (/** @type {string} */ path) => readFileSync(join(target, path), 'utf8');
+  try {
+    if (read('apps/api/src/env/env.schema.ts').includes(API_WIRING_MARK)) return { wired: [] };
+    const files = wireApi(read);
+    for (const [path, content] of files) writeFileSync(join(target, path), content);
+    return { wired: [...files.keys()] };
+  } catch (error) {
+    return { wired: [], skipped: error instanceof Error ? error.message : String(error) };
+  }
+}
+
 /** Installs the connector; refuses a project that has one. */
 export function add(
   /** @type {string} */ target,
   /** @type {string} */ kindName = 'api',
-  /** @type {{ hub?: string; migration?: boolean; now?: Date }} */ options = {},
+  /** @type {{ hub?: string; migration?: boolean; wire?: boolean; now?: Date }} */ options = {},
 ) {
   const hub = options.hub ?? ROOT;
   const kind = KINDS[kindName];
@@ -493,8 +637,11 @@ export function add(
     before !== undefined && options.migration !== false
       ? writeMigration(kind, target, before, hub, options.now)
       : undefined;
+  // The API's mechanical integration points, in a project created from
+  // Prometeo; elsewhere the next steps say them.
+  const wiring = kindName === 'api' && options.wire !== false ? wireProject(target) : { wired: [] };
   writeManifest(target, manifest);
-  return { manifest, kept, schemaChanged: before !== undefined, migration };
+  return { manifest, kept, schemaChanged: before !== undefined, migration, wiring };
 }
 
 /**
@@ -735,7 +882,9 @@ export function diff(/** @type {string} */ target, /** @type {string} */ hub = R
 }
 
 /** What is left to do after `add`, for the person running it. */
-export function nextSteps(/** @type {ReturnType<typeof add>} */ result) {
+export function nextSteps(
+  /** @type {Omit<ReturnType<typeof add>, 'wiring'> & { wiring?: { wired: string[]; skipped?: string } }} */ result,
+) {
   const installed = [
     `Installed ${result.manifest.connector} ${result.manifest.version} (contract ${String(result.manifest.contractVersion)}).`,
     ...(result.kept.length > 0 ? [`Kept the project's own: ${result.kept.join(', ')}.`] : []),
@@ -743,7 +892,7 @@ export function nextSteps(/** @type {ReturnType<typeof add>} */ result) {
   if (result.manifest.kind === 'spa') {
     return [
       ...installed,
-      "1. `pnpm add -D zod` in the web app: the contract's types and specs (the bundle gets none of it).",
+      "1. `pnpm add -D zod` in the web app (Prometeo: `pnpm --filter web add -D zod`): the contract's types and specs (the bundle gets none of it).",
       '2. The API: auditClientEvents in GET /api/auth/capabilities (its connector on); then `pnpm contract`.',
       '3. src/main.tsx: after the first render, import("./audit/audit.wiring") and startAudit() when the capabilities say auditClientEvents.',
       '4. reportAudit() where the page learns what the server cannot see: src/auth/return-path.ts, src/auth/session.ts.',
@@ -753,8 +902,8 @@ export function nextSteps(/** @type {ReturnType<typeof add>} */ result) {
   if (result.manifest.kind === 'expo') {
     return [
       ...installed,
-      '1. `pnpm expo install expo-crypto` (a native module: the next store build carries it).',
-      "2. openapi/openapi.json: your API's, with the routes its connector adds; then `pnpm contract`.",
+      '1. `pnpm expo install expo-crypto` in the app (a native module: the next store build carries it).',
+      "2. Your API's contract (openapi/api.json in a project from Prometeo, openapi/openapi.json in one from the former templates), with the routes its connector adds; then `pnpm contract`.",
       '3. src/lib/storage/index.ts: auditInstallation in STORAGE_KEYS. src/api/client.ts and http.ts: the request headers (setRequestHeaders).',
       '4. src/app/_layout.tsx: audit.start(), bindUser on sign-in, sessionEnded on sign-out; beforeSignOut() before session.signOut().',
       '5. src/test/setup.ts: expo-sqlite and expo-crypto for the specs.',
@@ -768,11 +917,19 @@ export function nextSteps(/** @type {ReturnType<typeof add>} */ result) {
         ? '1. The models are in apps/api/prisma/schema.prisma. After `pnpm install`: `pnpm connector migration --target <this project>`, then `pnpm db:migrate`.'
         : '1. The schema had the models already.'
       : `1. Migration written: ${result.migration}. Apply it: \`pnpm db:migrate\`.`,
-    '2. src/env/env.schema.ts: spread AUDIT_ENV_SHAPE into the schema and call checkAuditEnv(values, ctx) in its superRefine.',
-    '3. src/app.module.ts: import AuditModule.forRoot(auditConfigFromEnv(env)), after MailModule.',
-    '4. src/openapi/openapi.spec.ts: add /api/audit/webhooks to the public routes (Audit Hub signs it).',
-    '5. Record the template flows: docs/audit/connection-guide.md#integration-points.',
-    '6. Register the application in Audit Hub, set the AUDIT_HUB_* variables, redeploy.',
+    ...[
+      ...((result.wiring?.wired.length ?? 0) > 0
+        ? [
+            `Wired: ${(result.wiring?.wired ?? []).join(', ')}. Then \`pnpm contract\`: the contract gets the connector's routes.`,
+          ]
+        : [
+            'apps/api/src/env/env.schema.ts: spread AUDIT_ENV_SHAPE into the schema and call checkAuditEnv(values, ctx) in its superRefine.',
+            'apps/api/src/app.module.ts: import AuditModule.forRoot(auditConfigFromEnv(env)), after MailModule.',
+            'apps/api/src/openapi/openapi.spec.ts: add /api/audit/webhooks to the public routes (Audit Hub signs it).',
+          ]),
+      'Record the template flows: docs/audit/connection-guide.md#integration-points.',
+      'Register the application in Audit Hub, set the AUDIT_HUB_* variables, redeploy.',
+    ].map((step, index) => `${String(index + 2)}. ${step}`),
   ].join('\n');
 }
 
@@ -781,21 +938,40 @@ function main() {
     allowPositionals: true,
     options: {
       target: { type: 'string' },
-      kind: { type: 'string', default: 'api' },
+      // No default: given with a command other than add, it also says which
+      // of the project's connectors (resolveTarget).
+      kind: { type: 'string' },
       check: { type: 'boolean', default: false },
       'no-migration': { type: 'boolean', default: false },
+      // The API's integration points are left to do by hand.
+      'no-wire': { type: 'boolean', default: false },
     },
   });
   const [command] = positionals;
   if (values.target === undefined || command === undefined) {
     console.error(
-      'Usage: pnpm connector <add|status|diff|update|migration> --target <project> [--kind api|expo|spa]',
+      'Usage: pnpm connector <add|status|diff|update|migration> --target <project> [--kind api|spa|expo]',
     );
     process.exit(2);
   }
-  const target = resolve(values.target);
+  const kindName = values.kind ?? 'api';
+  if (!(kindName in KINDS)) {
+    console.error(`Unknown kind ${kindName}: one of ${Object.keys(KINDS).join(', ')}`);
+    process.exit(2);
+  }
+  const target = resolveTarget(resolve(values.target), kindName);
+  if (command !== 'add' && values.kind !== undefined) {
+    const installed = readManifest(target)?.kind;
+    if (installed !== undefined && installed !== kindName) {
+      console.error(`${target} has the ${installed} connector, not the ${kindName} one`);
+      process.exit(2);
+    }
+  }
   if (command === 'add') {
-    const result = add(target, values.kind, { migration: !values['no-migration'] });
+    const result = add(target, kindName, {
+      migration: !values['no-migration'],
+      wire: !values['no-wire'],
+    });
     console.log(nextSteps(result));
   } else if (command === 'status') {
     const result = status(target);

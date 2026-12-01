@@ -238,7 +238,7 @@ describe('SignUpService.confirm', () => {
   it('creates the account from the sign-up, under its lock, then asks for its second factor', async () => {
     const { service, tx, challenges, calls, passwordHash, challenge } = await setup();
     const result = await service.confirm(TOKEN, GOOD, NOW);
-    // No session before a second factor is set up (docs/adr/0012).
+    // No session before a second factor is set up (docs/audit/adr/0012).
     expect(calls).toEqual([
       'lock sign-up',
       'delete sign-up',

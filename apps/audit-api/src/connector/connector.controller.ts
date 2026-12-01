@@ -17,7 +17,7 @@ import {
   ErasureResultSchema,
   ID_PATTERN,
   SubjectExportPageSchema,
-} from 'audit-contract';
+} from '@prometeo/audit-contract';
 import { z } from 'zod';
 import { ApiData, ApiErrors, ZodBody, ZodQuery } from '../common/openapi/index.js';
 import { ErasureService } from '../explorer/erasure.service.js';

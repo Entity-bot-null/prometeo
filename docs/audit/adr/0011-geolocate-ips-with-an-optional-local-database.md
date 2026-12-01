@@ -35,7 +35,7 @@ every event, so the lookup must be local.
 
 ## Decision
 
-A `GeoIpReader` interface in `apps/api/src/enrichment/`, with an `.mmdb` implementation on
+A `GeoIpReader` interface in `apps/audit-api/src/enrichment/`, with an `.mmdb` implementation on
 `mmdb-lib` (MIT, no dependencies) and a null implementation.
 
 - **Configuration** (all optional):
@@ -50,9 +50,10 @@ A `GeoIpReader` interface in `apps/api/src/enrichment/`, with an `.mmdb` impleme
   coordinates. Any `.mmdb` with the same fields works (GeoLite2 for those who accept its terms).
   The choice and the license go in the deployment's records.
 - **Deployment:** the files are mounted read-only into the API container (a `volumes:` entry with
-  `:ro` in `deploy/vps/compose.yaml`). An operator replaces them monthly, and a restart picks them
-  up. A runbook step and `pnpm --filter api audit geoip` print the build date of the loaded files,
-  and the gauge `app_geoip_database_age_days` feeds a warning above 45 days.
+  `:ro` in the compose file of Audit Hub's deployment, under `deploy/`). An operator replaces them
+  monthly, and a restart picks them up. A runbook step and `pnpm --filter audit-api audit geoip`
+  print the build date of the loaded files, and the gauge `app_geoip_database_age_days` feeds a
+  warning above 45 days.
 - **Attribution:** "IP Geolocation by DB-IP" with a link to https://db-ip.com, wherever a
   location derived from it is shown:
   - in the panel: explorer, event detail, the 360° view and the security screen;
@@ -60,7 +61,7 @@ A `GeoIpReader` interface in `apps/api/src/enrichment/`, with an `.mmdb` impleme
     country and city come from it. The connector's components carry the link, and the guide
     says so.
 
-  docs/security.md records the source and the license.
+  docs/audit/security.md records the source and the license.
 
 - **What is stored:**
   - the country and the ASN in the event (`geo_country`, `geo_asn`; not personal on their own);

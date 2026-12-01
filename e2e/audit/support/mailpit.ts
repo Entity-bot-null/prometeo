@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
-import { e2eMailpit } from '../../apps/api/scripts/e2e-env.mjs';
+import { e2eMailpit } from '../../../apps/audit-api/scripts/e2e-env.mjs';
 
-// The Mailpit the suite's API sends to (apps/api/scripts/e2e-env.mjs). Every
+// The Mailpit the suite's API sends to (apps/audit-api/scripts/e2e-env.mjs). Every
 // spec writes to addresses of its own and reads and deletes only those, so a
 // development Mailpit is safe to use.
 

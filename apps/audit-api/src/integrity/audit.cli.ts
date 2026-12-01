@@ -3,7 +3,7 @@ import { createReadStream, createWriteStream, type WriteStream } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { canonicalJson, type EventHashInput, eventHashDocument } from 'audit-contract';
+import { canonicalJson, type EventHashInput, eventHashDocument } from '@prometeo/audit-contract';
 import { secretBoxFromConfig } from '../common/crypto/secret-box.js';
 import { ConnectedAppsService, contexts } from '../connected-apps/connected-apps.service.js';
 import { geoIpReaderFromFiles, hostingAsnsFromFile } from '../enrichment/geoip.js';
@@ -21,7 +21,7 @@ import { decodeLeaves, GENESIS_HASH, hex, sealHash, sha256 } from './seal-math.j
 import { SealerService } from './sealer.service.js';
 import { VerifierService } from './verifier.service.js';
 
-// Audit Hub's integrity commands (docs/adr/0008, docs/incident-response.md).
+// Audit Hub's integrity commands (docs/audit/adr/0008, docs/incident-response.md).
 // Locally (no `--` before the options: pnpm passes it on, and parseArgs refuses it):
 //   pnpm --filter api audit status                       streams, seals, last verifications
 //   pnpm --filter api audit verify [--app <slug>] [--since <ISO date>]
@@ -315,7 +315,7 @@ const SEAL_WAIT_ROUNDS = 20;
 /**
  * The end of a suspended application's service, to the end: its audit log in
  * batches, waiting for the last events' seal, then what Audit Hub derived
- * from it, and the application retired (docs/privacy/processor-contract.md).
+ * from it, and the application retired (docs/audit/privacy/processor-contract.md).
  * Stops, and exits 1, while a legal hold keeps events or names it.
  */
 async function deleteApp(): Promise<void> {

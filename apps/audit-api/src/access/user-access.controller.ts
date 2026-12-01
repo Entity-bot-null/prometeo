@@ -31,7 +31,7 @@ import { UserAccessService } from './user-access.service.js';
 
 // Audit Hub's people, administrators only: roles, the applications each
 // auditor or viewer may see, whether an account may sign in, and removing
-// one. Changes need a recent step-up and are recorded (docs/adr/0012).
+// one. Changes need a recent step-up and are recorded (docs/audit/adr/0012).
 @ApiTags('users')
 @Controller('users/:id')
 @Auth('admin')

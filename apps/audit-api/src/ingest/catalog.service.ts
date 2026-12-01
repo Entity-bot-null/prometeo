@@ -7,8 +7,8 @@ import {
   catalogVersionOf,
   MIN_RETENTION_DAYS,
   retentionDowngrades,
-} from 'audit-contract';
-import { sha256Hex } from 'audit-contract/node';
+} from '@prometeo/audit-contract';
+import { sha256Hex } from '@prometeo/audit-contract/node';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 /** A catalog version as ingestion uses it. */
@@ -23,7 +23,7 @@ export interface ResolvedCatalog {
 const CACHE_TTL_MS = 3_600_000;
 const CACHE_MAX = 500;
 
-// The catalogs applications publish (PUT /api/ingest/catalog, docs/adr/0005).
+// The catalogs applications publish (PUT /api/ingest/catalog, docs/audit/adr/0005).
 @Injectable()
 export class CatalogService {
   private readonly logger = new Logger('Catalogs');

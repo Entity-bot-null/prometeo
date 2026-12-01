@@ -5,7 +5,7 @@ import {
   normalizeAuditEvent,
   type RejectionReason,
   RETRYABLE_REJECTIONS,
-} from 'audit-contract';
+} from '@prometeo/audit-contract';
 import { EnrichmentService } from '../enrichment/enrichment.service.js';
 import { recordIngestBatch, recordIngestEvents } from '../observability/metrics.js';
 import { Prisma } from '../prisma/generated/client.js';
@@ -44,12 +44,12 @@ interface ExceptionRow {
 const json = (value: unknown) =>
   value === null ? Prisma.DbNull : (value as Prisma.InputJsonValue);
 
-// POST /api/ingest/events (docs/design/audit-hub/contract.md). Every event is
+// POST /api/ingest/events (docs/audit/design/contract.md). Every event is
 // judged on its own; the batch never fails because of one of them. Accepted
 // events, their satellite rows, the bookkeeping of the rest and the sequence
 // state are written in one short transaction: recorded_at is the
 // transaction's start, and transaction_timeout bounds how late it can commit
-// (docs/adr/0008).
+// (docs/audit/adr/0008).
 @Injectable()
 export class EventIngestService {
   private readonly logger = new Logger('Ingest');

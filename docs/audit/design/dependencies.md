@@ -11,14 +11,14 @@ registry with these criteria:
 
 None of these packages has an install script, so `allowBuilds` doesn't change.
 
-## Audit Hub API (`apps/api`, production)
+## Audit Hub API (`apps/audit-api`, production)
 
-| Package    | Version (published) | License | Runtime dependencies                           | Publishing        | Why                                                                                                                                                                                                                                                                                      | Phase |
-| ---------- | ------------------- | ------- | ---------------------------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
-| `otpauth`  | 9.5.2 (2026-09-03)  | MIT     | `@noble/hashes` 2.4.0 (MIT, trusted publisher) | trusted publisher | TOTP (RFC 6238) for the mandatory MFA ([ADR 0012](../../adr/0012-require-totp-and-recent-authentication.md)). Two packages in total, against nine for `otplib` 13.                                                                                                                       | F5    |
-| `uqr`      | 0.1.3 (2026-04-03)  | MIT     | none                                           | none              | The QR matrix of the `otpauth://` URI. The SPA draws it as SVG `<rect>`s, so the CSP doesn't change.                                                                                                                                                                                     | F5    |
-| `bowser`   | 2.14.1 (2026-02-08) | MIT     | none                                           | trusted publisher | User-agent family, OS and device class for the "new device" rule and the explorer. Mature, and already inside the AWS SDK's tree.                                                                                                                                                        | F4    |
-| `mmdb-lib` | 3.0.3 (2026-07-30)  | MIT     | none                                           | trusted publisher | Reads the `.mmdb` file for IP geolocation, an **optional** integration that is off by default ([ADR 0011](../../adr/0011-geolocate-ips-with-an-optional-local-database.md)). `maxmind` 5.0.7 would add `tiny-lru` (BSD-3-Clause) and a file watcher that a read-only mount doesn't need. | F4    |
+| Package    | Version (published) | License | Runtime dependencies                           | Publishing        | Why                                                                                                                                                                                                                                                                                   | Phase |
+| ---------- | ------------------- | ------- | ---------------------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| `otpauth`  | 9.5.2 (2026-09-03)  | MIT     | `@noble/hashes` 2.4.0 (MIT, trusted publisher) | trusted publisher | TOTP (RFC 6238) for the mandatory MFA ([ADR 0012](../adr/0012-require-totp-and-recent-authentication.md)). Two packages in total, against nine for `otplib` 13.                                                                                                                       | F5    |
+| `uqr`      | 0.1.3 (2026-04-03)  | MIT     | none                                           | none              | The QR matrix of the `otpauth://` URI. The SPA draws it as SVG `<rect>`s, so the CSP doesn't change.                                                                                                                                                                                  | F5    |
+| `bowser`   | 2.14.1 (2026-02-08) | MIT     | none                                           | trusted publisher | User-agent family, OS and device class for the "new device" rule and the explorer. Mature, and already inside the AWS SDK's tree.                                                                                                                                                     | F4    |
+| `mmdb-lib` | 3.0.3 (2026-07-30)  | MIT     | none                                           | trusted publisher | Reads the `.mmdb` file for IP geolocation, an **optional** integration that is off by default ([ADR 0011](../adr/0011-geolocate-ips-with-an-optional-local-database.md)). `maxmind` 5.0.7 would add `tiny-lru` (BSD-3-Clause) and a file watcher that a read-only mount doesn't need. | F4    |
 
 Checks still to do:
 
@@ -45,20 +45,20 @@ multipart uploads are needed.
 | HMAC, SHA-256, AES-256-GCM, random bytes | `node:crypto` (API); `expo-crypto` (app); Web Crypto (SPA)                                                                                                     |
 | Canonical JSON for hashes                | Our own implementation of RFC 8785 for the JSON types we store, tested against the RFC's vectors                                                               |
 | CSV and JSON Lines streaming             | Node streams                                                                                                                                                   |
-| Charts                                   | Our own SVG components ([ADR 0014](../../adr/0014-build-the-admin-pages-lazily-with-own-svg-charts.md))                                                        |
+| Charts                                   | Our own SVG components ([ADR 0014](../adr/0014-build-the-admin-pages-lazily-with-own-svg-charts.md))                                                           |
 | Locale and time zone on the device       | `Intl.DateTimeFormat().resolvedOptions()` (Hermes has Intl). This avoids `expo-localization`, a native module, but it must be checked in F8 on both platforms. |
 | Network type on the device               | `expo-network`, already installed and wired to `onlineManager`                                                                                                 |
 
-## Connector packages (`packages/*` of Audit Hub)
+## Connector packages (`packages/audit-*` of Audit Hub)
 
-| Package          | Runtime dependencies                                                                                                                                                                            | Notes                                                              |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `audit-contract` | peer `zod` ^4.6 (already in the API 4.6.5 and the app 4.6.5)                                                                                                                                    | the SPA connector imports only its types                           |
-| `audit-nestjs`   | peers `@nestjs/common`, `@nestjs/core`, `zod`, `@opentelemetry/api` (all already in project-template-web)                                                                                       | nothing new for a connected project                                |
-| `audit-expo`     | peers `expo-sqlite`, `expo-device`, `expo-application`, `expo-updates`, `expo-network` (already installed), `expo-crypto` (**new**), `react`, `@tanstack/react-query`; optional `expo-location` | see below                                                          |
-| `audit-web`      | none                                                                                                                                                                                            | ≤ 0.6 kB gzip, a lazy chunk inside the template's existing budgets |
+| Package                    | Runtime dependencies                                                                                                                                                                            | Notes                                                              |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `@prometeo/audit-contract` | peer `zod` ^4.6 (already in the API 4.6.5 and the app 4.6.5)                                                                                                                                    | the SPA connector imports only its types                           |
+| `@prometeo/audit-nestjs`   | peers `@nestjs/common`, `@nestjs/core`, `zod`, `@opentelemetry/api` (all already in the API of a project created from Prometeo or the former web template)                                      | nothing new for a connected project                                |
+| `@prometeo/audit-expo`     | peers `expo-sqlite`, `expo-device`, `expo-application`, `expo-updates`, `expo-network` (already installed), `expo-crypto` (**new**), `react`, `@tanstack/react-query`; optional `expo-location` | see below                                                          |
+| `@prometeo/audit-web`      | none                                                                                                                                                                                            | ≤ 0.6 kB gzip, a lazy chunk inside the template's existing budgets |
 
-## Expo app (project-template-app, through the connector)
+## Expo app (a project's mobile app, through the connector)
 
 | Package         | Version for SDK 57             | License | Dependencies                            | Why                                                                                                                                                                | Needs a store build                                               |
 | --------------- | ------------------------------ | ------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
@@ -80,7 +80,7 @@ multipart uploads are needed.
   starts: precise, one fresh fix (`getCurrentPositionAsync`, 10 seconds at most) the connector keeps
   to five decimals; approximate, the last known position, rounded to 0.01°.
 - Checked on an emulator in F9: the approximate-only dialog. To check on a device before a release
-  (the app's TESTING.md): the dialog with both choices, and a sign-in with each.
+  (docs/testing.md): the dialog with both choices, and a sign-in with each.
 
 ## Ruled out
 
@@ -98,5 +98,5 @@ multipart uploads are needed.
 ## Data, not npm
 
 The IP geolocation database (a `.mmdb` file) is not a dependency. It is data with its own license,
-and [ADR 0011](../../adr/0011-geolocate-ips-with-an-optional-local-database.md) covers it. The recommended database's terms are verified: DB-IP Lite is CC BY 4.0, MMDB, monthly, and requires a
+and [ADR 0011](../adr/0011-geolocate-ips-with-an-optional-local-database.md) covers it. The recommended database's terms are verified: DB-IP Lite is CC BY 4.0, MMDB, monthly, and requires a
 link back to DB-IP.com wherever its results are shown. GeoLite2 and IPinfo Lite were not re-read.

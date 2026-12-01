@@ -19,14 +19,14 @@ import {
   type RejectionReason,
   sanitizeText,
   uuidv7,
-} from 'audit-contract';
-import { nodeRandomFill } from 'audit-contract/node';
+} from '@prometeo/audit-contract';
+import { nodeRandomFill } from '@prometeo/audit-contract/node';
 import { canonicalIp, type IpScope, ipScope } from '../enrichment/ip.js';
 import { riskScore } from './risk.js';
 
 // From a normalized event and its catalog action to the rows Audit Hub
 // stores: the event, its satellite rows (personal data, device location) and
-// the hashes that bind them (docs/adr/0007, docs/adr/0008). Pure: no
+// the hashes that bind them (docs/audit/adr/0007, docs/audit/adr/0008). Pure: no
 // database, so every rule here is unit-tested.
 
 const DAY_MS = 86_400_000;

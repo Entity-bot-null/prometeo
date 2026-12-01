@@ -1,6 +1,6 @@
 import { type ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { SIGNATURE_HEADERS } from 'audit-contract';
+import { SIGNATURE_HEADERS } from '@prometeo/audit-contract';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RequestUser } from '../common/types/request-user.js';
 import {

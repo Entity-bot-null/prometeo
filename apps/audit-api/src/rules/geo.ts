@@ -1,5 +1,5 @@
 // Distances and speeds between two places, for the impossible travel and
-// location mismatch rules (docs/adr/0011). City-level data is coarse: each
+// location mismatch rules (docs/audit/adr/0011). City-level data is coarse: each
 // place's accuracy radius is subtracted first, so noise never pages anyone.
 
 const EARTH_RADIUS_KM = 6371.0088;

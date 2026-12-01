@@ -5,8 +5,8 @@ import {
   type JsonValue,
   normalizeAuditEvent,
   uuidv7,
-} from 'audit-contract';
-import { nodeRandomFill } from 'audit-contract/node';
+} from '@prometeo/audit-contract';
+import { nodeRandomFill } from '@prometeo/audit-contract/node';
 import type { Request } from 'express';
 import { clientIp } from '../common/logging/request-context.middleware.js';
 import { errorSummary } from '../common/logging/error-summary.js';
@@ -41,7 +41,7 @@ const HUB_CATALOG_VERSION = '0000000000000000';
 const json = (value: unknown) =>
   value === null ? Prisma.DbNull : (value as Prisma.InputJsonValue);
 
-// Audit Hub's own audit trail (docs/design/audit-hub): its people's sign-ins,
+// Audit Hub's own audit trail (docs/audit/design/): its people's sign-ins,
 // their changes, and what they looked at (searches, details, exports), as
 // events of the system application, built and hashed exactly like an
 // application's (event-rows.ts), sealed in their own streams (audit_access
@@ -160,7 +160,7 @@ function toEvent(input: HubEventInput, category: AuditEvent['category'], at: Dat
   const request = input.request;
   const userAgent = request?.get('User-Agent');
   // What the panel's browser says of itself beyond its user agent (the page
-  // asks for the full hints in Accept-CH: apps/web/nginx/security-headers.conf).
+  // asks for the full hints in Accept-CH: apps/audit-panel/nginx/security-headers.conf).
   const clientHints =
     request === undefined ? undefined : clientHintsFromHeaders((name) => request.get(name));
   const ip = request === undefined ? undefined : clientIp(request);

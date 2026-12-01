@@ -1,4 +1,4 @@
-// The messages of the optional chat notifications (docs/adr/0013): the
+// The messages of the optional chat notifications (docs/audit/adr/0013): the
 // application, the rule, the severity and a link to the alert, never an email
 // or an IP (alert titles are built from ids and counts).
 

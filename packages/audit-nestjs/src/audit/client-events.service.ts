@@ -27,7 +27,7 @@ import type { RequestUser } from './host.js';
 import { scopeOf } from './request-scope.js';
 
 /**
- * Events of the project's app and web app (docs/design/audit-hub/contract.md#clientevent),
+ * Events of the project's app and web app (docs/audit/design/contract.md#clientevent),
  * sent through its own API with the user's token: only actions the catalog
  * gives to clients, with the actor, the address and the request taken from
  * the server, never from the device. What the device declared is marked as

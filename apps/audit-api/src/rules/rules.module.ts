@@ -11,10 +11,10 @@ import { RealtimeRulesService } from './realtime-rules.service.js';
 import { RULES_KEY } from './rules.constants.js';
 import { SourceHealthRulesService } from './source-health-rules.service.js';
 
-// Detection rules (docs/security.md#detection-rules): on every event, over
+// Detection rules (docs/audit/security.md#detection-rules): on every event, over
 // windows of events, and over the sources' health and the log's integrity.
 // They only raise alerts and tell the application; every action on a person
-// is a human's request (docs/adr/0013).
+// is a human's request (docs/audit/adr/0013).
 @Module({
   imports: [AlertsModule, IntegrityModule, ResponseActionsModule, SourcesModule, WebhooksModule],
   providers: [

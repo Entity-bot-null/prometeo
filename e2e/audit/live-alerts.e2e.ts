@@ -1,9 +1,9 @@
+import { expect, test } from '../support/fixtures.js';
 import { registerApplication } from './support/apps.js';
-import { expect, test } from './support/fixtures.js';
 import { ingest } from './support/ingest.js';
 import { ADMIN, signIn } from './support/session.js';
 
-// Real-time alerts end to end (docs/adr/0016): an application's event raises
+// Real-time alerts end to end (docs/audit/adr/0016): an application's event raises
 // an alert in the real-time rules, the API's live stream carries it through
 // the preview server's proxy, and the open alert center shows it with a
 // notice, without a reload. Then an administrator takes it on and closes it

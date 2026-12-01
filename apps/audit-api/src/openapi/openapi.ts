@@ -7,11 +7,12 @@ import { ERROR_RESPONSE_SCHEMA_NAME, errorResponseSchema } from '../common/opena
 
 const { version } = createRequire(import.meta.url)('../../package.json') as { version: string };
 
-// The committed contract, openapi/openapi.json at the repository root.
+// The committed contract, openapi/audit-api.json at the repository root
+// (openapi/api.json is the product API's).
 // Resolved from this module (src/ and dist/ sit at the same depth), so the
 // export and the drift spec read the same file whatever the working directory.
 export const OPENAPI_JSON_PATH = fileURLToPath(
-  new URL('../../../../openapi/openapi.json', import.meta.url),
+  new URL('../../../../openapi/audit-api.json', import.meta.url),
 );
 
 // Path parameters named `id` or `<name>Id` are UUIDs (ParseUUIDPipe).
@@ -25,10 +26,10 @@ const UNTHROTTLED_PREFIXES = ['/api/health/'];
 // Swagger UI all call this, so they always agree.
 export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
   const config = new DocumentBuilder()
-    .setTitle('project-template-audit API')
+    .setTitle('Audit Hub API')
     .setVersion(version)
     .setDescription(
-      "REST API under /api. Every response body is { data, message }; errors carry data: null. Authenticated routes take the access token from POST /api/auth/sign-in as a bearer token; the refresh token is an httpOnly cookie. Machine-to-machine routes (/api/ingest/, /api/connector/) take a request signed with a connected application's key instead (auditSignature, docs/adr/0006).",
+      "REST API under /api. Every response body is { data, message }; errors carry data: null. Authenticated routes take the access token from POST /api/auth/sign-in as a bearer token; the refresh token is an httpOnly cookie. Machine-to-machine routes (/api/ingest/, /api/connector/) take a request signed with a connected application's key instead (auditSignature, docs/audit/adr/0006).",
     )
     .addBearerAuth()
     .addApiKey(

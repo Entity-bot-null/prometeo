@@ -22,7 +22,7 @@ export class WebVitalsController {
   @ApiOperation({
     summary: 'Report the Web Vitals of a page load',
     description:
-      'Sent by the web app when the page is hidden. Recorded as metrics by route pattern, metric, rating and navigation type (docs/observability.md#web-vitals); answered 204 also when metrics are off.',
+      'Sent by the web app when the page is hidden. Recorded as metrics by route pattern, metric, rating and navigation type (docs/audit/operations.md#web-vitals); answered 204 also when metrics are off.',
   })
   @ZodBody(WebVitalsReportSchema)
   @ApiResponse({ status: 204, description: 'Recorded' })

@@ -32,7 +32,7 @@ const WHAT: Record<
 };
 
 // Audit Hub: a security notice to the account's address when its second
-// factor changes, or a recovery code is used (docs/adr/0012). A person who
+// factor changes, or a recovery code is used (docs/audit/adr/0012). A person who
 // did not do it learns it. Never held back by the per-address limits.
 export const mfaChangedTemplate: MailTemplate = {
   limited: false,

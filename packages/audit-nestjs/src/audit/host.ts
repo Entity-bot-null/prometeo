@@ -10,8 +10,9 @@ import type { z } from 'zod';
 // TEST DOUBLE of the project's host.ts (install/api/audit/host.ts): what the
 // connector uses of the API template, standing in for it inside Audit Hub so
 // the connector compiles and its specs run here. A connected project gets
-// the real one, which re-exports the template's own pieces; the example
-// project's gates check both agree (docs/adr/0010).
+// the real one, which re-exports the template's own pieces; the product
+// API's gates, with the connector installed, check both agree
+// (`pnpm connector:check`, docs/audit/adr/0017).
 
 /** A transaction of the project's database client. */
 export interface AuditTx {
@@ -22,6 +23,8 @@ export interface RequestUser {
   id: string;
   /** The template's roles (common/types/request-user.ts). */
   role: 'admin' | 'member';
+  /** The client whose session minted the access token (claim cl). */
+  client: 'browser' | 'mobile';
 }
 
 /** Signed in (any role): the template's @Auth(). */

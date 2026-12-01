@@ -4,7 +4,7 @@ import type { Prisma } from '../prisma/generated/client.js';
 /** 403: the right password, for an account that may not use the panel. */
 export const NO_PANEL_ACCESS = 'Your account does not have administrative access to this panel';
 
-// Who may sign in to Audit Hub's panel (docs/security.md#who-may-sign-in):
+// Who may sign in to Audit Hub's panel (docs/audit/security.md#who-may-sign-in):
 // administrators, and auditors and viewers who see at least one application
 // still in service. A member, or an auditor or a viewer without one, keeps the
 // account but starts no session: sign-in answers 403 once the password is

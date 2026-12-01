@@ -14,7 +14,7 @@ export interface ApiFailure {
   retryAfterSec?: number;
   /**
    * Why, when the API says so in `Audit-Error` (`reauthentication_required`:
-   * the action needs a recent step-up, docs/adr/0012).
+   * the action needs a recent step-up, docs/audit/adr/0012).
    */
   code?: string;
 }

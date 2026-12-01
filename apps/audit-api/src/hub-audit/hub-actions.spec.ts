@@ -1,4 +1,4 @@
-import { ACTION_PATTERN, ActionSpecSchema, TAGS } from 'audit-contract';
+import { ACTION_PATTERN, ActionSpecSchema, TAGS } from '@prometeo/audit-contract';
 import { describe, expect, it } from 'vitest';
 import { HUB_ACTIONS, hubActionsTagged, hubTagsOf } from './hub-actions.js';
 

@@ -1,4 +1,4 @@
-// The rules' thresholds (docs/security.md#detection-rules): starting points,
+// The rules' thresholds (docs/audit/security.md#detection-rules): starting points,
 // tuned with real traffic and written down when they change.
 
 /** Provider token of the key that pseudonymizes IPs in alert group keys. */
@@ -9,7 +9,7 @@ export const RULES_KEY = Symbol('RULES_KEY');
 export const REALTIME_HORIZON_MS = 20_000;
 export const REALTIME_INTERVAL_MS = 10_000;
 export const REALTIME_BATCH = 200;
-/** Faster than an airliner, accuracy radii taken off (docs/adr/0011). */
+/** Faster than an airliner, accuracy radii taken off (docs/audit/adr/0011). */
 export const IMPOSSIBLE_SPEED_KMH = 900;
 /** Two events closer in time than this are not compared (city-level noise). */
 export const TRAVEL_MIN_SECONDS = 60;

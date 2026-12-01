@@ -112,7 +112,7 @@ describe('failureOf', () => {
   });
 
   it('keeps why the API refused, from Audit-Error', () => {
-    // A 403 that a recent step-up would lift (docs/adr/0012).
+    // A 403 that a recent step-up would lift (docs/audit/adr/0012).
     expect(
       failureOf(
         failure(403, 'A recent step-up is required', {

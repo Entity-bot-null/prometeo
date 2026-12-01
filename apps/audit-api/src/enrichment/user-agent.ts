@@ -1,4 +1,4 @@
-import type { ClientHints } from 'audit-contract';
+import type { ClientHints } from '@prometeo/audit-contract';
 import Bowser from 'bowser';
 
 // The family of a user agent (browser, OS, device class) for the "new device"

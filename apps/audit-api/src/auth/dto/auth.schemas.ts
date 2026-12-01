@@ -35,7 +35,7 @@ export type AuthSession = z.infer<typeof AuthSessionSchema>;
 // password), the guard refuses the token at once instead of letting it live
 // out its 15 minutes.
 //
-// Audit Hub (docs/adr/0012): every token comes from a session that passed a
+// Audit Hub (docs/audit/adr/0012): every token comes from a session that passed a
 // second factor (mfa), says how (amr: pwd, otp, rcv for a recovery code, mfa
 // after a refresh), and carries ra, the Unix time of a recent
 // re-authentication (step-up), only in the token step-up minted.

@@ -1,11 +1,11 @@
 import { CONTRACT_VERSION } from './contract/index.js';
 
 /** Who sends: every request to Audit Hub names its connector and version. */
-export const CONNECTOR = { name: 'audit-nestjs', version: '0.3.1' } as const;
+export const CONNECTOR = { name: 'audit-nestjs', version: '0.3.2' } as const;
 export { CONTRACT_VERSION };
 
 // Injection tokens: the connector's settings and the ports the project
-// implements in audit.wiring.ts (docs/adr/0009).
+// implements in audit.wiring.ts (docs/audit/adr/0009).
 export const AUDIT_CONFIG = Symbol('AUDIT_CONFIG');
 export const AUDIT_STORE = Symbol('AUDIT_STORE');
 export const AUDIT_TRANSPORT = Symbol('AUDIT_TRANSPORT');

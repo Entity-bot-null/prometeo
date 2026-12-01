@@ -13,7 +13,7 @@ import { DetectionController } from './detection.controller.js';
 import { EscalationPoliciesService } from './escalation-policies.service.js';
 import { RuleSettingsService } from './rule-settings.service.js';
 
-// Alerts: raised by the rules (apps/api/src/rules), notified, escalated,
+// Alerts: raised by the rules (apps/audit-api/src/rules), notified, escalated,
 // silenced, streamed live to the panel and worked on by people; the rules'
 // settings and the escalation policies.
 @Module({

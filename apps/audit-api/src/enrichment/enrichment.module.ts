@@ -4,7 +4,7 @@ import { GEOIP_READER, HOSTING_ASNS } from './enrichment.constants.js';
 import { EnrichmentService } from './enrichment.service.js';
 import { geoIpReaderFromFiles, hostingAsnsFromFile } from './geoip.js';
 
-// Enrichment at ingest, and for the rules (docs/adr/0011). The files are read
+// Enrichment at ingest, and for the rules (docs/audit/adr/0011). The files are read
 // once at boot: an operator replaces them and restarts.
 @Global()
 @Module({

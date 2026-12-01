@@ -23,10 +23,10 @@ const mono = (value: string | null | undefined) =>
 const joined = (...parts: (string | null)[]) => parts.filter(Boolean).join(' ') || null;
 
 /**
- * One event, every section of it (docs/design/audit-hub/contract.md): who,
+ * One event, every section of it (docs/audit/design/contract.md): who,
  * from where, the request and the client, its audit and integrity facts, its
  * change and details as highlighted JSON. Every value is text; links are
- * built from validated ids only (docs/adr/0014). The page (EventDetailPage)
+ * built from validated ids only (docs/audit/adr/0014). The page (EventDetailPage)
  * shows it with the events of the same request; the drawer of a table
  * (EventDrawer), one level down and with a link to the page instead.
  */

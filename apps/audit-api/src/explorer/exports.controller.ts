@@ -31,7 +31,7 @@ const ExportJobSchema = z.object({
 });
 
 // Exports of the audit log, for administrators and auditors, after a recent
-// step-up (docs/adr/0012). Each is an audit_access event with its digest.
+// step-up (docs/audit/adr/0012). Each is an audit_access event with its digest.
 @ApiTags('exports')
 @Controller('exports')
 @Auth('admin', 'auditor')

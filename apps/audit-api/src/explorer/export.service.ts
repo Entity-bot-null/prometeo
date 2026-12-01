@@ -156,7 +156,7 @@ function flatten(row: ExportRow): Record<(typeof COLUMNS)[number], unknown> {
   };
 }
 
-// Exports (docs/design/audit-hub): CSV or JSON Lines, streamed in batches,
+// Exports (docs/audit/design/): CSV or JSON Lines, streamed in batches,
 // at most EXPORT_ROW_CAP rows, pseudonymous (no personal data: no IP, user
 // agent or label). The body's SHA-256 is the Content-Digest trailer, and is
 // kept with the export (export_jobs) and in its audit_access event, so a

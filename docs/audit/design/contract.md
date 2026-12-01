@@ -5,7 +5,7 @@ Status: **proposal, waiting for approval**. It becomes `packages/audit-contract`
 The contract is authored as Zod 4 schemas in `packages/audit-contract/src`. That is the validator
 Audit Hub runs and the one the connectors' types come from. From it, `pnpm contract` generates the
 files below with `z.toJSONSchema(…, { target: 'draft-2020-12' })` (it exists in the installed Zod
-4.6.5). They are committed and drift-checked like `openapi/openapi.json`:
+4.6.5). They are committed and drift-checked like `openapi/audit-api.json`:
 
 ```
 packages/audit-contract/schema/v1/event.schema.json          AuditEvent (application → hub)
@@ -13,10 +13,10 @@ packages/audit-contract/schema/v1/client-event.schema.json   ClientEvent (device
 packages/audit-contract/schema/v1/catalog.schema.json        CatalogDocument
 packages/audit-contract/schema/v1/ingest.schema.json         batch, results, heartbeat
 packages/audit-contract/schema/v1/webhook.schema.json        webhook envelope and payloads
-openapi/openapi.json                                         Audit Hub's HTTP API (pnpm contract)
+openapi/audit-api.json                                       Audit Hub's HTTP API (pnpm contract)
 ```
 
-Choosing Zod over a hand-written JSON Schema is in [ADR 0005](../../adr/0005-define-the-integration-contract-and-idempotency.md).
+Choosing Zod over a hand-written JSON Schema is in [ADR 0005](../adr/0005-define-the-integration-contract-and-idempotency.md).
 
 ## Wire conventions (and one conflict with the brief)
 
@@ -476,10 +476,11 @@ Rules, checked when the catalog is published (the catalog is rejected with every
   Hub may ask is the intersection of this list and the per-app setting in Audit Hub. Both default
   to empty.
 
-### Base catalog (every flow of project-template-web)
+### Base catalog
 
-`packages/audit-nestjs/src/catalog/base-catalog.ts` lists these actions, and each one comes with
-its integration point (file and method of the template) in the connection guide:
+`packages/audit-nestjs/src/catalog/base-catalog.ts` lists these actions, every flow of the API of a
+project created from Prometeo (or from the former web template), and each one comes with its
+integration point (file and method of the template) in the connection guide:
 
 | Action                                                                            | Cat.     | Sev.                | Template point                                                        | Note                                                                                              |
 | --------------------------------------------------------------------------------- | -------- | ------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
@@ -513,7 +514,7 @@ All `/api/ingest/*` and `/api/connector/*` routes are machine-to-machine. They f
 template's recipe for a route without a user (docs/how-to.md): no `@Auth()`, listed in the public
 list of `openapi.spec.ts` with their reason, and protected by `@AppSignature()`. The spec also
 checks that every one of them declares the `auditSignature` security scheme
-([ADR 0006](../../adr/0006-sign-ingestion-requests-with-hmac-sha256.md)). They stay inside the
+([ADR 0006](../adr/0006-sign-ingestion-requests-with-hmac-sha256.md)). They stay inside the
 template's defaults: the 100 kB JSON body limit, the global per-IP rate limit and no raw body.
 
 ### Request signing

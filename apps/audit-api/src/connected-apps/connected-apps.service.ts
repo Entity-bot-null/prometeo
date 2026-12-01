@@ -83,7 +83,7 @@ export const contexts = {
   webhookPrevious: (appId: string) => `connected_apps:${appId}:webhook_previous`,
 };
 
-// Connected applications and their secrets (docs/adr/0006). A secret is 32
+// Connected applications and their secrets (docs/audit/adr/0006). A secret is 32
 // random bytes, handed to the application once as base64url and kept here
 // only sealed by the SecretBox.
 @Injectable()
@@ -132,7 +132,7 @@ export class ConnectedAppsService {
       app,
       credentials: {
         variables: {
-          AUDIT_HUB_URL: env.APP_ORIGIN ?? 'http://localhost:3200',
+          AUDIT_HUB_URL: env.APP_ORIGIN ?? 'http://localhost:3071',
           AUDIT_HUB_APP: app.slug,
           AUDIT_HUB_KEY_ID: key.keyId,
           AUDIT_HUB_KEY_SECRET: key.keySecret,
@@ -174,13 +174,13 @@ export class ConnectedAppsService {
   }
 
   /**
-   * The end of an application's service (docs/privacy/processor-contract.md):
+   * The end of an application's service (docs/audit/privacy/processor-contract.md):
    * its audit log deleted batch by batch for at most budgetMs, then, once
    * nothing is left, what Audit Hub derived from it, and the application
    * retired in the same transaction: its keys gone, its webhook secrets
    * cleared, its pseudonymization key replaced by one nobody knows. Only a
    * suspended application, only with its slug typed again, never what a
-   * legal hold keeps (docs/adr/0007). Answers where it got to (call again
+   * legal hold keeps (docs/audit/adr/0007). Answers where it got to (call again
    * while deleting or waiting), and whether this call retired it.
    */
   async deleteLog(

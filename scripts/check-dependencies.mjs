@@ -6,7 +6,9 @@
 //    a sha512 integrity hash. A git repository, a tarball URL or a local
 //    directory bypasses the registry, its integrity checks and the release
 //    delay; pnpm already refuses them for transitive dependencies
-//    (blockExoticSubdeps), this covers the direct ones.
+//    (blockExoticSubdeps), this covers the direct ones. The workspace's own
+//    packages (apps/*, packages/*, as `workspace:*`) are this repository's
+//    code: a link to one of them is allowed, a link anywhere else is not.
 // 2. Licenses: production dependencies (what the app ships) use an allowed
 //    license; development tools may also use the development-only ones.
 //    Unknown licenses fail, and so does an exception for a package that left
@@ -21,16 +23,22 @@
 //    and the client whose code it generates) resolve to one version wherever
 //    the workspace uses them, so an update cannot move one of them alone
 //    (scripts/release-sets.mjs).
+// 5. Catalog: every dependency two or more packages use is declared once, in
+//    the default catalog of pnpm-workspace.yaml, and as `catalog:` in each
+//    package.json, so one edit updates it everywhere (scripts/catalog.mjs).
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { posix } from 'node:path';
 import { parseAllDocuments } from 'yaml';
 
+import { catalogProblems } from './catalog.mjs';
 import {
   checkInstallSettings,
   parseWorkspaceYaml,
   WorkspaceYamlError,
 } from './install-settings.mjs';
 import { isAllowed } from './licenses.mjs';
+import { workspacePackages } from './lib/workspace.mjs';
 import { checkReleaseSets } from './release-sets.mjs';
 
 const policy = JSON.parse(readFileSync(new URL('dependency-policy.json', import.meta.url), 'utf8'));
@@ -40,6 +48,8 @@ const problems = [];
 // --- Sources ---------------------------------------------------------------
 
 const lockfile = readFileSync(new URL('../pnpm-lock.yaml', import.meta.url), 'utf8');
+/** The folders of the workspace's own packages (apps/<name>, packages/<name>). */
+const workspaceDirs = new Set(workspacePackages().map((pkg) => pkg.dir));
 /** @type {string | undefined} */
 let current;
 /** @type {string | undefined} */
@@ -48,7 +58,8 @@ let checked = 0;
 /** Every package name in the lockfile, optional platform builds included. */
 const locked = new Set();
 for (const line of lockfile.split('\n')) {
-  // Package keys sit at two spaces of indentation: "  name@version:".
+  // Package keys sit at two spaces of indentation: "  name@version:", and so
+  // do the importers' folders ("  apps/<name>:", "  .:").
   const key = /^ {2}'?([^\s'][^']*?)'?:\s*$/.exec(line);
   if (key?.[1] !== undefined) {
     current = key[1];
@@ -58,9 +69,13 @@ for (const line of lockfile.split('\n')) {
   // package entry, only its importer's "name:" key and "version: link:...".
   const importerKey = /^ {6}'?([^\s'][^']*?)'?:\s*$/.exec(line);
   if (importerKey) dependency = importerKey[1];
-  if (/^ {8}version: link:/.test(line)) {
+  const link = /^ {8}version: link:(.+)$/.exec(line)?.[1]?.trim();
+  if (link !== undefined) {
     checked += 1;
     const name = dependency ?? '(unknown)';
+    // The importer's folder, then the link from it: a workspace package?
+    const target = posix.normalize(posix.join(current ?? '.', link));
+    if (workspaceDirs.has(target)) continue;
     if (!Object.hasOwn(policy.sources.exceptions, name)) {
       problems.push(
         `${name}: linked from a local directory (${line.trim()}), not resolved from the registry. Use a registry release, or add a reviewed exception to scripts/dependency-policy.json.`,
@@ -148,6 +163,23 @@ try {
   const settings = checkInstallSettings(workspace, policy.installSettings, today);
   problems.push(...settings.problems);
   for (const advisory of settings.advisories) console.warn(advisory);
+  // The catalog: shared dependencies at one version (scripts/catalog.mjs).
+  const importers = [
+    {
+      dir: '',
+      manifest: JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')),
+    },
+    ...workspacePackages().map(({ dir, manifest }) => ({ dir, manifest })),
+  ];
+  const catalog = workspace.catalog;
+  problems.push(
+    ...catalogProblems(
+      importers,
+      /** @type {Record<string, string>} */ (
+        typeof catalog === 'object' && catalog !== null && !Array.isArray(catalog) ? catalog : {}
+      ),
+    ),
+  );
 } catch (error) {
   if (!(error instanceof WorkspaceYamlError)) throw error;
   problems.push(

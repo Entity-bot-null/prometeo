@@ -53,8 +53,8 @@ allowBuilds:
   '@sentry/cli': false
   unrs-resolver: false
   '@parcel/watcher': false
-  # The API (apps/api). argon2's install script picks the prebuilt binding
-  # for the platform, or builds it: the native password hashing.
+  # The APIs (api, audit-api). argon2's install script picks the prebuilt
+  # binding for the platform, or builds it: the native password hashing.
   argon2: true
   # The Prisma CLI and engines download their platform binaries, checked
   # against the release's checksums.
@@ -63,6 +63,7 @@ allowBuilds:
   # Telemetry only.
   '@scarf/scarf': false
 
+# prometeo:begin landing
 # Optional dependencies that are never installed. sharp is the raster image
 # optimizer Astro offers (apps/landing): the landing uses vector images only,
 # with Astro's no-op image service (apps/landing/astro.config.mjs), and the
@@ -70,6 +71,7 @@ allowBuilds:
 # policy (scripts/dependency-policy.json).
 ignoredOptionalDependencies:
   - sharp
+# prometeo:end landing
 
 # Security overrides: transitive versions forced past a published advisory
 # until the dependency that pins them ships the fix, or, within the range a

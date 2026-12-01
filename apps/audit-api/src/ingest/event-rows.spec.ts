@@ -1,4 +1,4 @@
-import type { ActionSpec, AuditEvent } from 'audit-contract';
+import type { ActionSpec, AuditEvent } from '@prometeo/audit-contract';
 import { describe, expect, it } from 'vitest';
 import {
   type BuildInput,

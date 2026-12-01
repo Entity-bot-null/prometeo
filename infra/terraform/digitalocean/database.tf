@@ -4,8 +4,9 @@
 # connect to it.
 #
 # The roles and the database follow the guide exactly: app_migrator owns the
-# database `app` and its schema, app_runtime reads and writes data only, with
-# at most 50 connections. They are created by database/roles.sql, which
+# database (database_name: `app` for the product, `audit` for Audit Hub) and
+# its schema, app_runtime reads and writes data only, with at most 50
+# connections. They are created by database/roles.sql, which
 # `pnpm iac:database` applies from the server once the cluster and the server
 # exist (docs/deploy-vps.md#provision-with-terraform-digitalocean): the
 # cluster accepts connections from the server only, and SQL is the one way to
@@ -70,11 +71,12 @@ locals {
       app_runtime  = random_password.runtime.result
     } :
     role => format(
-      "postgresql://%s:%s@%s:%d/app?sslmode=require&uselibpqcompat=true",
+      "postgresql://%s:%s@%s:%d/%s?sslmode=require&uselibpqcompat=true",
       role,
       password,
       digitalocean_database_cluster.app.private_host,
       digitalocean_database_cluster.app.port,
+      var.database_name,
     )
   }
 }

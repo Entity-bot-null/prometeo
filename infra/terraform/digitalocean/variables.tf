@@ -23,6 +23,28 @@ variable "environment" {
   }
 }
 
+variable "deploy_path" {
+  description = "Where the deployment files go on the server, owned by the deploy user: /srv/app for the product (deploy/vps), /srv/audit-hub for Audit Hub (deploy/audit-vps). The Deploy workflow's DEPLOY_PATH."
+  type        = string
+  default     = "/srv/app"
+
+  validation {
+    condition     = can(regex("^/srv/[a-z][a-z0-9-]{0,30}$", var.deploy_path))
+    error_message = "deploy_path must be a folder directly under /srv, lowercase letters, digits and dashes (/srv/app, /srv/audit-hub)."
+  }
+}
+
+variable "database_name" {
+  description = "The application's database on the managed PostgreSQL: app for the product, audit for Audit Hub. Its roles are app_migrator and app_runtime either way (Audit Hub's migrations name app_runtime)."
+  type        = string
+  default     = "app"
+
+  validation {
+    condition     = can(regex("^[a-z][a-z0-9_]{0,30}$", var.database_name)) && !contains(["postgres", "defaultdb", "template0", "template1"], var.database_name)
+    error_message = "database_name: lowercase letters, digits and underscores, starting with a letter; not postgres, defaultdb or a template database."
+  }
+}
+
 variable "region" {
   description = "DigitalOcean region slug of the server, its network and its database (nyc3, fra1, ams3, lon1, sgp1...)."
   type        = string

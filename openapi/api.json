@@ -12,7 +12,10 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["data", "message"],
+                  "required": [
+                    "data",
+                    "message"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/Capabilities"
@@ -47,7 +50,9 @@
           }
         },
         "summary": "What this deployment offers: password recovery, public sign-up, change of email, invitations",
-        "tags": ["auth"]
+        "tags": [
+          "auth"
+        ]
       }
     },
     "/api/auth/sign-ups": {
@@ -78,7 +83,11 @@
                     "maxLength": 400
                   }
                 },
-                "required": ["email", "name", "password"]
+                "required": [
+                  "email",
+                  "name",
+                  "password"
+                ]
               }
             }
           }
@@ -129,7 +138,9 @@
           }
         },
         "summary": "Sign up: ask for a confirmation link",
-        "tags": ["auth"]
+        "tags": [
+          "auth"
+        ]
       }
     },
     "/api/auth/password-resets": {
@@ -150,7 +161,9 @@
                     "maxLength": 254
                   }
                 },
-                "required": ["email"]
+                "required": [
+                  "email"
+                ]
               }
             }
           }
@@ -211,7 +224,9 @@
           }
         },
         "summary": "Ask for a password reset link",
-        "tags": ["auth"]
+        "tags": [
+          "auth"
+        ]
       }
     },
     "/api/auth/password-resets/confirm": {
@@ -236,7 +251,10 @@
                     "maxLength": 400
                   }
                 },
-                "required": ["token", "password"]
+                "required": [
+                  "token",
+                  "password"
+                ]
               }
             }
           }
@@ -297,7 +315,9 @@
           }
         },
         "summary": "Choose a new password with a reset link's token",
-        "tags": ["auth"]
+        "tags": [
+          "auth"
+        ]
       }
     },
     "/api/account/email": {
@@ -323,7 +343,10 @@
                     "maxLength": 254
                   }
                 },
-                "required": ["currentPassword", "newEmail"]
+                "required": [
+                  "currentPassword",
+                  "newEmail"
+                ]
               }
             }
           }
@@ -399,7 +422,9 @@
           }
         ],
         "summary": "Ask to change the email address, confirming the current password",
-        "tags": ["account"]
+        "tags": [
+          "account"
+        ]
       }
     },
     "/api/account/deletion": {
@@ -420,7 +445,9 @@
                     "maxLength": 400
                   }
                 },
-                "required": ["password"]
+                "required": [
+                  "password"
+                ]
               }
             }
           }
@@ -496,7 +523,9 @@
           }
         ],
         "summary": "Delete the account for good, confirming the password",
-        "tags": ["account"]
+        "tags": [
+          "account"
+        ]
       }
     },
     "/api/auth/email-changes/confirm": {
@@ -516,7 +545,9 @@
                     "pattern": "^[A-Za-z0-9_-]{43}$"
                   }
                 },
-                "required": ["token"]
+                "required": [
+                  "token"
+                ]
               }
             }
           }
@@ -587,7 +618,9 @@
           }
         },
         "summary": "Confirm a new email address with the link sent to it",
-        "tags": ["auth"]
+        "tags": [
+          "auth"
+        ]
       }
     },
     "/api/auth/email-changes/revert": {
@@ -612,7 +645,10 @@
                     "maxLength": 400
                   }
                 },
-                "required": ["token", "password"]
+                "required": [
+                  "token",
+                  "password"
+                ]
               }
             }
           }
@@ -683,7 +719,9 @@
           }
         },
         "summary": "Undo a change of email with the link sent to the previous address",
-        "tags": ["auth"]
+        "tags": [
+          "auth"
+        ]
       }
     },
     "/api/admin/invitations": {
@@ -705,10 +743,16 @@
                   },
                   "role": {
                     "type": "string",
-                    "enum": ["member", "admin"]
+                    "enum": [
+                      "member",
+                      "admin"
+                    ]
                   }
                 },
-                "required": ["email", "role"]
+                "required": [
+                  "email",
+                  "role"
+                ]
               }
             }
           }
@@ -720,7 +764,10 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["data", "message"],
+                  "required": [
+                    "data",
+                    "message"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/Invitation"
@@ -810,7 +857,9 @@
           }
         ],
         "summary": "Invite an address to create an account with a role",
-        "tags": ["invitations"]
+        "tags": [
+          "invitations"
+        ]
       },
       "get": {
         "operationId": "InvitationsController_list",
@@ -844,7 +893,10 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["data", "message"],
+                  "required": [
+                    "data",
+                    "message"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/InvitationPage"
@@ -914,7 +966,9 @@
           }
         ],
         "summary": "Pending invitations, newest first",
-        "tags": ["invitations"]
+        "tags": [
+          "invitations"
+        ]
       }
     },
     "/api/admin/invitations/{id}": {
@@ -1002,7 +1056,9 @@
           }
         ],
         "summary": "Revoke an invitation: its link stops working at once",
-        "tags": ["invitations"]
+        "tags": [
+          "invitations"
+        ]
       }
     },
     "/api/auth/sign-in": {
@@ -1028,7 +1084,10 @@
                     "maxLength": 400
                   }
                 },
-                "required": ["email", "password"]
+                "required": [
+                  "email",
+                  "password"
+                ]
               }
             }
           }
@@ -1040,7 +1099,10 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["data", "message"],
+                  "required": [
+                    "data",
+                    "message"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/BrowserSession"
@@ -1105,7 +1167,10 @@
           }
         },
         "summary": "Sign in with email and password (web app)",
-        "tags": ["BrowserSessions", "auth"]
+        "tags": [
+          "BrowserSessions",
+          "auth"
+        ]
       }
     },
     "/api/auth/refresh": {
@@ -1120,7 +1185,10 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["data", "message"],
+                  "required": [
+                    "data",
+                    "message"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/BrowserSession"
@@ -1175,7 +1243,10 @@
           }
         },
         "summary": "Rotate the refresh cookie and mint a new access token (web app)",
-        "tags": ["BrowserSessions", "auth"]
+        "tags": [
+          "BrowserSessions",
+          "auth"
+        ]
       }
     },
     "/api/auth/logout": {
@@ -1250,7 +1321,10 @@
           }
         },
         "summary": "End the current session family and clear the cookies (web app)",
-        "tags": ["BrowserSessions", "auth"]
+        "tags": [
+          "BrowserSessions",
+          "auth"
+        ]
       }
     },
     "/api/auth/sign-ups/confirm": {
@@ -1275,7 +1349,10 @@
                     "maxLength": 400
                   }
                 },
-                "required": ["token", "password"]
+                "required": [
+                  "token",
+                  "password"
+                ]
               }
             }
           }
@@ -1287,7 +1364,10 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["data", "message"],
+                  "required": [
+                    "data",
+                    "message"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/BrowserSession"
@@ -1372,7 +1452,10 @@
           }
         },
         "summary": "Confirm a sign-up with its link's token and its password (web app)",
-        "tags": ["BrowserSessions", "auth"]
+        "tags": [
+          "BrowserSessions",
+          "auth"
+        ]
       }
     },
     "/api/auth/invitations/accept": {
@@ -1402,7 +1485,11 @@
                     "maxLength": 400
                   }
                 },
-                "required": ["token", "name", "password"]
+                "required": [
+                  "token",
+                  "name",
+                  "password"
+                ]
               }
             }
           }
@@ -1414,7 +1501,10 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["data", "message"],
+                  "required": [
+                    "data",
+                    "message"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/BrowserSession"
@@ -1489,7 +1579,10 @@
           }
         },
         "summary": "Accept an invitation with its link's token, choosing a name and a password (web app)",
-        "tags": ["BrowserSessions", "auth"]
+        "tags": [
+          "BrowserSessions",
+          "auth"
+        ]
       }
     },
     "/api/account/password": {
@@ -1515,7 +1608,10 @@
                     "maxLength": 400
                   }
                 },
-                "required": ["currentPassword", "newPassword"]
+                "required": [
+                  "currentPassword",
+                  "newPassword"
+                ]
               }
             }
           }
@@ -1527,7 +1623,10 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["data", "message"],
+                  "required": [
+                    "data",
+                    "message"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/BrowserSession"
@@ -1607,7 +1706,10 @@
           }
         ],
         "summary": "Change the password, confirming the current one (web app)",
-        "tags": ["BrowserSessions", "account"]
+        "tags": [
+          "BrowserSessions",
+          "account"
+        ]
       }
     },
     "/api/mobile/auth/sign-in": {
@@ -1633,7 +1735,10 @@
                     "maxLength": 400
                   }
                 },
-                "required": ["email", "password"]
+                "required": [
+                  "email",
+                  "password"
+                ]
               }
             }
           }
@@ -1645,7 +1750,10 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["data", "message"],
+                  "required": [
+                    "data",
+                    "message"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/Session"
@@ -1710,7 +1818,10 @@
           }
         },
         "summary": "Sign in with email and password (mobile app)",
-        "tags": ["MobileSessions", "mobile"]
+        "tags": [
+          "MobileSessions",
+          "mobile"
+        ]
       }
     },
     "/api/mobile/auth/refresh": {
@@ -1731,7 +1842,9 @@
                     "description": "The refresh token the last session response returned."
                   }
                 },
-                "required": ["refreshToken"]
+                "required": [
+                  "refreshToken"
+                ]
               }
             }
           }
@@ -1743,7 +1856,10 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["data", "message"],
+                  "required": [
+                    "data",
+                    "message"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/Session"
@@ -1808,7 +1924,10 @@
           }
         },
         "summary": "Renew the session: a new access token and a new refresh token (mobile app)",
-        "tags": ["MobileSessions", "mobile"]
+        "tags": [
+          "MobileSessions",
+          "mobile"
+        ]
       }
     },
     "/api/mobile/auth/logout": {
@@ -1829,7 +1948,9 @@
                     "description": "The refresh token the last session response returned."
                   }
                 },
-                "required": ["refreshToken"]
+                "required": [
+                  "refreshToken"
+                ]
               }
             }
           }
@@ -1880,7 +2001,10 @@
           }
         },
         "summary": "End the session family of a refresh token (mobile app)",
-        "tags": ["MobileSessions", "mobile"]
+        "tags": [
+          "MobileSessions",
+          "mobile"
+        ]
       }
     },
     "/api/mobile/auth/sign-ups/confirm": {
@@ -1905,7 +2029,10 @@
                     "maxLength": 400
                   }
                 },
-                "required": ["token", "password"]
+                "required": [
+                  "token",
+                  "password"
+                ]
               }
             }
           }
@@ -1917,7 +2044,10 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["data", "message"],
+                  "required": [
+                    "data",
+                    "message"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/Session"
@@ -2002,7 +2132,10 @@
           }
         },
         "summary": "Confirm a sign-up with its link's token and its password (mobile app)",
-        "tags": ["MobileSessions", "mobile"]
+        "tags": [
+          "MobileSessions",
+          "mobile"
+        ]
       }
     },
     "/api/mobile/auth/invitations/accept": {
@@ -2032,7 +2165,11 @@
                     "maxLength": 400
                   }
                 },
-                "required": ["token", "name", "password"]
+                "required": [
+                  "token",
+                  "name",
+                  "password"
+                ]
               }
             }
           }
@@ -2044,7 +2181,10 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["data", "message"],
+                  "required": [
+                    "data",
+                    "message"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/Session"
@@ -2119,7 +2259,10 @@
           }
         },
         "summary": "Accept an invitation with its link's token, choosing a name and a password (mobile app)",
-        "tags": ["MobileSessions", "mobile"]
+        "tags": [
+          "MobileSessions",
+          "mobile"
+        ]
       }
     },
     "/api/mobile/account/password": {
@@ -2145,7 +2288,10 @@
                     "maxLength": 400
                   }
                 },
-                "required": ["currentPassword", "newPassword"]
+                "required": [
+                  "currentPassword",
+                  "newPassword"
+                ]
               }
             }
           }
@@ -2157,7 +2303,10 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["data", "message"],
+                  "required": [
+                    "data",
+                    "message"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/Session"
@@ -2237,7 +2386,10 @@
           }
         ],
         "summary": "Change the password, confirming the current one (mobile app)",
-        "tags": ["MobileSessions", "mobile"]
+        "tags": [
+          "MobileSessions",
+          "mobile"
+        ]
       }
     },
     "/api/mobile/devices/{installationId}": {
@@ -2326,7 +2478,9 @@
           }
         ],
         "summary": "Register this installation for push notifications",
-        "tags": ["devices"]
+        "tags": [
+          "devices"
+        ]
       },
       "delete": {
         "description": "Called at sign-out, before the session ends. 404 when the installation is not registered for the signed-in account.",
@@ -2413,7 +2567,9 @@
           }
         ],
         "summary": "Stop push notifications to this installation",
-        "tags": ["devices"]
+        "tags": [
+          "devices"
+        ]
       }
     },
     "/api/users/me": {
@@ -2427,7 +2583,10 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["data", "message"],
+                  "required": [
+                    "data",
+                    "message"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/User"
@@ -2487,7 +2646,9 @@
           }
         ],
         "summary": "The signed-in user",
-        "tags": ["users"]
+        "tags": [
+          "users"
+        ]
       }
     },
     "/api/users": {
@@ -2523,7 +2684,10 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["data", "message"],
+                  "required": [
+                    "data",
+                    "message"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/UserPage"
@@ -2593,7 +2757,9 @@
           }
         ],
         "summary": "List users, newest first (admins only)",
-        "tags": ["users"]
+        "tags": [
+          "users"
+        ]
       }
     },
     "/api/users/{id}": {
@@ -2618,7 +2784,10 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["data", "message"],
+                  "required": [
+                    "data",
+                    "message"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/User"
@@ -2688,7 +2857,9 @@
           }
         ],
         "summary": "One user",
-        "tags": ["users"]
+        "tags": [
+          "users"
+        ]
       }
     },
     "/api/health/live": {
@@ -2702,20 +2873,28 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["data", "message"],
+                  "required": [
+                    "data",
+                    "message"
+                  ],
                   "properties": {
                     "data": {
                       "type": "object",
                       "properties": {
                         "status": {
                           "type": "string",
-                          "enum": ["ok"]
+                          "enum": [
+                            "ok"
+                          ]
                         },
                         "uptime": {
                           "type": "integer"
                         }
                       },
-                      "required": ["status", "uptime"],
+                      "required": [
+                        "status",
+                        "uptime"
+                      ],
                       "additionalProperties": false
                     },
                     "message": {
@@ -2728,7 +2907,9 @@
           }
         },
         "summary": "Liveness: the process is up (restart it when this fails)",
-        "tags": ["health"]
+        "tags": [
+          "health"
+        ]
       }
     },
     "/api/health/ready": {
@@ -2742,40 +2923,68 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["data", "message"],
+                  "required": [
+                    "data",
+                    "message"
+                  ],
                   "properties": {
                     "data": {
                       "type": "object",
                       "properties": {
                         "status": {
                           "type": "string",
-                          "enum": ["ok", "degraded"]
+                          "enum": [
+                            "ok",
+                            "degraded"
+                          ]
                         },
                         "checks": {
                           "type": "object",
                           "properties": {
                             "database": {
                               "type": "string",
-                              "enum": ["ok"]
+                              "enum": [
+                                "ok"
+                              ]
                             },
                             "redis": {
                               "type": "string",
-                              "enum": ["ok", "unavailable", "disabled"]
+                              "enum": [
+                                "ok",
+                                "unavailable",
+                                "disabled"
+                              ]
                             },
                             "mail": {
                               "type": "string",
-                              "enum": ["ok", "degraded", "disabled"]
+                              "enum": [
+                                "ok",
+                                "degraded",
+                                "disabled"
+                              ]
                             },
                             "push": {
                               "type": "string",
-                              "enum": ["ok", "degraded", "disabled"]
+                              "enum": [
+                                "ok",
+                                "degraded",
+                                "disabled"
+                              ]
                             }
                           },
-                          "required": ["database", "redis", "mail", "push"],
+                          "required": [
+                            "database",
+                            "redis",
+                            "mail",
+                            "push"
+                          ],
                           "additionalProperties": false
                         }
                       },
-                      "required": ["status", "checks"],
+                      "required": [
+                        "status",
+                        "checks"
+                      ],
                       "additionalProperties": false
                     },
                     "message": {
@@ -2798,7 +3007,9 @@
           }
         },
         "summary": "Readiness: dependencies are reachable (route traffic only while this passes)",
-        "tags": ["health"]
+        "tags": [
+          "health"
+        ]
       }
     },
     "/api/telemetry/web-vitals": {
@@ -2842,7 +3053,12 @@
                           "properties": {
                             "name": {
                               "type": "string",
-                              "enum": ["FCP", "INP", "LCP", "TTFB"]
+                              "enum": [
+                                "FCP",
+                                "INP",
+                                "LCP",
+                                "TTFB"
+                              ]
                             },
                             "value": {
                               "type": "number",
@@ -2862,7 +3078,11 @@
                               ]
                             }
                           },
-                          "required": ["name", "value", "navigationType"],
+                          "required": [
+                            "name",
+                            "value",
+                            "navigationType"
+                          ],
                           "additionalProperties": false
                         },
                         {
@@ -2870,7 +3090,9 @@
                           "properties": {
                             "name": {
                               "type": "string",
-                              "enum": ["CLS"]
+                              "enum": [
+                                "CLS"
+                              ]
                             },
                             "value": {
                               "type": "number",
@@ -2890,14 +3112,21 @@
                               ]
                             }
                           },
-                          "required": ["name", "value", "navigationType"],
+                          "required": [
+                            "name",
+                            "value",
+                            "navigationType"
+                          ],
                           "additionalProperties": false
                         }
                       ]
                     }
                   }
                 },
-                "required": ["route", "metrics"],
+                "required": [
+                  "route",
+                  "metrics"
+                ],
                 "additionalProperties": false
               }
             }
@@ -2949,7 +3178,9 @@
           }
         },
         "summary": "Report the Web Vitals of a page load",
-        "tags": ["telemetry"]
+        "tags": [
+          "telemetry"
+        ]
       }
     }
   },
@@ -2972,11 +3203,16 @@
     "schemas": {
       "ErrorResponse": {
         "type": "object",
-        "required": ["data", "message"],
+        "required": [
+          "data",
+          "message"
+        ],
         "properties": {
           "data": {
             "nullable": true,
-            "enum": [null]
+            "enum": [
+              null
+            ]
           },
           "message": {
             "type": "string"
@@ -2992,7 +3228,10 @@
       },
       "FieldError": {
         "type": "object",
-        "required": ["path", "message"],
+        "required": [
+          "path",
+          "message"
+        ],
         "properties": {
           "path": {
             "type": "string",
@@ -3021,7 +3260,12 @@
             "$ref": "#/components/schemas/SessionUser"
           }
         },
-        "required": ["accessToken", "expiresIn", "sessionId", "user"],
+        "required": [
+          "accessToken",
+          "expiresIn",
+          "sessionId",
+          "user"
+        ],
         "additionalProperties": false
       },
       "Capabilities": {
@@ -3040,7 +3284,12 @@
             "type": "boolean"
           }
         },
-        "required": ["passwordReset", "signUp", "emailChange", "invitations"],
+        "required": [
+          "passwordReset",
+          "signUp",
+          "emailChange",
+          "invitations"
+        ],
         "additionalProperties": false
       },
       "DeviceRegistration": {
@@ -3052,15 +3301,23 @@
           },
           "platform": {
             "type": "string",
-            "enum": ["ios", "android"]
+            "enum": [
+              "ios",
+              "android"
+            ]
           },
           "kind": {
             "default": "expo",
             "type": "string",
-            "enum": ["expo"]
+            "enum": [
+              "expo"
+            ]
           }
         },
-        "required": ["pushToken", "platform"]
+        "required": [
+          "pushToken",
+          "platform"
+        ]
       },
       "Invitation": {
         "type": "object",
@@ -3075,7 +3332,10 @@
           },
           "role": {
             "type": "string",
-            "enum": ["member", "admin"]
+            "enum": [
+              "member",
+              "admin"
+            ]
           },
           "invitedBy": {
             "nullable": true,
@@ -3089,7 +3349,10 @@
                 "type": "string"
               }
             },
-            "required": ["id", "name"],
+            "required": [
+              "id",
+              "name"
+            ],
             "additionalProperties": false
           },
           "createdAt": {
@@ -3102,7 +3365,14 @@
             "format": "date-time"
           }
         },
-        "required": ["id", "email", "role", "invitedBy", "createdAt", "expiresAt"],
+        "required": [
+          "id",
+          "email",
+          "role",
+          "invitedBy",
+          "createdAt",
+          "expiresAt"
+        ],
         "additionalProperties": false
       },
       "InvitationPage": {
@@ -3119,7 +3389,10 @@
             "minimum": 0
           }
         },
-        "required": ["items", "total"],
+        "required": [
+          "items",
+          "total"
+        ],
         "additionalProperties": false
       },
       "Session": {
@@ -3138,7 +3411,12 @@
             "$ref": "#/components/schemas/SessionUser"
           }
         },
-        "required": ["accessToken", "refreshToken", "expiresIn", "user"],
+        "required": [
+          "accessToken",
+          "refreshToken",
+          "expiresIn",
+          "user"
+        ],
         "additionalProperties": false
       },
       "SessionUser": {
@@ -3157,10 +3435,18 @@
           },
           "role": {
             "type": "string",
-            "enum": ["member", "admin"]
+            "enum": [
+              "member",
+              "admin"
+            ]
           }
         },
-        "required": ["id", "email", "name", "role"],
+        "required": [
+          "id",
+          "email",
+          "name",
+          "role"
+        ],
         "additionalProperties": false
       },
       "User": {
@@ -3179,14 +3465,23 @@
           },
           "role": {
             "type": "string",
-            "enum": ["member", "admin"]
+            "enum": [
+              "member",
+              "admin"
+            ]
           },
           "createdAt": {
             "type": "string",
             "format": "date-time"
           }
         },
-        "required": ["id", "email", "name", "role", "createdAt"],
+        "required": [
+          "id",
+          "email",
+          "name",
+          "role",
+          "createdAt"
+        ],
         "additionalProperties": false
       },
       "UserPage": {
@@ -3203,7 +3498,10 @@
             "minimum": 0
           }
         },
-        "required": ["items", "total"],
+        "required": [
+          "items",
+          "total"
+        ],
         "additionalProperties": false
       }
     }

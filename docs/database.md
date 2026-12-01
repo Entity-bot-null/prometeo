@@ -176,12 +176,11 @@ procedure body (a `CALL`, a `SELECT` of a function, a trigger) or a dynamic stat
 - **Small:** one change per migration, so a failure leaves at most a known part applied.
 - **Bounded locks:** start a migration that alters a busy table with `SET lock_timeout = '5s';`:
   it fails fast instead of queueing every request behind its lock
-  (`20261021190000_add_session_rotation` on `sessions`, `20261021190100_add_items` for its foreign
-  key to `users`).
+  (`20261201000100_bind_sessions_to_their_client` on `sessions`).
 - **Large tables:** build indexes with `CREATE INDEX CONCURRENTLY` in a migration of their own (it
   cannot run inside a transaction); backfill in batches, not in one statement. A CHECK constraint on
   a large table goes in `NOT VALID`, then `VALIDATE CONSTRAINT`, which does not block reads or
-  writes meanwhile (`20261013005913_add_password_recovery` does so on `users`).
+  writes meanwhile.
 - **Rehearse** anything that rewrites data or locks a large table against a restored copy of
   production.
 

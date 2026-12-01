@@ -14,6 +14,7 @@ import {
   PROFILES,
   REFERENCE_EXEMPT,
   TARGET_NAMES,
+  TEMPLATE_ONLY,
   TARGETS,
   unmetRequirements,
 } from './targets.mjs';
@@ -274,8 +275,10 @@ export function planInit(root, kept) {
     ).length;
     if (count > 0) markedFiles.push({ file, blocks: count });
   }
-  const scripts = readRootScripts(root).filter((script) =>
-    dropped.some((name) => TARGETS[name].scripts.includes(script)),
+  const scripts = readRootScripts(root).filter(
+    (script) =>
+      dropped.some((name) => TARGETS[name].scripts.includes(script)) ||
+      (dropped.length > 0 && TEMPLATE_ONLY.scripts.includes(script)),
   );
   return { kept: [...kept], dropped, paths, markedFiles, scripts };
 }

@@ -72,7 +72,9 @@
 //   GET /api/health/ready        200; "degraded" (an optional dependency down)
 //                                is reported without failing
 import { parseArgs } from 'node:util';
+// prometeo:begin landing,web,mobile
 import { hasApp } from './lib/workspace.mjs';
+// prometeo:end landing,web,mobile
 
 const TIMEOUT_MS = 10_000;
 
@@ -176,6 +178,7 @@ function data(body) {
   return /** @type {Record<string, unknown>} */ (value);
 }
 
+// prometeo:begin mobile
 /**
  * A link file of the app: JSON when the app's identity is set, 404 while it
  * is not, nothing else (Apple and Google refuse a redirect).
@@ -195,7 +198,9 @@ function appLinkFile(response, body, describe) {
   }
   return describe(parse(body));
 }
+// prometeo:end mobile
 
+// prometeo:begin web,audit
 /** A single-page app's app-config.json: its release is --release when given. @param {string} body */
 function runtimeConfig(body) {
   const config = json(body);
@@ -204,6 +209,7 @@ function runtimeConfig(body) {
   }
   return `environment ${String(config.environment)}, release ${String(config.release)}`;
 }
+// prometeo:end web,audit
 
 /** What the API answers through the web server, either platform. @param {string} origin */
 async function apiThroughWebServer(origin) {

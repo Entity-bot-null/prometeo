@@ -10,6 +10,7 @@
   "scripts": {
     "prepare": "husky",
     "prometeo": "node tooling/prometeo/cli.mjs",
+    "profiles:check": "node scripts/ci/profiles.mjs",
     "dev": "node scripts/dev.mjs",
     "dev:demo": "node scripts/dev-demo.mjs",
     "dev:totp": "pnpm --silent --filter audit-api dev:totp",

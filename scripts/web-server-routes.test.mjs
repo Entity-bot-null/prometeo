@@ -107,33 +107,43 @@ function emailedScreens() {
 }
 // prometeo:end web,mobile
 
+/**
+ * The routes this project's image can stage, in order: each route file goes
+ * with its target (pnpm prometeo init), and stage.sh with them, so a project
+ * expects only the routes it can still serve.
+ * @param {string[]} names
+ */
+const servable = (names) =>
+  names.filter((name) => exists(`${IMAGE}/nginx/routes/${name}.conf.template`));
+
 describe('which routes the image serves, by the apps the repository holds', () => {
   test('every profile with a landing or a web app (docs/monorepo.md#profiles)', () => {
     // web: api, web, landing; app: api, mobile, landing; platform and full: all.
-    assert.deepEqual(stagedRoutes(['api', 'web', 'landing']), ['landing', 'web']);
-    assert.deepEqual(stagedRoutes(['api', 'mobile', 'landing']), [
-      'landing',
-      'app-links',
-      'open-in-app',
-    ]);
+    assert.deepEqual(stagedRoutes(['api', 'web', 'landing']), servable(['landing', 'web']));
+    assert.deepEqual(
+      stagedRoutes(['api', 'mobile', 'landing']),
+      servable(['landing', 'app-links', 'open-in-app']),
+    );
     // With the web app, it serves /app/*; the phones still open those links
     // in the mobile app.
-    assert.deepEqual(stagedRoutes(['api', 'web', 'mobile', 'landing']), [
-      'landing',
-      'web',
-      'app-links',
-    ]);
+    assert.deepEqual(
+      stagedRoutes(['api', 'web', 'mobile', 'landing']),
+      servable(['landing', 'web', 'app-links']),
+    );
   });
 
   test('without a landing, the root leads to the web app', () => {
-    assert.deepEqual(stagedRoutes(['api', 'web']), ['no-landing', 'web']);
+    assert.deepEqual(stagedRoutes(['api', 'web']), servable(['no-landing', 'web']));
     assert.match(block(route('no-landing'), 'location = / {'), /return 302 \/app\/;/);
   });
 
   test('a test can build the image of another profile, never with an app the repository lacks', () => {
     const all = ['api', 'web', 'mobile', 'landing'];
-    assert.deepEqual(stagedRoutes(all, 'landing mobile'), ['landing', 'app-links', 'open-in-app']);
-    assert.deepEqual(stagedRoutes(['api', 'landing'], 'landing mobile'), ['landing']);
+    assert.deepEqual(
+      stagedRoutes(all, 'landing mobile'),
+      servable(['landing', 'app-links', 'open-in-app']),
+    );
+    assert.deepEqual(stagedRoutes(['api', 'landing'], 'landing mobile'), servable(['landing']));
   });
 
   test('every route it can stage exists, and none is staged twice', () => {

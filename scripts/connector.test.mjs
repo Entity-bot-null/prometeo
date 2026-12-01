@@ -39,6 +39,7 @@ import {
   payloadOf,
   PRISTINE_DIR,
   readManifest,
+  resolveTarget,
   SPA_CONTRACT_FILES,
   status,
   update,
@@ -241,8 +242,11 @@ describe('payloadOf and adaptersOf', () => {
         assert.equal(payload.get(`${CORE}/${file}`), readFileSync(join(source, file), 'utf8'));
       }
     }
-    // The shim re-exports the package 'audit-contract'; the project gets its source instead.
-    assert.doesNotMatch(payload.get(`${CORE}/contract/index.ts`) ?? '', /from 'audit-contract'/);
+    // The shim re-exports the package '@prometeo/audit-contract'; the project gets its source instead.
+    assert.doesNotMatch(
+      payload.get(`${CORE}/contract/index.ts`) ?? '',
+      /from '@prometeo\/audit-contract/,
+    );
     for (const file of payload.keys()) assert.ok(file.startsWith(`${CORE}/`), file);
   });
 
@@ -379,7 +383,7 @@ describe('the Expo kind', () => {
     for (const [file, content] of payload) assert.equal(read(target, file), content, file);
     for (const [file, content] of adapters) assert.equal(read(target, file), content, file);
     const steps = nextSteps(result);
-    assert.match(steps, /^Installed audit-expo /);
+    assert.match(steps, /^Installed @prometeo\/audit-expo /);
     assert.match(steps, /expo install expo-crypto/);
     assert.match(steps, /connection-guide\.md#the-mobile-app/);
     assert.deepEqual(status(target).modified, []);
@@ -455,9 +459,41 @@ describe('the SPA kind', () => {
     assert.equal(result.migration, undefined);
     for (const [file, content] of payload) assert.equal(read(target, file), content, file);
     const steps = nextSteps(result);
-    assert.match(steps, /^Installed audit-web /);
+    assert.match(steps, /^Installed @prometeo\/audit-web /);
     assert.match(steps, /auditClientEvents/);
     assert.match(steps, /connection-guide\.md#the-web-app/);
+  });
+});
+
+describe('resolveTarget', () => {
+  /** A project created from Prometeo: its API, its web app and its Expo app. */
+  function prometeo() {
+    const dir = project();
+    write(dir, 'apps/web/package.json', '{ "name": "web" }\n');
+    write(dir, 'apps/mobile/package.json', '{ "name": "mobile" }\n');
+    return dir;
+  }
+
+  test("a project created from Prometeo: the API's connector at its root, the others in their app", () => {
+    const root = prometeo();
+    assert.equal(resolveTarget(root, 'api'), root);
+    assert.equal(resolveTarget(root, 'spa'), join(root, 'apps/web'));
+    assert.equal(resolveTarget(root, 'expo'), join(root, 'apps/mobile'));
+  });
+
+  test('an app named directly, or an Expo app at the root of its project, is itself', () => {
+    const root = prometeo();
+    assert.equal(resolveTarget(join(root, 'apps/web'), 'spa'), join(root, 'apps/web'));
+    assert.equal(resolveTarget(join(root, 'apps/mobile'), 'expo'), join(root, 'apps/mobile'));
+    const app = join(TMP, `app-${String((counter += 1))}`);
+    write(app, 'package.json', '{ "name": "app" }\n');
+    assert.equal(resolveTarget(app, 'expo'), app);
+  });
+
+  test('a project without that app, or an unknown kind, is left as given', () => {
+    const root = project();
+    assert.equal(resolveTarget(root, 'spa'), root);
+    assert.equal(resolveTarget(root, 'nope'), root);
   });
 });
 
@@ -513,7 +549,7 @@ describe('add', () => {
 
     const contract = read(source, 'packages/audit-contract/src/version.ts');
     assert.deepEqual(manifestOf(target), {
-      connector: 'audit-nestjs',
+      connector: '@prometeo/audit-nestjs',
       kind: 'api',
       version: '1.2.3',
       contractVersion: Number(/CONTRACT_VERSION = (\d+);/.exec(contract)?.[1]),
@@ -931,7 +967,7 @@ describe('diff', () => {
 describe('nextSteps', () => {
   /** @type {import('./connector.mjs').Manifest} */
   const manifest = {
-    connector: 'audit-nestjs',
+    connector: '@prometeo/audit-nestjs',
     kind: 'api',
     version: '1.2.3',
     contractVersion: 1,
@@ -942,7 +978,7 @@ describe('nextSteps', () => {
   test('after add without the migration: the commands that write it later', () => {
     const text = nextSteps({ manifest, kept: [], schemaChanged: true, migration: undefined });
     const lines = text.split('\n');
-    assert.equal(lines[0], 'Installed audit-nestjs 1.2.3 (contract 1).');
+    assert.equal(lines[0], 'Installed @prometeo/audit-nestjs 1.2.3 (contract 1).');
     assert.match(lines[1] ?? '', /^1\. The models are in apps\/api\/prisma\/schema\.prisma\./);
     assert.match(lines[1] ?? '', /`pnpm connector migration --target <this project>`/);
     assert.deepEqual(
@@ -959,7 +995,7 @@ describe('nextSteps', () => {
       migration: '/project/apps/api/prisma/migrations/x/migration.sql',
     });
     assert.deepEqual(text.split('\n').slice(0, 3), [
-      'Installed audit-nestjs 1.2.3 (contract 1).',
+      'Installed @prometeo/audit-nestjs 1.2.3 (contract 1).',
       "Kept the project's own: apps/api/src/audit/host.ts, apps/api/src/audit/app-catalog.ts.",
       '1. Migration written: /project/apps/api/prisma/migrations/x/migration.sql. Apply it: `pnpm db:migrate`.',
     ]);
@@ -995,7 +1031,7 @@ describe('the command line', () => {
     const target = project();
     const added = connector(['add', '--target', target, '--no-migration']);
     assert.equal(added.status, 0, added.stderr);
-    assert.match(added.stdout, /^Installed audit-nestjs \S+ \(contract \d+\)\.$/m);
+    assert.match(added.stdout, /^Installed @prometeo\/audit-nestjs \S+ \(contract \d+\)\.$/m);
     assert.match(added.stdout, /^1\. The models are in apps\/api\/prisma\/schema\.prisma\./m);
 
     const clean = connector(['status', '--target', target, '--check']);
@@ -1009,6 +1045,39 @@ describe('the command line', () => {
     assert.match(edited.stdout, /^Edited here:\n {2}apps\/api\/src\/audit\/audit\.constants\.ts$/m);
     // Without --check it only reports.
     assert.equal(connector(['status', '--target', target]).status, 0);
+  });
+
+  test('a project created from Prometeo, named by its root: each connector where it belongs', () => {
+    const root = project();
+    write(root, 'apps/web/package.json', '{ "name": "web" }\n');
+    write(root, 'apps/mobile/package.json', '{ "name": "mobile" }\n');
+    for (const kind of ['api', 'spa', 'expo']) {
+      const added = connector(['add', '--target', root, '--kind', kind, '--no-migration']);
+      assert.equal(added.status, 0, added.stderr);
+    }
+    assert.equal(manifestOf(root).kind, 'api');
+    assert.equal(manifestOf(join(root, 'apps/web')).kind, 'spa');
+    assert.equal(manifestOf(join(root, 'apps/mobile')).kind, 'expo');
+    assert.ok(existsSync(join(root, 'apps/web/src/audit/reporter.ts')));
+    assert.ok(existsSync(join(root, 'apps/mobile/src/lib/audit/audit-client.ts')));
+    for (const kind of ['api', 'spa', 'expo']) {
+      const run = connector(['status', '--target', root, '--kind', kind, '--check']);
+      assert.equal(run.status, 0, `${kind}: ${run.stderr}`);
+    }
+    // Without --kind, the project's root is the API's connector.
+    assert.equal(connector(['status', '--target', root, '--check']).status, 0);
+    // A directory with another kind's connector is refused, not misread.
+    const mismatch = connector(['status', '--target', join(root, 'apps/web'), '--kind', 'api']);
+    assert.equal(mismatch.status, 2);
+    assert.match(mismatch.stderr, /has the spa connector, not the api one/);
+  });
+
+  test('an unknown kind is refused with the usage exit code, before anything is written', () => {
+    const target = project();
+    const run = connector(['add', '--target', target, '--kind', 'cli']);
+    assert.equal(run.status, 2);
+    assert.match(run.stderr, /^Unknown kind cli: one of api, expo, spa/);
+    assert.equal(existsSync(join(target, MANIFEST)), false);
   });
 
   test('status --check passes a project that is only behind the available version', () => {

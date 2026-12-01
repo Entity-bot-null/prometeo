@@ -4,8 +4,7 @@ Step-by-step instructions for the changes you will make most often, in the app, 
 landing and the server. The API recipes are the web template's, whose API this one is: they were
 validated there by building a complete example feature (a `notes` table, its API module, contract,
 screen and tests) and running every gate on it, and the code below is that example. The app's
-recipes follow the items feature (`apps/mobile/src/features/items`), the template's own example:
-copy it and rename.
+recipes follow the admin feature (`apps/mobile/src/features/admin`): copy it and rename.
 
 When something fails along the way, see [troubleshooting.md](troubleshooting.md) and the README's
 table ([README.md](../README.md#troubleshooting)).
@@ -108,7 +107,7 @@ store build ([releases.md](releases.md)), deploy and roll back the server
 ## Add an API module
 
 A module is a folder in `apps/api/src/<name>/` with its schemas, service, controller, module and
-tests. `items/` is the reference for a resource each user owns; `users/` for one with roles. The
+tests. `users/` is the reference for a resource with roles. The
 example below is the web template's, built and checked there with every gate: the API is the same.
 
 **1. Schemas** (`dto/note.schemas.ts`): input and output shapes, the single source for validation,
@@ -298,9 +297,9 @@ import { NotesService } from './notes.service.js';
 export class NotesModule {}
 ```
 
-**5. Contract:** `pnpm contract`, then review the diff of `openapi/openapi.json` and
+**5. Contract:** `pnpm contract`, then review the diff of `openapi/api.json` and
 `apps/mobile/src/api/schema.d.ts`. Until you run it, `pnpm test` fails with `matches the committed
-openapi/openapi.json (run pnpm contract when this fails)`: that is the drift gate doing its job.
+openapi/api.json (run pnpm contract when this fails)`: that is the drift gate doing its job.
 
 **6. Unit tests** (`notes.service.spec.ts`): the service with Prisma faked, one test per rule.
 Cover **every** service method: unit coverage counts services, guards and utilities, and the
@@ -479,7 +478,7 @@ describe('Notes (integration)', () => {
 ## Change the API contract
 
 The contract changes whenever a controller or a schema in `dto/` changes. Always: `pnpm contract`,
-then commit `openapi/openapi.json` and `apps/mobile/src/api/schema.d.ts` in the same pull request
+then commit `openapi/api.json` and `apps/mobile/src/api/schema.d.ts` in the same pull request
 as the code, and point reviewers to the contract diff.
 
 - **Safe (additive):** a new route, a new optional input field, a new output field.
@@ -649,7 +648,7 @@ the transaction of the change it reports, never send it from the request.
            subject: `Welcome to ${product}`,
            heading: `Welcome, ${user.name}`,
            paragraphs: ['Your account is ready.'],
-           action: { label: 'Open the app', url: `${appUrl}/items` },
+           action: { label: 'Open the app', url: `${appUrl}/` },
            footer: ['You get this message because an account was created with this address.'],
          },
          product,
@@ -768,7 +767,7 @@ account; the worker sends it through Expo's push service. The app registers its 
 
 ## Add a screen to the app
 
-The steps of [mobile-architecture.md](mobile-architecture.md#adding-a-feature), with the items
+The steps of [mobile-architecture.md](mobile-architecture.md#adding-a-feature), with the admin
 feature as the model:
 
 1. **The API and the contract** first, when the screen needs data the API does not serve yet
@@ -806,11 +805,11 @@ feature as the model:
    a label, the loading, empty, error and offline states (`EmptyState`, `ErrorState`, `AlertText`
    for messages that appear without navigation).
 4. **The route**, a thin file in `apps/mobile/src/app/` that validates its parameters and renders
-   the screen (`apps/mobile/src/app/(app)/items/[id].tsx`). A route that needs a role goes behind a
+   the screen (`apps/mobile/src/app/(app)/admin/users.tsx`). A route that needs a role goes behind a
    `Stack.Protected` guard; navigation after a sign-in or sign-out is the guards' job, never the
    screen's.
 5. **Tests:** the hooks and logic (unit); the screen through the stubbed API, queried by role and
-   label (`<name>.int.spec.tsx`, as `features/items/items.int.spec.tsx`); the screen's states in
+   label (`<name>.int.spec.tsx`, as `features/admin/admin.int.spec.tsx`); the screen's states in
    `apps/mobile/src/a11y.spec.tsx` (every new screen goes there); a Maestro flow when it is a
    critical journey ([Add an end-to-end flow](#add-an-end-to-end-flow)).
 6. **Check:** `pnpm verify`, then the screen on Android and iOS, light and dark, the largest font
@@ -854,8 +853,7 @@ and a link never performs an action by itself (it opens a screen; the user acts)
 
 1. Declare it in `FLAGS` of `apps/mobile/src/lib/flags/index.ts`, with its default and a
    description of why it exists ([mobile-architecture.md](mobile-architecture.md#feature-flags)).
-2. Read it with `isEnabled('<name>')` where the feature starts (the items screen reads
-   `newItemForm` this way); test both values.
+2. Read it with `isEnabled('<name>')` where the feature starts; test both values.
 3. Try it in development and preview builds with `EXPO_PUBLIC_FLAGS=name=true`.
 4. Remove the flag and the dead branch once the feature is on for everyone: a flag is temporary.
 
@@ -1071,7 +1069,7 @@ After `git pull` (or switching branches):
 | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | `pnpm-lock.yaml`                                                              | `pnpm install`                                                             |
 | `apps/api/prisma/migrations/`                                                 | `pnpm db:migrate` (applies them, regenerates the client)                   |
-| `openapi/openapi.json`                                                        | nothing: the generated types come in the same commit                       |
+| `openapi/api.json`                                                            | nothing: the generated types come in the same commit                       |
 | `apps/api/.env.example`, `apps/mobile/.env.example`                           | copy new variables into your `.env` files                                  |
 | native configuration (`apps/mobile/app.config.ts`, a module with native code) | `pnpm prebuild`, then `pnpm android` / `pnpm ios`: a new development build |
 

@@ -20,7 +20,7 @@ checked in review. The reasons and details live in [docs/](./).
 | The Rules of React and of hooks, so the React Compiler can optimize                                                                                                        | ESLint (`eslint-config-expo`, React hooks)                                                                                       |
 | Code, comments, commits and docs in English (the exceptions: `docs/manual.es.md` and `docs/step-by-step.es.md`, the Spanish manual and guide)                              | review                                                                                                                           |
 | Comments explain why, not what                                                                                                                                             | review                                                                                                                           |
-| Names say what things are: `useUsers`, `InvitationsScreen`, `adminKeys`, `toInternalPath`; files named after their main export                                                    | review                                                                                                                           |
+| Names say what things are: `useUsers`, `InvitationsScreen`, `adminKeys`, `toInternalPath`; files named after their main export                                             | review                                                                                                                           |
 
 ## Architecture
 

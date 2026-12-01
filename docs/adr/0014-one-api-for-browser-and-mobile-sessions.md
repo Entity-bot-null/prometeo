@@ -65,7 +65,9 @@ an acceptance) ends the session the browser's cookie already held: one family pe
 may name the sessions it ends (`sessionIds`) so a session started meanwhile survives. Two refreshes
 of one token within 30 seconds: the second answers 401 and keeps the cookies (the race window).
 Cookie name, path, `Secure` and `SameSite` (`AUTH_COOKIE_SAMESITE`, `strict` by default) as in the
-web template (`auth/auth.constants.ts`).
+web template (`auth/auth.constants.ts`). No cookie parser runs for the whole API (the web template
+had `cookie-parser`): only these routes read the `Cookie` header (`auth/session-cookies.ts`), so
+no other route can be authenticated by a cookie, even by mistake.
 
 **Mobile routes**, the same flows under `/api/mobile`: `POST /api/mobile/auth/sign-in`,
 `/api/mobile/auth/refresh`, `/api/mobile/auth/logout`, `/api/mobile/auth/sign-ups/confirm`,

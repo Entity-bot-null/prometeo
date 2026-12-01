@@ -171,8 +171,7 @@ version still in use ([api-conventions.md](api-conventions.md)).
 - **Impact:** degraded, not down: rate limits count per instance (more permissive by the number of
   instances), every cache read goes to the database (more database load), locks and idempotency
   claims fail closed (503 `Service temporarily unavailable, retry later`, logged
-  `dependency: redis`): jobs skip their run, and a write the app sends with an `Idempotency-Key`
-  is refused; the app shows its retry state and the person tries again. Redis holds nothing that
+  `dependency: redis`): jobs skip their run. Redis holds nothing that
   must survive ([disaster-recovery.md](disaster-recovery.md#what-to-protect)).
 - **First checks:** the reason in the line: `ECONNREFUSED` or a timeout (down, network), `WRONGPASS`
   or `NOAUTH` (credentials changed), `LOADING` (Redis restarting and loading its data, transient),

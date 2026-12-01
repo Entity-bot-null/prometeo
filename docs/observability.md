@@ -40,7 +40,7 @@ Nothing optional is needed to run, test or deploy the template: without `SENTRY_
 | Is the API failing?                                  | Uptime checks and readiness; 5xx rate (`app.server.errors`, `http.server.request.duration` by status); new issues in the API's Sentry project                                                          |
 | When did it start?                                   | The metric's time series; the issue's first-seen time in Sentry                                                                                                                                        |
 | How many users does it affect?                       | Sentry's users per issue (opaque user ids); share of requests failing; distinct `userId` on the access lines of failing requests                                                                       |
-| Which endpoint is failing?                           | `http.route` on metrics, spans and error reports; the path in the error log line (`GET /api/items/7 -> 500`)                                                                                           |
+| Which endpoint is failing?                           | `http.route` on metrics, spans and error reports; the path in the error log line (`GET /api/users/me -> 500`)                                                                                          |
 | Which version introduced it?                         | API: `release` (the commit SHA) on every log line, error report and span; Sentry's "first seen in release"; compare by `service.version`. App: the release, build and `update.id` of its Sentry events |
 | Where exactly?                                       | The stack trace (Sentry, error log line); the trace's spans: route, Express handler, query, outgoing call                                                                                              |
 | Application, database, infrastructure or dependency? | `error.origin` (`application`, `database`, `dependency`, `unavailable`) on the error metric, log line and report; readiness checks; pool and dependency metrics                                        |
@@ -102,7 +102,7 @@ computer often the person's name) and no machine id. To name the server, set
   by its class and code only (`apps/api/src/common/logging/error-summary.ts`): Prisma's messages
   can quote a query's arguments.
 - **Errors:** every 5xx is logged once by the error filter with the stack, the request id and its
-  origin: `GET /api/items/7 -> 502 (request 0190..., dependency: billing)`. 4xx are normal client
+  origin: `GET /api/users/me -> 502 (request 0190..., dependency: billing)`. 4xx are normal client
   behavior and not logged as errors ([error-handling.md](error-handling.md)).
 - Logs go to stdout/stderr; the platform collects them (REQUIRES CONFIGURATION: retention, access,
   search).
@@ -200,7 +200,7 @@ errors are then only logged. This section is the API's; the app's reports:
 | 4xx, deliberate 503s (readiness, shutdown)                                         | no       |
 
 **Metadata on each report:** environment, release, request id (`request_id`), method
-(`http.method`), route pattern (`http.route`: `/api/items/:id`), status code
+(`http.method`), route pattern (`http.route`: `/api/users/:id`), status code
 (`http.status_code`), error origin and dependency (`error.origin`, `dependency.name`), an opaque
 user id. Nothing else.
 
@@ -247,7 +247,7 @@ off, the SDK is never imported and nothing is patched, so development and tests 
 | Signal                        | Instrumentation                         | Data                                                                                                       |
 | ----------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | Server spans + request metric | HTTP (`instrumentation-http`)           | one span per request; `http.server.request.duration` (method, route, status)                               |
-| Route spans                   | Express                                 | the route pattern of each request (`GET /api/items/:id`) and its handler, also on the HTTP metrics         |
+| Route spans                   | Express                                 | the route pattern of each request (`GET /api/users/:id`) and its handler, also on the HTTP metrics         |
 | Database spans + pool metrics | PostgreSQL (`instrumentation-pg`)       | one span per query (statement with placeholders, never values); connection pool usage and waiting requests |
 | Client spans + client metric  | fetch (`instrumentation-undici`)        | outgoing calls; `http.client.request.duration`; W3C trace context injected                                 |
 | Redis metrics                 | node-redis's own                        | command duration and errors, connections                                                                   |

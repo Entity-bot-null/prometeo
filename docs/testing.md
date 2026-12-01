@@ -25,7 +25,7 @@ how to run every level, end-to-end on a device included.
 | End-to-end      | Maestro on an emulator / simulator     | the release build works for a user: the critical journeys, and their failures on a device (offline, 429, 5xx, a session the server ended)                  | `apps/mobile/.maestro/flows/`                                                                                  |
 | API unit        | Vitest                                 | one service, guard, pipe, filter or utility, its dependencies faked                                                                                        | `apps/api/src/**/<name>.spec.ts` next to the code                                                              |
 | API integration | Vitest + supertest                     | the real API over HTTP on a real PostgreSQL; the Redis adapters on a real Redis; the email outbox through a real Mailpit; push through a fake push service | `apps/api/src/**/*.int.spec.ts`                                                                                |
-| Contract        | Vitest spec, typecheck script          | the API's controllers, `openapi/api.json` and the app's types agree                                                                                         | `apps/api/src/openapi/openapi.spec.ts`, `apps/mobile/scripts/api-types.mjs --check`                            |
+| Contract        | Vitest spec, typecheck script          | the API's controllers, `openapi/api.json` and the app's types agree                                                                                        | `apps/api/src/openapi/openapi.spec.ts`, `apps/mobile/scripts/api-types.mjs --check`                            |
 | Landing         | Vitest + Astro's container API         | every page in both languages: its texts, its links for search engines, its accessibility basics; the dictionaries and helpers                              | `apps/landing/src/**/*.spec.ts`                                                                                |
 | Web image       | node:test, the real shell scripts      | the image's settings checks, its link files, its routes against the apps they serve                                                                        | `scripts/validate-runtime-config.test.mjs`, `scripts/app-links.test.mjs`, `scripts/web-server-routes.test.mjs` |
 | Browser         | Playwright (Chromium)                  | the built landing as visitors and search engines see it; the web image's app links and their files                                                         | `e2e/` ([below](#browser-end-to-end))                                                                          |
@@ -92,16 +92,16 @@ loaded, and loads it again on request'`), with the arrange/act/assert visible.
 
 `apps/mobile/src/test/` (setup and helpers; never shipped, excluded from coverage):
 
-| Helper                                          | What it does                                                                                                                                                   |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `renderWithProviders(ui)`                       | renders with the app's providers (theme, safe area, a fresh `testQueryClient()`)                                                                               |
-| `renderApp(url)`                                | renders the real routes of `apps/mobile/src/app` at a URL, as the app starts: guards and redirects included                                                    |
+| Helper                                          | What it does                                                                                                                                              |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `renderWithProviders(ui)`                       | renders with the app's providers (theme, safe area, a fresh `testQueryClient()`)                                                                          |
+| `renderApp(url)`                                | renders the real routes of `apps/mobile/src/app` at a URL, as the app starts: guards and redirects included                                               |
 | `stubFetch(routes)`                             | replaces `fetch` with a router: `{ 'GET /api/users/me': () => ok(account) }`; a request no route expects fails the test; `requests` records what was sent |
-| `ok(data)`, `failure(status, message, fields?)` | API envelopes                                                                                                                                                  |
-| `deferred()`                                    | a response the test resolves when it wants: assert the loading state in between                                                                                |
-| `bodyOf(request)`                               | the parsed JSON body of a recorded request                                                                                                                     |
-| `signInForTest(stub)`, `endTestSession(stub)`   | a signed-in session (tokens in the mocked secure storage) and its clean end                                                                                    |
-| `fixtures.ts`                                   | `user`, `account`, `session()`, `capabilities`, typed from the contract: a contract change breaks a stale fixture at compile time              |
+| `ok(data)`, `failure(status, message, fields?)` | API envelopes                                                                                                                                             |
+| `deferred()`                                    | a response the test resolves when it wants: assert the loading state in between                                                                           |
+| `bodyOf(request)`                               | the parsed JSON body of a recorded request                                                                                                                |
+| `signInForTest(stub)`, `endTestSession(stub)`   | a signed-in session (tokens in the mocked secure storage) and its clean end                                                                               |
+| `fixtures.ts`                                   | `user`, `account`, `session()`, `capabilities`, typed from the contract: a contract change breaks a stale fixture at compile time                         |
 
 Example, from `apps/mobile/src/features/home/home.int.spec.tsx`:
 
@@ -246,15 +246,15 @@ stack suite). Two suites run on that build:
 The main suite's flows (run in order by `apps/mobile/.maestro/config.yaml`, each continuing the
 previous one's state like a user's first session):
 
-| Flow                          | Covers                                                                                                                                                                                              |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `01-onboarding-and-sign-in`   | clean install, onboarding, on-device validation, wrong password, too many attempts (429), a connection dropped before the answer, sign-in                                                           |
-| `02-session-survives-restart` | the session restored from secure storage after the app is killed                                                                                                                                    |
-| `04-server-errors`            | a 5xx when the app starts: the home screen's error state after the automatic retries, and a retry that recovers                                                                                                       |
-| `05-offline`                  | airplane mode: the offline banner (below the status bar) over the data the app has, in every tab, gone once the device is back online                                                   |
+| Flow                          | Covers                                                                                                                                                                                                       |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `01-onboarding-and-sign-in`   | clean install, onboarding, on-device validation, wrong password, too many attempts (429), a connection dropped before the answer, sign-in                                                                    |
+| `02-session-survives-restart` | the session restored from secure storage after the app is killed                                                                                                                                             |
+| `04-server-errors`            | a 5xx when the app starts: the home screen's error state after the automatic retries, and a retry that recovers                                                                                              |
+| `05-offline`                  | airplane mode: the offline banner (below the status bar) over the data the app has, in every tab, gone once the device is back online                                                                        |
 | `06-session-ends`             | the server expires the access token (renewed, and the refused password change sent again with its body), revokes the session in use (sign-in screen with the reason), and revokes it while the app is closed |
-| `07-deep-links`               | an accepted link opens its screen; an unknown route or one the allowlist refuses lands on home; a link that starts the app opens its screen with the home screen below it                                               |
-| `08-sign-out`                 | sign-out with confirmation, still signed out after a restart, and a link into the app lands on sign-in                                                                                              |
+| `07-deep-links`               | an accepted link opens its screen; an unknown route or one the allowlist refuses lands on home; a link that starts the app opens its screen with the home screen below it                                    |
+| `08-sign-out`                 | sign-out with confirmation, still signed out after a restart, and a link into the app lands on sign-in                                                                                                       |
 
 The stack suite is one flow, `apps/mobile/.maestro/stack/account-journeys.yaml`, run after the main
 suite: it starts from a clean install, signs up a new address on every run, and runs the journeys
@@ -306,15 +306,15 @@ connection state, the release build's request replay. Where the stubbed `fetch` 
 proves it as well, the Jest test is the better place (milliseconds, and exact about what was
 sent):
 
-| Failure                                            | Proven by                                                                                                                                                                                                         |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Wrong password, too many attempts (429), no answer | `01-onboarding-and-sign-in`; `SignInScreen.int.spec.tsx` (wrong password, field errors, offline)                                                                                                                  |
-| Offline, back online                               | `05-offline`; `query.spec.ts` (online and focus wiring), `components.spec.tsx` (offline banner), `session.spec.ts` (offline restore)                                                                              |
-| Session expired or revoked while in use            | `06-session-ends`; `http.spec.ts` (one replay after a 401), `session.spec.ts` (shared renewal, refused renewal), `navigation.int.spec.tsx` (sign-in once the session ends)                           |
-| Server errors (5xx)                                | `04-server-errors`; `home.int.spec.tsx` (error with a retry that recovers)                                                                                               |
-| Unknown or hostile link                            | `07-deep-links`, `08-sign-out`; `links.spec.ts` (the allowlist), `routes.spec.tsx`, `navigation.int.spec.tsx`                                                                                                     |
-| App killed and restored                            | `02-session-survives-restart`, `06-session-ends`, `07-deep-links`, `08-sign-out`; `session.spec.ts`                                                                                                               |
-| A response that breaks the contract                | `unwrap.spec.ts`, `session.spec.ts`: the API answers by the contract it generates, so only a stubbed `fetch` breaks it on purpose                                                                             |
+| Failure                                            | Proven by                                                                                                                                                                  |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Wrong password, too many attempts (429), no answer | `01-onboarding-and-sign-in`; `SignInScreen.int.spec.tsx` (wrong password, field errors, offline)                                                                           |
+| Offline, back online                               | `05-offline`; `query.spec.ts` (online and focus wiring), `components.spec.tsx` (offline banner), `session.spec.ts` (offline restore)                                       |
+| Session expired or revoked while in use            | `06-session-ends`; `http.spec.ts` (one replay after a 401), `session.spec.ts` (shared renewal, refused renewal), `navigation.int.spec.tsx` (sign-in once the session ends) |
+| Server errors (5xx)                                | `04-server-errors`; `home.int.spec.tsx` (error with a retry that recovers)                                                                                                 |
+| Unknown or hostile link                            | `07-deep-links`, `08-sign-out`; `links.spec.ts` (the allowlist), `routes.spec.tsx`, `navigation.int.spec.tsx`                                                              |
+| App killed and restored                            | `02-session-survives-restart`, `06-session-ends`, `07-deep-links`, `08-sign-out`; `session.spec.ts`                                                                        |
+| A response that breaks the contract                | `unwrap.spec.ts`, `session.spec.ts`: the API answers by the contract it generates, so only a stubbed `fetch` breaks it on purpose                                          |
 
 **In CI**: `.github/workflows/e2e-android.yml` builds the APK with Gradle, starts the API with its
 services (`pnpm services:up`, the migrations, `pnpm db:seed`, the API in development mode on

@@ -1,13 +1,36 @@
 name: Bug report
-description: Something in the app does not work as it should.
+description: Something does not work as it should.
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
         Security vulnerabilities must NOT be reported here: follow SECURITY.md.
-        Never paste passwords, tokens, push tokens or personal data, and crop
-        them out of screenshots and recordings.
+        Never paste passwords, tokens, push tokens, cookies or personal data,
+        and crop them out of screenshots and recordings.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        # prometeo:begin mobile
+        - The mobile app (Android, iOS)
+        # prometeo:end mobile
+        # prometeo:begin web
+        - The web app
+        # prometeo:end web
+        # prometeo:begin landing
+        - The public site (landing)
+        # prometeo:end landing
+        # prometeo:begin api
+        - The API
+        # prometeo:end api
+        # prometeo:begin audit
+        - Audit Hub (its panel, its API or a connector)
+        # prometeo:end audit
+        - Somewhere else (CI, tooling, documentation)
+    validations:
+      required: true
   - type: textarea
     id: what-happened
     attributes:
@@ -32,34 +55,36 @@ body:
     validations:
       required: true
   - type: input
-    id: app-version
+    id: environment
     attributes:
-      label: App version and build
-      description: Settings → About shows the version, build and update (for example 1.4.0 (52), update 3f2a…).
+      label: Environment and release
+      description: >-
+        Local, staging or production; the release (the commit or version:
+        /release.json, the web app's app-config.json, or the mobile app's
+        Settings → About, for example 1.4.0 (52), update 3f2a…).
     validations:
       required: true
   - type: input
-    id: device
+    id: client
     attributes:
-      label: Device and operating system
-      placeholder: Pixel 8, Android 16 / iPhone 15, iOS 26.1
-    validations:
-      required: true
+      label: Browser or device and operating system
+      placeholder: Firefox 150 on Windows 11 / Pixel 8, Android 16 / iPhone 15, iOS 26.1
+  # prometeo:begin mobile
   - type: dropdown
-    id: environment
+    id: build
     attributes:
-      label: Build
+      label: Mobile app build
+      description: Only for the mobile app.
       options:
         - Production (store)
         - Preview (internal distribution)
         - Development build
-    validations:
-      required: true
+  # prometeo:end mobile
   - type: input
     id: request-id
     attributes:
       label: Request id or Sentry event
-      description: The X-Request-Id of a failing API call or the Sentry event link, if any.
+      description: The X-Request-Id of a failing API call or the Sentry event link, if any (it ties the report to the server logs).
   - type: dropdown
     id: severity
     attributes:

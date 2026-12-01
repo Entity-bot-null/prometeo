@@ -1,19 +1,27 @@
-# syntax=docker/dockerfile:1
-# API image. The build context is the repository root (workspace files):
-#   docker build -f apps/api/Dockerfile -t api .                      runtime
-#   docker build -f apps/api/Dockerfile --target migrate -t api-migrate .
+# Audit Hub's API image (published as `audit-api`, and its migration job as
+# `audit-api-migrate`). The build context is the repository root (workspace
+# files and the packages the API imports):
+#   docker build -f apps/audit-api/Dockerfile -t audit-api .                            runtime
+#   docker build -f apps/audit-api/Dockerfile --target migrate -t audit-api-migrate .
 # The migrate target applies the committed migrations (prisma migrate deploy)
 # and is run once per release, before the new API version takes traffic.
+#
+# No `# syntax=` line: BuildKit's built-in Dockerfile frontend reads this file
+# (cache mounts, COPY --chmod), so no parser image is pulled by a moving tag;
+# CI's BuildKit is pinned by digest (scripts/tool-images/Dockerfile, buildkit).
 #
 # Base image: Node.js 24 (.nvmrc), by tag and digest, so a build is
 # reproducible and a moved tag changes nothing; Dependabot proposes tag and
 # digest together. From ECR Public's mirror of Docker's official images: the
 # same image as Docker Hub, without its anonymous pull limit.
-FROM public.ecr.aws/docker/library/node:24-bookworm-slim@sha256:a5f4366e834695d5f363b920c104953a535d3a9864d1bdf74566a0ebe01daee5 AS base
+FROM public.ecr.aws/docker/library/node:24-bookworm-slim@sha256:c86ecead9e55a5210ac1727de38a4ca840bf03dcaf34dc9749addbf383b1920c AS base
+# CHECKPOINT_DISABLE: no update check or usage data from the Prisma CLI
+# (prisma generate, the engine install) while the image builds.
 ENV PNPM_HOME=/pnpm \
     PATH=/pnpm:$PATH \
     CI=true \
-    HUSKY=0
+    HUSKY=0 \
+    CHECKPOINT_DISABLE=1
 RUN corepack enable
 WORKDIR /repo
 
@@ -24,13 +32,14 @@ FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm fetch
 
-# The API and the workspace package it imports at runtime (audit-contract),
-# built in order: "api..." selects the API and its workspace dependencies.
 FROM deps AS build
 COPY . .
+# The API and the workspace package it imports at runtime (audit-contract),
+# built in order: "audit-api..." selects the API and its workspace
+# dependencies.
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm install --offline --frozen-lockfile --filter "api..."
-RUN pnpm --filter "api..." build
+    pnpm install --offline --frozen-lockfile --filter "audit-api..."
+RUN pnpm --filter "audit-api..." build
 
 # Production dependencies only, without install scripts: the Prisma client
 # was generated in the build stage and is compiled into dist/. Starts from
@@ -38,24 +47,34 @@ RUN pnpm --filter "api..." build
 # the lockfile, development tools included.
 FROM base AS prod-deps
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
-COPY apps/api/package.json apps/api/
-COPY apps/web/package.json apps/web/
+COPY apps/audit-api/package.json apps/audit-api/
 COPY packages/audit-contract/package.json packages/audit-contract/
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm install --frozen-lockfile --prod --filter "api..." --ignore-scripts
+    pnpm install --frozen-lockfile --prod --filter "audit-api..." --ignore-scripts
 
 # The migration job's dependencies: the production ones (the Prisma CLI is
 # one) plus the CLI's schema engine, which only its install script downloads.
+# Prisma chooses the engine by the OpenSSL it finds on the system, and the
+# Node.js image has none (Node.js carries its own): it would guess OpenSSL 1.1,
+# warn at every run, and fetch an engine with a copy of OpenSSL built in,
+# which no system update patches and no image scan sees. With Debian's
+# libssl3 it fetches the engine built for OpenSSL 3, which links that library;
+# the build stops if it is not there.
 FROM prod-deps AS migrate-deps
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm rebuild @prisma/engines
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libssl3 \
+    && rm -rf /var/lib/apt/lists/*
+# Scoped to the API: at the workspace root, pnpm rebuild would also install
+# the other packages' production dependencies.
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm --filter audit-api rebuild @prisma/engines \
+    && test -n "$(find node_modules/.pnpm -path '*/@prisma/engines/schema-engine-debian-openssl-3.0.x' -type f)"
 
 # What both shipped images start from: the Node.js base with the operating
 # system fixes published since it was built (the image scan in CI fails on a
-# fixable HIGH or CRITICAL advisory; the web image does the same with apk),
-# and without the Node.js package managers bundled in it (npm, corepack,
-# yarn): only node is needed, and they are attack surface with advisories of
-# their own.
-FROM public.ecr.aws/docker/library/node:24-bookworm-slim@sha256:a5f4366e834695d5f363b920c104953a535d3a9864d1bdf74566a0ebe01daee5 AS hardened
+# fixable HIGH or CRITICAL advisory), and without the Node.js package
+# managers bundled in it (npm, corepack, yarn): only node is needed, and they
+# are attack surface with advisories of their own.
+FROM public.ecr.aws/docker/library/node:24-bookworm-slim@sha256:c86ecead9e55a5210ac1727de38a4ca840bf03dcaf34dc9749addbf383b1920c AS hardened
 # The day of those fixes (CI passes today's date). It is part of the cache key
 # of the RUN below: a build cache would otherwise replay the upgrade of the
 # first build until the base digest changes, and ship none of the fixes
@@ -72,13 +91,22 @@ RUN apt-get update \
 # applied migrations were edited since, then runs prisma migrate deploy
 # (scripts/migrate-deploy.mjs).
 FROM hardened AS migrate
+# The library the schema engine links (above): Debian's, at its latest
+# version every time the hardened stage changes (daily in CI), and scanned
+# with the image.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libssl3 \
+    && rm -rf /var/lib/apt/lists/*
+# The job reaches its database and nothing else: no update check or usage
+# data from the Prisma CLI.
+ENV CHECKPOINT_DISABLE=1
 WORKDIR /repo
 COPY --from=migrate-deps /repo/node_modules ./node_modules
-COPY --from=migrate-deps /repo/apps/api/node_modules ./apps/api/node_modules
-COPY apps/api/package.json apps/api/prisma.config.ts ./apps/api/
-COPY apps/api/prisma ./apps/api/prisma
-COPY apps/api/scripts/migrate-deploy.mjs ./apps/api/scripts/
-WORKDIR /repo/apps/api
+COPY --from=migrate-deps /repo/apps/audit-api/node_modules ./apps/audit-api/node_modules
+COPY apps/audit-api/package.json apps/audit-api/prisma.config.ts ./apps/audit-api/
+COPY apps/audit-api/prisma ./apps/audit-api/prisma
+COPY apps/audit-api/scripts/migrate-deploy.mjs ./apps/audit-api/scripts/
+WORKDIR /repo/apps/audit-api
 USER node
 CMD ["node", "scripts/migrate-deploy.mjs"]
 
@@ -90,14 +118,14 @@ ENV NODE_ENV=production \
     APP_RELEASE=${APP_RELEASE}
 WORKDIR /app
 COPY --from=prod-deps /repo/node_modules ./node_modules
-COPY --from=prod-deps /repo/apps/api/node_modules ./apps/api/node_modules
-COPY --from=build /repo/apps/api/package.json ./apps/api/package.json
-COPY --from=build /repo/apps/api/dist ./apps/api/dist
+COPY --from=prod-deps /repo/apps/audit-api/node_modules ./apps/audit-api/node_modules
+COPY --from=build /repo/apps/audit-api/package.json ./apps/audit-api/package.json
+COPY --from=build /repo/apps/audit-api/dist ./apps/audit-api/dist
 # The contract the API imports: where its workspace link points, compiled.
 COPY --from=prod-deps /repo/packages/audit-contract/node_modules ./packages/audit-contract/node_modules
 COPY --from=build /repo/packages/audit-contract/package.json ./packages/audit-contract/package.json
 COPY --from=build /repo/packages/audit-contract/dist ./packages/audit-contract/dist
-WORKDIR /app/apps/api
+WORKDIR /app/apps/audit-api
 # Never root at runtime. The files above stay root's (no --chown): the node
 # user can read and run the code, never change it.
 USER node

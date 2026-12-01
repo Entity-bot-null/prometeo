@@ -1,30 +1,43 @@
 // `pnpm smoke --url <public URL> --api <API URL> [--release <commit SHA>]
-// [--require-app-links]`: the smoke test of the web image and the API, after a
-// deployment, a restore or a recovery, and against the local stack
-// (docs/testing.md#smoke-test).
+// [--require-app-links] [--platform product|audit]`: the smoke test of a
+// public surface and its API, after a deployment, a restore or a recovery,
+// and against the local stacks (docs/testing.md#smoke-test).
 // Read-only: it signs nobody in and writes nothing, so it is safe against
 // production. Either URL may be left out to check one side only. Exits 1 when
-// any check fails.
+// any check fails. What the public URL serves depends on the apps this
+// checkout holds (scripts/lib/workspace.mjs): run it from the commit that was
+// deployed.
 //
-// Through the public URL (--url), what visitors and phones get:
+// --platform product (the default): the public web image (deploy/web-image)
+// and the product API (apps/api). Through the public URL, what visitors and
+// phones get:
 //   GET /healthz                 200: the web server serves
 //   GET /release.json            200 JSON: the build of the web image; its
 //                                release is --release when given (the
 //                                deployment checks it serves what it rolled out)
+//   with the landing (apps/landing):
 //   GET /                        200 HTML with the security headers: the
 //                                landing, its links and share picture on this
 //                                deployment's origin
 //   GET /og.png                  200 PNG: that picture
 //   GET /es/                     200: the landing in Spanish
 //   GET /<unknown>               404 with the not-found page and the headers
+//   with the web app (apps/web):
+//   GET /app/                    200 HTML with the web app's headers: its shell
+//   GET /app/app-config.json     200 JSON; its release is --release when given
+//   GET /app/reset-password      200 with the web app's shell, at that address
+//                                (no redirect: an emailed link's token rides
+//                                in its fragment)
+//   with the mobile app (apps/mobile), and no web app:
 //   GET /app/reset-password      200 with the open-in-app page, at that
-//                                address (no redirect: an emailed link's token
-//                                rides in its fragment), out of search results
+//                                address, out of search results
+//   with the mobile app:
 //   GET /.well-known/apple-app-site-association
 //   GET /.well-known/assetlinks.json
 //                                200 JSON claiming /app/* for the app, never a
 //                                redirect; 404 while the app's identity is not
 //                                set (a failure with --require-app-links)
+//   always:
 //   GET /api/<unknown>           404 in the API's envelope with a request id:
 //                                the web server reaches the API and the API
 //                                answers
@@ -32,12 +45,22 @@
 //                                handler (an upstream with a path would send
 //                                every call to that path)
 //   GET /api/health/ready        404: the probes stay private
+//
+// --platform audit: Audit Hub's panel image (apps/audit-panel) and its API
+// (apps/audit-api). Through the public URL:
+//   GET /healthz                 200: the web server serves
+//   GET /                        200 HTML with the security headers: the panel
+//   GET /app-config.json         200 JSON; its release is --release when given
+//   GET /api/<unknown>           404 in the API's envelope with a request id
+//   GET /api/health/ready        404: the probes stay private
+//
 // On the API itself (--api, from inside the platform's network: the probes
-// are not public):
+// are not public), either platform:
 //   GET /api/health/live         200
 //   GET /api/health/ready        200; "degraded" (an optional dependency down)
 //                                is reported without failing
 import { parseArgs } from 'node:util';
+import { hasApp } from './lib/workspace.mjs';
 
 const TIMEOUT_MS = 10_000;
 
@@ -47,8 +70,16 @@ const { values } = parseArgs({
     api: { type: 'string' },
     release: { type: 'string' },
     'require-app-links': { type: 'boolean', default: false },
+    platform: { type: 'string', default: 'product' },
   },
 });
+
+const USAGE =
+  'Usage: pnpm smoke --url <public URL> --api <API URL> [--release <commit SHA>] [--require-app-links] [--platform product|audit]';
+if (values.platform !== 'product' && values.platform !== 'audit') {
+  console.error(`--platform is product or audit (got "${String(values.platform)}")\n${USAGE}`);
+  process.exit(2);
+}
 
 /** @param {string | undefined} value @param {string} flag */
 function baseUrl(value, flag) {
@@ -63,9 +94,7 @@ function baseUrl(value, flag) {
 const site = baseUrl(values.url, '--url');
 const api = baseUrl(values.api, '--api');
 if (site === undefined && api === undefined) {
-  console.error(
-    'Usage: pnpm smoke --url <public URL> --api <API URL> [--release <commit SHA>] [--require-app-links]',
-  );
+  console.error(USAGE);
   process.exit(2);
 }
 
@@ -118,7 +147,11 @@ function json(body) {
   throw new Error(`not a JSON object: ${body.slice(0, 80)}`);
 }
 
-/** The headers every page carries (apps/landing/nginx/security-headers.conf). @param {Response} response */
+/**
+ * The headers every page carries (deploy/web-image/nginx/*security-headers.conf,
+ * apps/audit-panel/nginx/security-headers.conf).
+ * @param {Response} response
+ */
 function securityHeaders(response) {
   for (const header of ['content-security-policy', 'x-content-type-options']) {
     if (!response.headers.has(header)) throw new Error(`no ${header} header`);
@@ -152,7 +185,36 @@ function appLinkFile(response, body, describe) {
   return describe(parse(body));
 }
 
-if (site !== undefined) {
+/** A single-page app's app-config.json: its release is --release when given. @param {string} body */
+function runtimeConfig(body) {
+  const config = json(body);
+  if (values.release !== undefined && config.release !== values.release) {
+    throw new Error(`release ${String(config.release)}, expected ${values.release}`);
+  }
+  return `environment ${String(config.environment)}, release ${String(config.release)}`;
+}
+
+/** What the API answers through the web server, either platform. @param {string} origin */
+async function apiThroughWebServer(origin) {
+  await expect(
+    'API through the web server',
+    `${origin}/api/smoke-test-unknown-route`,
+    (response, body) => {
+      status(response, 404);
+      if (typeof json(body).message !== 'string') throw new Error('not the API error envelope');
+      if (!response.headers.has('x-request-id')) throw new Error('no X-Request-Id header');
+    },
+  );
+}
+
+/** @param {string} origin */
+async function probesNotPublic(origin) {
+  await expect('probes not public', `${origin}/api/health/ready`, (response) => {
+    status(response, 404);
+  });
+}
+
+if (site !== undefined && values.platform === 'product') {
   await expect('web server health', `${site}/healthz`, (response) => {
     status(response, 200);
   });
@@ -166,93 +228,125 @@ if (site !== undefined) {
     return `release ${String(release)}`;
   });
 
-  await expect('landing', `${site}/`, (response, body) => {
-    status(response, 200);
-    if (!body.includes('<html lang="en">')) throw new Error('not the landing');
-    securityHeaders(response);
-    // Built for a placeholder origin, written with APP_ORIGIN as it is served.
-    if (body.includes('public-origin.invalid')) throw new Error('links on the build placeholder');
-    const canonical = /<link rel="canonical" href="([^"]+)"/.exec(body)?.[1];
-    if (canonical === undefined) throw new Error('no canonical link');
-    const picture = /<meta property="og:image" content="([^"]+)"/.exec(body)?.[1];
-    if (picture === undefined) throw new Error('no share picture (og:image)');
-    if (new URL(picture).origin !== new URL(canonical).origin) {
-      throw new Error(`share picture on another origin: ${picture}`);
-    }
-    return `canonical ${canonical}`;
-  });
-
-  await expect('share picture', `${site}/og.png`, (response) => {
-    status(response, 200);
-    const type = response.headers.get('content-type') ?? '';
-    if (!type.startsWith('image/png')) throw new Error(`content-type ${type}, expected image/png`);
-  });
-
-  await expect('landing in Spanish', `${site}/es/`, (response, body) => {
-    status(response, 200);
-    if (!body.includes('<html lang="es">')) throw new Error('not the Spanish landing');
-  });
-
-  await expect('not-found page', `${site}/smoke-test-unknown-page/`, (response, body) => {
-    status(response, 404);
-    if (!body.includes('<meta name="robots" content="noindex">')) {
-      throw new Error("not the landing's not-found page");
-    }
-    securityHeaders(response);
-  });
-
-  await expect(
-    "the app's links without the app",
-    `${site}/app/reset-password`,
-    (response, body) => {
-      // No redirect: the token of an emailed link rides in the fragment.
+  // prometeo:begin landing
+  if (hasApp('landing')) {
+    await expect('landing', `${site}/`, (response, body) => {
       status(response, 200);
-      if (!body.includes('<meta name="robots" content="noindex">')) {
-        throw new Error('not the open-in-app page');
-      }
-      if (response.headers.get('x-robots-tag') !== 'noindex') throw new Error('no X-Robots-Tag');
+      if (!body.includes('<html lang="en">')) throw new Error('not the landing');
       securityHeaders(response);
-    },
-  );
-
-  await expect(
-    "Apple's link file",
-    `${site}/.well-known/apple-app-site-association`,
-    (response, body) =>
-      appLinkFile(response, body, (value) => {
-        const details =
-          /** @type {{ applinks?: { details?: { appIDs?: string[]; components?: Record<string, string>[] }[] } }} */ (
-            value
-          ).applinks?.details?.[0];
-        if (!details?.components?.some((component) => component['/'] === '/app/*')) {
-          throw new Error('does not claim /app/*');
-        }
-        return `for ${String(details.appIDs?.join(', '))}`;
-      }),
-  );
-
-  await expect("Google's link file", `${site}/.well-known/assetlinks.json`, (response, body) =>
-    appLinkFile(response, body, (value) => {
-      const target =
-        /** @type {{ target?: { package_name?: string; sha256_cert_fingerprints?: string[] } }[]} */ (
-          Array.isArray(value) ? value : []
-        )[0]?.target;
-      if (!target?.package_name || !target.sha256_cert_fingerprints?.length) {
-        throw new Error('no app or certificate in it');
+      // Built for a placeholder origin, written with APP_ORIGIN as it is served.
+      if (body.includes('public-origin.invalid')) throw new Error('links on the build placeholder');
+      const canonical = /<link rel="canonical" href="([^"]+)"/.exec(body)?.[1];
+      if (canonical === undefined) throw new Error('no canonical link');
+      const picture = /<meta property="og:image" content="([^"]+)"/.exec(body)?.[1];
+      if (picture === undefined) throw new Error('no share picture (og:image)');
+      if (new URL(picture).origin !== new URL(canonical).origin) {
+        throw new Error(`share picture on another origin: ${picture}`);
       }
-      return `for ${target.package_name}`;
-    }),
-  );
+      return `canonical ${canonical}`;
+    });
 
-  await expect(
-    'API through the web server',
-    `${site}/api/smoke-test-unknown-route`,
-    (response, body) => {
+    await expect('share picture', `${site}/og.png`, (response) => {
+      status(response, 200);
+      const type = response.headers.get('content-type') ?? '';
+      if (!type.startsWith('image/png'))
+        throw new Error(`content-type ${type}, expected image/png`);
+    });
+
+    await expect('landing in Spanish', `${site}/es/`, (response, body) => {
+      status(response, 200);
+      if (!body.includes('<html lang="es">')) throw new Error('not the Spanish landing');
+    });
+
+    await expect('not-found page', `${site}/smoke-test-unknown-page/`, (response, body) => {
       status(response, 404);
-      if (typeof json(body).message !== 'string') throw new Error('not the API error envelope');
-      if (!response.headers.has('x-request-id')) throw new Error('no X-Request-Id header');
-    },
-  );
+      if (!body.includes('<meta name="robots" content="noindex">')) {
+        throw new Error("not the landing's not-found page");
+      }
+      securityHeaders(response);
+    });
+  }
+  // prometeo:end landing
+
+  // prometeo:begin web
+  if (hasApp('web')) {
+    await expect('web app', `${site}/app/`, (response, body) => {
+      status(response, 200);
+      if (!body.includes('<div id="root">')) throw new Error("not the web app's shell");
+      securityHeaders(response);
+    });
+
+    await expect(
+      "web app's runtime configuration",
+      `${site}/app/app-config.json`,
+      (response, body) => {
+        status(response, 200);
+        return runtimeConfig(body);
+      },
+    );
+
+    await expect(
+      'an emailed link in the web app',
+      `${site}/app/reset-password`,
+      (response, body) => {
+        // No redirect: the token of an emailed link rides in the fragment.
+        status(response, 200);
+        if (!body.includes('<div id="root">')) throw new Error("not the web app's shell");
+      },
+    );
+  }
+  // prometeo:end web
+
+  // prometeo:begin mobile
+  if (hasApp('mobile') && !hasApp('web') && hasApp('landing')) {
+    await expect(
+      "the app's links without the app",
+      `${site}/app/reset-password`,
+      (response, body) => {
+        // No redirect: the token of an emailed link rides in the fragment.
+        status(response, 200);
+        if (!body.includes('<meta name="robots" content="noindex">')) {
+          throw new Error('not the open-in-app page');
+        }
+        if (response.headers.get('x-robots-tag') !== 'noindex') throw new Error('no X-Robots-Tag');
+        securityHeaders(response);
+      },
+    );
+  }
+
+  if (hasApp('mobile')) {
+    await expect(
+      "Apple's link file",
+      `${site}/.well-known/apple-app-site-association`,
+      (response, body) =>
+        appLinkFile(response, body, (value) => {
+          const details =
+            /** @type {{ applinks?: { details?: { appIDs?: string[]; components?: Record<string, string>[] }[] } }} */ (
+              value
+            ).applinks?.details?.[0];
+          if (!details?.components?.some((component) => component['/'] === '/app/*')) {
+            throw new Error('does not claim /app/*');
+          }
+          return `for ${String(details.appIDs?.join(', '))}`;
+        }),
+    );
+
+    await expect("Google's link file", `${site}/.well-known/assetlinks.json`, (response, body) =>
+      appLinkFile(response, body, (value) => {
+        const target =
+          /** @type {{ target?: { package_name?: string; sha256_cert_fingerprints?: string[] } }[]} */ (
+            Array.isArray(value) ? value : []
+          )[0]?.target;
+        if (!target?.package_name || !target.sha256_cert_fingerprints?.length) {
+          throw new Error('no app or certificate in it');
+        }
+        return `for ${target.package_name}`;
+      }),
+    );
+  }
+  // prometeo:end mobile
+
+  await apiThroughWebServer(site);
 
   await expect(
     'an API route through the web server',
@@ -263,10 +357,30 @@ if (site !== undefined) {
     },
   );
 
-  await expect('probes not public', `${site}/api/health/ready`, (response) => {
-    status(response, 404);
-  });
+  await probesNotPublic(site);
 }
+
+// prometeo:begin audit
+if (site !== undefined && values.platform === 'audit') {
+  await expect('web server health', `${site}/healthz`, (response) => {
+    status(response, 200);
+  });
+
+  await expect('panel', `${site}/`, (response, body) => {
+    status(response, 200);
+    if (!body.includes('<div id="root">')) throw new Error("not the panel's shell");
+    securityHeaders(response);
+  });
+
+  await expect('runtime configuration', `${site}/app-config.json`, (response, body) => {
+    status(response, 200);
+    return runtimeConfig(body);
+  });
+
+  await apiThroughWebServer(site);
+  await probesNotPublic(site);
+}
+// prometeo:end audit
 
 if (api !== undefined) {
   await expect('API liveness', `${api}/api/health/live`, (response) => {

@@ -1,8 +1,20 @@
 // Tests of the tool image resolver (scripts/tool-image.mjs). Run: pnpm test:scripts
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { buildContexts, ensureImage, pullableImage, toolImage } from './tool-image.mjs';
+
+/**
+ * The server images' Dockerfiles this project holds (a project keeps the
+ * apps of its profile only): the APIs', the public web image's, the audit
+ * panel's.
+ */
+const SERVER_DOCKERFILES = [
+  'apps/api/Dockerfile',
+  'deploy/web-image/Dockerfile',
+  'apps/audit-api/Dockerfile',
+  'apps/audit-panel/Dockerfile',
+].filter((file) => existsSync(new URL(`../${file}`, import.meta.url)));
 
 const DIGEST = `@sha256:${'a'.repeat(64)}`;
 const MIRROR = 'mirror.example';
@@ -144,7 +156,8 @@ describe('buildContexts', () => {
 
   test("the applications' Dockerfiles get a context for their ECR Public base image", () => {
     const { pull: has } = mirrorWith(true);
-    for (const file of ['apps/api/Dockerfile', 'apps/landing/Dockerfile']) {
+    assert.ok(SERVER_DOCKERFILES.length > 0, 'no server Dockerfile');
+    for (const file of SERVER_DOCKERFILES) {
       const text = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
       const contexts = buildContexts(text, { mirror: MIRROR, has });
       assert.ok(contexts.length > 0, file);
@@ -163,19 +176,21 @@ describe('pins kept in step across the repository', () => {
   test("the applications' Dockerfiles name no # syntax= image: BuildKit's own frontend parses them", () => {
     // A `# syntax=` line makes every build pull and run that frontend image,
     // by a tag that moves (docs/ci-cd.md#keeping-the-stack-current).
-    for (const file of ['apps/api/Dockerfile', 'apps/landing/Dockerfile']) {
+    for (const file of SERVER_DOCKERFILES) {
       assert.doesNotMatch(read(file), /^#\s*syntax\s*=/im, file);
     }
   });
 
   test('CI, development and the server run the same PostgreSQL, Redis and Mailpit', () => {
     // docs/ci-cd.md#postgresql-and-redis: the tool images, docker-compose.yml
-    // and deploy/vps/compose.yaml, the same tag and digest in all.
+    // and each server's compose.yaml (the product's, Audit Hub's), the same
+    // tag and digest in all.
     const files = [
       'scripts/tool-images/Dockerfile',
       'docker-compose.yml',
       'deploy/vps/compose.yaml',
-    ];
+      'deploy/audit-vps/compose.yaml',
+    ].filter((file) => existsSync(new URL(`../${file}`, import.meta.url)));
     for (const image of ['postgres', 'redis', 'axllent/mailpit']) {
       const pattern = new RegExp(`(?:^|[\\s/])${image}:([^\\s@]+@sha256:[0-9a-f]{64})`, 'gm');
       /** @type {Map<string, string[]>} */
@@ -191,6 +206,26 @@ describe('pins kept in step across the repository', () => {
         pins.size,
         1,
         `${image}: ${[...pins].map(([pin, where]) => `${pin} in ${where.join(', ')}`).join('; ')}: move them together`,
+      );
+    }
+  });
+
+  test('every server image starts from the same Node.js and nginx builds', () => {
+    // One base per runtime across the APIs, the public web image and the
+    // audit panel: a fix reaches them all in one update.
+    for (const base of ['public.ecr.aws/docker/library/node', 'ghcr.io/nginx/nginx-unprivileged']) {
+      /** @type {Map<string, string[]>} */
+      const pins = new Map();
+      for (const file of SERVER_DOCKERFILES) {
+        for (const [, pin = ''] of read(file).matchAll(
+          new RegExp(`^FROM ${base.replaceAll('.', '\\.')}:(\\S+)`, 'gm'),
+        )) {
+          pins.set(pin, [...(pins.get(pin) ?? []), file]);
+        }
+      }
+      assert.ok(
+        pins.size <= 1,
+        `${base}: ${[...pins].map(([pin, where]) => `${pin} in ${where.join(', ')}`).join('; ')}`,
       );
     }
   });

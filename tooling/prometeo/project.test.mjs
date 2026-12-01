@@ -1,0 +1,220 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { after, describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import {
+  applyPlan,
+  checkProject,
+  planInit,
+  projectFiles,
+  readManifest,
+  resolveTargets,
+} from './project.mjs';
+import { OWNERSHIP, PROFILES, TARGET_NAMES, TARGETS } from './targets.mjs';
+
+const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const scratch = mkdtempSync(join(tmpdir(), 'prometeo-test-'));
+after(() => rmSync(scratch, { recursive: true, force: true }));
+
+/**
+ * A small project with every target and a few shared files.
+ * @returns {string}
+ */
+function fixture() {
+  const root = mkdtempSync(join(scratch, 'fixture-'));
+  /** @type {Record<string, string>} */
+  const files = {
+    'prometeo.json': JSON.stringify({ name: 'fixture', profile: 'full', targets: TARGET_NAMES }),
+    'package.json': JSON.stringify({
+      name: 'fixture',
+      scripts: {
+        build: 'turbo run build',
+        android: 'pnpm --filter mobile android',
+        connector: 'node x',
+      },
+    }),
+    'apps/api/package.json': '{"name":"api"}',
+    'apps/web/package.json': '{"name":"web"}',
+    'apps/mobile/package.json': '{"name":"mobile"}',
+    'apps/landing/package.json': '{"name":"landing"}',
+    'apps/audit-api/package.json': '{"name":"audit-api"}',
+    'apps/audit-panel/package.json': '{"name":"audit-panel"}',
+    'packages/audit-contract/package.json': '{"name":"@prometeo/audit-contract"}',
+    '.github/workflows/eas-build.yml': 'name: EAS build\n',
+    'docker-compose.yml': [
+      'services:',
+      '  db:',
+      '    image: postgres',
+      '# prometeo:begin audit',
+      '  audit-api:',
+      '    build: apps/audit-api',
+      '# prometeo:end audit',
+      '',
+    ].join('\n'),
+    'README.md': [
+      '# Fixture',
+      '<!-- prometeo:begin mobile -->',
+      'Run `pnpm --filter mobile start` in apps/mobile.',
+      '<!-- prometeo:end mobile -->',
+      '',
+    ].join('\n'),
+  };
+  for (const [file, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, file)), { recursive: true });
+    writeFileSync(join(root, file), content);
+  }
+  return root;
+}
+
+describe('resolveTargets', () => {
+  it('expands a profile and recognizes an explicit list as one', () => {
+    assert.deepEqual(resolveTargets({ profile: 'web' }).kept, ['api', 'web', 'landing']);
+    assert.equal(resolveTargets({ targets: 'landing,web,api' }).profile, 'web');
+    assert.equal(resolveTargets({ targets: 'api,landing' }).profile, 'custom');
+  });
+
+  it('refuses unknown profiles and targets, and an empty list', () => {
+    assert.throws(() => resolveTargets({ profile: 'desktop' }), /unknown profile/);
+    assert.throws(() => resolveTargets({ targets: 'api,desktop' }), /unknown targets: desktop/);
+    assert.throws(() => resolveTargets({ targets: ' , ' }), /at least one target/);
+  });
+});
+
+describe('planInit and applyPlan', () => {
+  it('drops the apps, owned paths, blocks and scripts of the dropped targets', () => {
+    const root = fixture();
+    const plan = planInit(root, ['api', 'web', 'landing']);
+    assert.deepEqual(plan.dropped, ['mobile', 'audit']);
+    assert.ok(plan.paths.includes('apps/mobile'));
+    assert.ok(plan.paths.includes('apps/audit-api'));
+    assert.ok(plan.paths.includes('packages/audit-contract'));
+    assert.ok(plan.paths.includes('.github/workflows/eas-build.yml'));
+    assert.deepEqual(plan.scripts.sort(), ['android', 'connector']);
+    assert.deepEqual(plan.markedFiles.map(({ file }) => file).sort(), [
+      'README.md',
+      'docker-compose.yml',
+    ]);
+
+    applyPlan(root, plan, { profile: 'web', name: 'my-product' });
+    assert.equal(existsSync(join(root, 'apps/mobile')), false);
+    assert.equal(existsSync(join(root, 'packages')), false, 'empty parents go too');
+    assert.equal(existsSync(join(root, '.github')), false);
+    assert.equal(existsSync(join(root, 'apps/web/package.json')), true);
+    assert.doesNotMatch(readFileSync(join(root, 'docker-compose.yml'), 'utf8'), /audit/);
+    assert.doesNotMatch(readFileSync(join(root, 'README.md'), 'utf8'), /mobile/);
+    const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+    assert.equal(pkg.name, 'my-product');
+    assert.deepEqual(Object.keys(pkg.scripts), ['build']);
+    const manifest = readManifest(root);
+    assert.equal(manifest.profile, 'web');
+    assert.deepEqual(manifest.targets, ['api', 'web', 'landing']);
+    assert.deepEqual(checkProject(root), []);
+  });
+
+  it('refuses a target set with an unmet requirement or a target already dropped', () => {
+    const root = fixture();
+    assert.throws(() => planInit(root, ['web', 'landing']), /web needs api/);
+    applyPlan(root, planInit(root, ['audit']), { profile: 'audit' });
+    assert.throws(() => planInit(root, ['audit', 'landing']), /no longer has landing/);
+  });
+});
+
+describe('checkProject', () => {
+  it('finds references, blocks and apps a dropped target left behind', () => {
+    const root = fixture();
+    writeFileSync(
+      join(root, 'prometeo.json'),
+      JSON.stringify({
+        name: 'fixture',
+        profile: 'custom',
+        targets: ['api', 'web', 'landing', 'audit'],
+      }),
+    );
+    const messages = checkProject(root).map(({ file, message }) => `${file}: ${message}`);
+    assert.ok(messages.includes('apps/mobile: belongs to the dropped target mobile'));
+    assert.ok(messages.includes('.github/workflows/eas-build.yml: belongs to a dropped target'));
+    assert.ok(messages.includes('README.md: block of the dropped targets mobile'));
+    assert.ok(messages.includes('README.md: refers to apps/mobile, which was dropped'));
+    assert.ok(messages.includes('package.json: refers to --filter mobile, which was dropped'));
+  });
+});
+
+describe('the registry', () => {
+  it('names only known targets in profiles and requirements, each profile complete', () => {
+    for (const [profile, targets] of Object.entries(PROFILES)) {
+      for (const name of targets) {
+        assert.ok(TARGET_NAMES.includes(name), `${profile}: ${name}`);
+        for (const required of TARGETS[name].requires) {
+          assert.ok(targets.includes(required), `profile ${profile}: ${name} needs ${required}`);
+        }
+      }
+    }
+  });
+
+  it('points at paths, apps and root scripts that exist in the template', () => {
+    const pkg = JSON.parse(readFileSync(join(REPO, 'package.json'), 'utf8'));
+    for (const name of TARGET_NAMES) {
+      for (const app of TARGETS[name].apps) {
+        assert.ok(existsSync(join(REPO, 'apps', app, 'package.json')), `apps/${app}`);
+      }
+      for (const script of TARGETS[name].scripts) {
+        assert.ok(Object.hasOwn(pkg.scripts, script), `root script ${script} (${name})`);
+      }
+    }
+    for (const entry of OWNERSHIP) {
+      for (const path of entry.paths) assert.ok(existsSync(join(REPO, path)), path);
+    }
+  });
+});
+
+/**
+ * Copies the template's files (what git would ship, nothing ignored) to a
+ * fresh folder outside any repository.
+ * @returns {string}
+ */
+function copyTemplate() {
+  const root = mkdtempSync(join(scratch, 'template-'));
+  for (const file of projectFiles(REPO)) {
+    mkdirSync(dirname(join(root, file)), { recursive: true });
+    cpSync(join(REPO, file), join(root, file));
+  }
+  return root;
+}
+
+describe('every profile of the template', () => {
+  const inGit = (() => {
+    try {
+      execFileSync('git', ['rev-parse', '--is-inside-work-tree'], { cwd: REPO, stdio: 'ignore' });
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+
+  for (const profile of Object.keys(PROFILES)) {
+    it(`${profile}: leaves nothing that refers to a dropped target`, { skip: !inGit }, () => {
+      const root = copyTemplate();
+      const { kept } = resolveTargets({ profile });
+      applyPlan(root, planInit(root, kept), { profile });
+      const findings = checkProject(root);
+      assert.deepEqual(
+        findings.map(
+          ({ file, line, message }) => `${file}${line ? `:${String(line)}` : ''}: ${message}`,
+        ),
+        [],
+      );
+    });
+  }
+});

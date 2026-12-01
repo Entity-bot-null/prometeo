@@ -1,7 +1,11 @@
 # The server of docs/deploy-vps.md on DigitalOcean: what sections 2 to 4 set
 # up by hand (the server, its firewall, Docker, the deploy user and its key,
-# /srv/app), plus a reserved address, the DNS record and the project that
+# deploy_path), plus a reserved address, the DNS record and the project that
 # groups them. The database is in database.tf, the alerts in monitoring.tf.
+# One module for either platform, each with its own state and workspaces: the
+# product (deploy/vps; the defaults) or Audit Hub (deploy/audit-vps:
+# deploy_path = "/srv/audit-hub", database_name = "audit", its own
+# project_name and domain).
 
 locals {
   name = "${var.project_name}-${var.environment}"
@@ -17,6 +21,7 @@ locals {
     admin_username        = var.admin_username
     admin_ssh_public_key  = trimspace(var.admin_ssh_public_key)
     deploy_ssh_public_key = trimspace(var.deploy_ssh_public_key)
+    deploy_path           = var.deploy_path
     docker_apt_key        = trimspace(file("${path.module}/files/docker.asc"))
   })
 }
@@ -98,7 +103,7 @@ resource "digitalocean_droplet" "app" {
 
   lifecycle {
     # cloud-init runs once, at the first boot, and both settings force a new
-    # server, which would lose the files of /srv/app (the env files, the
+    # server, which would lose the files of deploy_path (the env files, the
     # release pointers). A change to either reaches a new server only: replace
     # it on purpose (terraform apply -replace=digitalocean_droplet.app) after
     # saving those files, or apply the change on the server by hand.

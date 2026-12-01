@@ -1,7 +1,8 @@
-// Tests of apps/landing/nginx/19-app-links.sh (`node --test
-// scripts/app-links.test.mjs`): the real script, run with sh as the web
+// Tests of deploy/web-image/nginx/19-app-links.sh (`node --test
+// scripts/app-links.test.mjs`): the real script, run with sh as the public web
 // image's entrypoint runs it (after 18-validate-runtime-config.sh checked the
-// settings), into a temporary folder. The files it writes are what Apple and
+// settings), into a temporary folder. The mobile app's (apps/mobile): this
+// file goes with it. The files it writes are what Apple and
 // Google fetch to let the app open the site's links: their shape is theirs,
 // and the paths they claim are the app's.
 import assert from 'node:assert/strict';
@@ -12,7 +13,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const SCRIPT = fileURLToPath(new URL('../apps/landing/nginx/19-app-links.sh', import.meta.url));
+const SCRIPT = fileURLToPath(new URL('../deploy/web-image/nginx/19-app-links.sh', import.meta.url));
 
 /** A POSIX sh: on PATH, or on Windows the one Git ships (the hooks run with it). */
 function findShell() {
@@ -112,7 +113,7 @@ describe('19-app-links.sh', () => {
     )?.[1];
     assert.match(readFileSync(SCRIPT, 'utf8'), new RegExp(`"/":"${String(prefix)}/\\*"`));
     const nginx = readFileSync(
-      new URL('../apps/landing/nginx/default.conf.template', import.meta.url),
+      new URL('../deploy/web-image/nginx/routes/app-links.conf.template', import.meta.url),
       'utf8',
     );
     for (const name of ['apple-app-site-association', 'assetlinks.json']) {

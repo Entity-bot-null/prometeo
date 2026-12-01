@@ -27,8 +27,10 @@
     "**/src/prisma/generated": true,
     "android": true,
     "ios": true,
+    // prometeo:begin mobile
     "apps/mobile/android": true,
     "apps/mobile/ios": true,
+    // prometeo:end mobile
     "pnpm-lock.yaml": true
   }
 }

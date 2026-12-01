@@ -1,16 +1,18 @@
-// Performance budget of the web pages (docs/testing.md#performance-budget):
-// fails when the files of the landing's build (the bundler's and those copied
-// from public/) outgrow its performance-budget.json, or when a page or a
-// stylesheet of it carries what the web server's Content-Security-Policy
-// refuses. Sizes are gzip, what browsers actually download, in kB of 1000
-// bytes like Vite reports. Run after `pnpm build`; part of `pnpm perf:check`
-// (with the mobile bundle's own check, apps/mobile/scripts/check-bundle-size.mjs),
-// `pnpm verify` and CI.
+// Performance budget of the web bundles (docs/testing.md#performance-budget):
+// fails when the files of a web build (the bundler's and those copied from
+// public/) outgrow its performance-budget.json, or when a stylesheet of it,
+// or a page of the landing, carries what its web server's
+// Content-Security-Policy refuses. Each web app present is checked (APPS:
+// the web app, the Audit Hub panel, the landing, whichever the profile kept).
+// Sizes are gzip, what browsers actually download, in kB of 1000 bytes like
+// Vite reports. Run after `pnpm build`; part of `pnpm perf:check` (with the
+// mobile bundle's own check, apps/mobile's perf:check), `pnpm verify` and CI.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { parse } from 'parse5';
+import { hasApp } from './lib/workspace.mjs';
 
 /** @typedef {import('parse5').DefaultTreeAdapterMap['parentNode']} ParentNode */
 
@@ -18,11 +20,26 @@ import { parse } from 'parse5';
  * Each web app with a budget: its build folder (every file in it is measured
  * and read: builtFiles), the folder of hashed assets inside it, where an
  * index.html loads its initial scripts from, that folder's URL path on the
- * site and its budget file.
+ * site (the web app is served under /app/) and its budget file.
  * `pages`: every HTML page of the build is checked against the CSP too.
- * @type {{ name: string; dist: URL; assets: string; assetsPath: string; budget: URL; pages?: boolean }[]}
+ * @typedef {{ name: string; dist: URL; assets: string; assetsPath: string; budget: URL; pages?: boolean }} WebApp
+ * @type {WebApp[]}
  */
-const APPS = [
+export const APPS = [
+  {
+    name: 'web',
+    dist: new URL('../apps/web/dist/', import.meta.url),
+    assets: 'assets/',
+    assetsPath: '/app/assets/',
+    budget: new URL('../apps/web/performance-budget.json', import.meta.url),
+  },
+  {
+    name: 'audit-panel',
+    dist: new URL('../apps/audit-panel/dist/', import.meta.url),
+    assets: 'assets/',
+    assetsPath: '/assets/',
+    budget: new URL('../apps/audit-panel/performance-budget.json', import.meta.url),
+  },
   {
     name: 'landing',
     dist: new URL('../apps/landing/dist/', import.meta.url),
@@ -503,7 +520,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   let failed = false;
   let over = false;
   let refused = false;
-  for (const app of APPS) {
+  const present = APPS.filter((app) => hasApp(app.name));
+  if (present.length === 0) console.log('No web app in this project: nothing to measure.');
+  for (const app of present) {
     const assets = new URL(app.assets, app.dist);
     console.log(`${app.name}:`);
     if (!existsSync(assets)) {

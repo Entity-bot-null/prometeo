@@ -8,12 +8,16 @@ import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import {
   answers,
+  API_SERVICES,
   apiReadyWatcher,
-  DEV_PACKAGES,
+  DEV_SERVERS,
+  devPlan,
+  parseOnly,
   pnpmCommand,
   readMailStatus,
   resolvedExecPath,
 } from './dev.mjs';
+import { apps } from './lib/workspace.mjs';
 
 const READY =
   'apps/api dev: [Nest] 158233  - 12/10/2026, 16:44:24     LOG [NestApplication] Nest application successfully started';
@@ -61,16 +65,87 @@ describe('apiReadyWatcher', () => {
   });
 });
 
-describe('DEV_PACKAGES', () => {
-  test('names packages of the workspace that have a dev script', () => {
-    assert.ok(DEV_PACKAGES.length > 0);
-    for (const name of DEV_PACKAGES) {
+describe('DEV_SERVERS', () => {
+  test('each one present in this repository is an app of that name with a dev script', () => {
+    for (const name of DEV_SERVERS.filter((server) => apps().includes(server))) {
       const manifest = /** @type {{ name: string; scripts?: Record<string, string> }} */ (
         JSON.parse(readFileSync(new URL(`../apps/${name}/package.json`, import.meta.url), 'utf8'))
       );
       assert.equal(manifest.name, name);
       assert.ok(manifest.scripts?.dev, `apps/${name} has no dev script`);
     }
+  });
+
+  test('the APIs are among them, each with the Compose services it needs', () => {
+    for (const [api, services] of Object.entries(API_SERVICES)) {
+      assert.ok(DEV_SERVERS.includes(api), api);
+      assert.ok(services.includes('db') && services.includes('mailpit'), api);
+    }
+  });
+
+  test('every service the APIs need is one docker-compose.yml defines', () => {
+    const compose = readFileSync(new URL('../docker-compose.yml', import.meta.url), 'utf8');
+    for (const service of new Set(Object.values(API_SERVICES).flat())) {
+      assert.match(compose, new RegExp(`^  ${service}:$`, 'm'), service);
+    }
+  });
+});
+
+describe('devPlan', () => {
+  const EVERY = ['api', 'audit-api', 'web', 'audit-panel', 'landing'];
+
+  test('every dev server present, and the services of the APIs among them', () => {
+    assert.deepEqual(devPlan({ present: EVERY }), {
+      servers: EVERY,
+      services: ['db', 'redis', 'mailpit'],
+    });
+  });
+
+  test('a profile without some apps starts the others only', () => {
+    // The app profile: api, mobile (no dev server here) and landing.
+    assert.deepEqual(devPlan({ present: ['api', 'landing'] }), {
+      servers: ['api', 'landing'],
+      services: ['db', 'redis', 'mailpit'],
+    });
+    // The audit profile: Audit Hub runs without Redis.
+    assert.deepEqual(devPlan({ present: ['audit-api', 'audit-panel'] }), {
+      servers: ['audit-api', 'audit-panel'],
+      services: ['db', 'mailpit'],
+    });
+  });
+
+  test('--only narrows them, and needs no service without an API', () => {
+    assert.deepEqual(devPlan({ only: ['web', 'api'], present: EVERY }), {
+      servers: ['api', 'web'],
+      services: ['db', 'redis', 'mailpit'],
+    });
+    assert.deepEqual(devPlan({ only: ['landing'], present: EVERY }), {
+      servers: ['landing'],
+      services: [],
+    });
+  });
+
+  test('--only refuses an unknown name and an app this project does not have', () => {
+    assert.throws(
+      () => devPlan({ only: ['mobile'], present: EVERY }),
+      /no dev server named mobile/,
+    );
+    assert.throws(
+      () => devPlan({ only: ['audit-panel'], present: ['api', 'web'] }),
+      /this project has no audit-panel/,
+    );
+  });
+});
+
+describe('parseOnly', () => {
+  test('comma-separated, repeated, or both; blanks dropped', () => {
+    assert.equal(parseOnly(undefined), undefined);
+    assert.deepEqual(parseOnly(['api,web', 'landing', ' audit-api , ']), [
+      'api',
+      'web',
+      'landing',
+      'audit-api',
+    ]);
   });
 });
 

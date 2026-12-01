@@ -103,17 +103,23 @@ describe('the command', () => {
         encoding: 'utf8',
       });
     try {
-      mkdirSync(join(root, 'scripts'));
-      copyFileSync(
-        fileURLToPath(new URL('check-bundle-size.mjs', import.meta.url)),
-        join(root, 'scripts', 'check-bundle-size.mjs'),
-      );
+      mkdirSync(join(root, 'scripts', 'lib'), { recursive: true });
+      for (const file of ['check-bundle-size.mjs', 'lib/workspace.mjs']) {
+        copyFileSync(
+          fileURLToPath(new URL(file, import.meta.url)),
+          join(root, 'scripts', ...file.split('/')),
+        );
+      }
       // parse5, found from the copy as from the original.
       symlinkSync(
         fileURLToPath(new URL('../node_modules', import.meta.url)),
         join(root, 'node_modules'),
         'junction',
       );
+      // The apps of this profile: the web app and the landing, no Audit Hub
+      // panel (its build is not looked for).
+      write('apps/web/package.json', '{"name":"web"}');
+      write('apps/landing/package.json', '{"name":"landing"}');
       write(
         'apps/web/performance-budget.json',
         JSON.stringify({ budgets: [{ name: 'JavaScript', pattern: '\\.m?js$', maxGzipKb: 1 }] }),
@@ -136,6 +142,16 @@ describe('the command', () => {
       write('apps/landing/dist/_astro/a.css', '.a{color:red}');
       const clean = run();
       assert.equal(clean.status, 0, clean.stdout + clean.stderr);
+      assert.match(clean.stdout, /^web:$/m);
+      assert.match(clean.stdout, /^landing:$/m);
+      assert.doesNotMatch(clean.stdout + clean.stderr, /audit-panel/);
+
+      // An app present without its build fails: it was not built.
+      write('apps/audit-panel/package.json', '{"name":"audit-panel"}');
+      const unbuilt = run();
+      assert.equal(unbuilt.status, 1);
+      assert.match(unbuilt.stderr, /No audit-panel build found in apps\/audit-panel\/dist/);
+      rmSync(join(root, 'apps', 'audit-panel'), { recursive: true });
 
       // What public/ copies next to the pages: a script, a stylesheet that
       // imports a font's stylesheet from another site.

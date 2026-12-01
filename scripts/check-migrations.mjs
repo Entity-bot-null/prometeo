@@ -39,12 +39,32 @@
 //
 //   node scripts/check-migrations.mjs [<migration.sql>...]
 //
-// Without arguments it reads every migration of apps/api/prisma/migrations.
+// Without arguments it reads every migration of each API present
+// (MIGRATION_DIRS: apps/api and apps/audit-api, whichever the profile kept).
 // It runs in `pnpm test:scripts` (CI) and on staged migrations at each commit
-// (lint-staged.config.js). Exits 1 when a contract step has no reason.
+// (lint-staged.config.mjs). Exits 1 when a contract step has no reason.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { basename, dirname, join, relative } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { apps } from './lib/workspace.mjs';
+
+/** The APIs whose Prisma migrations this checks, by app name. */
+export const APIS = ['api', 'audit-api'];
+
+/**
+ * The migrations folder of each API present, by app name.
+ * @param {URL} [root]
+ * @returns {Map<string, string>}
+ */
+export function migrationDirs(root = new URL('../', import.meta.url)) {
+  const present = new Set(apps(root));
+  return new Map(
+    APIS.filter((app) => present.has(app)).map((app) => [
+      app,
+      fileURLToPath(new URL(`apps/${app}/prisma/migrations/`, root)),
+    ]),
+  );
+}
 
 const MIGRATIONS = fileURLToPath(new URL('../apps/api/prisma/migrations/', import.meta.url));
 
@@ -1095,13 +1115,18 @@ function checkFiles(files, domains = new Set()) {
 /**
  * Every migration of a Prisma migrations directory.
  * @param {string} dir
+ * @param {string} [labelPrefix] put before each file's name in the report
+ *   (which API it belongs to)
  */
-export function checkMigrations(dir) {
+export function checkMigrations(dir, labelPrefix = '') {
   const files = readdirSync(dir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && existsSync(join(dir, entry.name, 'migration.sql')))
     .map((entry) => entry.name)
     .sort()
-    .map((name) => ({ path: join(dir, name, 'migration.sql'), label: `${name}/migration.sql` }));
+    .map((name) => ({
+      path: join(dir, name, 'migration.sql'),
+      label: `${labelPrefix}${name}/migration.sql`,
+    }));
   return checkFiles(files);
 }
 
@@ -1124,10 +1149,45 @@ export function checkStaged(paths, dir = MIGRATIONS) {
   return checkFiles(staged, domains);
 }
 
+/**
+ * Staged migrations, each read with the migrations of its own folder (an API's
+ * domains are its own).
+ * @param {string[]} paths
+ */
+export function checkStagedByFolder(paths) {
+  /** @type {Map<string, string[]>} */
+  const byFolder = new Map();
+  for (const path of paths) {
+    const folder = dirname(dirname(resolve(path)));
+    byFolder.set(folder, [...(byFolder.get(folder) ?? []), path]);
+  }
+  /** @type {{ problems: string[]; acknowledged: string[] }} */
+  const result = { problems: [], acknowledged: [] };
+  for (const [folder, staged] of byFolder) {
+    const { problems, acknowledged } = checkStaged(staged, folder);
+    result.problems.push(...problems);
+    result.acknowledged.push(...acknowledged);
+  }
+  return result;
+}
+
+/** Every migration of each API present. */
+export function checkEveryApi() {
+  /** @type {{ problems: string[]; acknowledged: string[] }} */
+  const result = { problems: [], acknowledged: [] };
+  for (const [app, dir] of migrationDirs()) {
+    if (!existsSync(dir)) continue;
+    const { problems, acknowledged } = checkMigrations(dir, `apps/${app}/prisma/migrations/`);
+    result.problems.push(...problems);
+    result.acknowledged.push(...acknowledged);
+  }
+  return result;
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const args = process.argv.slice(2);
   const { problems, acknowledged } =
-    args.length === 0 ? checkMigrations(MIGRATIONS) : checkStaged(args);
+    args.length === 0 ? checkEveryApi() : checkStagedByFolder(args);
   for (const line of acknowledged) console.log(`Contract step: ${line}`);
   for (const line of problems) console.error(line);
   if (problems.length > 0) {

@@ -17,13 +17,13 @@
       "description": "Entries of pnpm-workspace.yaml that weaken a setting, each a reviewed decision: allowBuilds entries not set to false and trustPolicyExclude entries, by their exact text, with { reason }; minimumReleaseAgeExclude entries (exact versions only), with { reason, expires }. From the date in expires (YYYY-MM-DD, at most the release delay plus a day ahead) the check fails until the entry is deleted from both files. An exception whose entry is gone fails too.",
       "allowBuilds": {
         "argon2": {
-          "reason": "Native password hashing of the API (apps/api): the install script selects the prebuilt binding for the platform, or compiles it. Without it argon2 cannot load."
+          "reason": "Native password hashing of the APIs (apps/api, apps/audit-api): the install script selects the prebuilt binding for the platform, or compiles it. Without it argon2 cannot load."
         },
         "@prisma/engines": {
-          "reason": "Prisma (apps/api): the install script downloads the query and schema engines for the platform, checked against the release checksums. Without them Prisma cannot generate its client or run migrations."
+          "reason": "Prisma (apps/api, apps/audit-api): the install script downloads the query and schema engines for the platform, checked against the release checksums. Without them Prisma cannot generate its client or run migrations."
         },
         "prisma": {
-          "reason": "Prisma CLI (apps/api): its install script prepares the engines @prisma/engines downloads; the migrations and the client generation need it."
+          "reason": "Prisma CLI (apps/api, apps/audit-api): its install script prepares the engines @prisma/engines downloads; the migrations and the client generation need it."
         }
       },
       "trustPolicyExclude": {},
@@ -149,7 +149,7 @@
     "sets": {
       "prisma": {
         "packages": ["prisma", "@prisma/client", "@prisma/adapter-pg"],
-        "reason": "Prisma releases the three as one version: `prisma generate` writes apps/api/src/prisma/generated stamped with the CLI's version and engine, for the runtime that @prisma/client ships, and the driver adapter implements that runtime's interface."
+        "reason": "Prisma releases the three as one version: `prisma generate` writes each API's src/prisma/generated (apps/api, apps/audit-api) stamped with the CLI's version and engine, for the runtime that @prisma/client ships, and the driver adapter implements that runtime's interface."
       },
       "opentelemetry": {
         "packages": [

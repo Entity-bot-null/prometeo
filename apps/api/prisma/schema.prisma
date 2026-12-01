@@ -40,11 +40,19 @@ model User {
   mailMessages    MailMessage[]
   accountTokens   AccountToken[]
   invitationsSent Invitation[]
-  items           Item[]
   devices         Device[]
   pushMessages    PushMessage[]
 
   @@map("users")
+}
+
+// The client a session was started by, and the only one it serves
+// (docs/adr/0014-one-api-for-browser-and-mobile-sessions.md): a browser keeps
+// its refresh token in an httpOnly cookie, the app in its secure storage and
+// sends it in the body.
+enum SessionClient {
+  browser
+  mobile
 }
 
 // One row per refresh token, grouped in families: a sign-in starts a family and
@@ -53,6 +61,9 @@ model User {
 model Session {
   id              String    @id @default(uuid(7)) @db.Uuid
   userId          String    @map("user_id") @db.Uuid
+  // Set at sign-in, kept by every rotation: a token presented by the other
+  // client (a browser's in a body, the app's in a cookie) ends its family.
+  client          SessionClient
   // Every token descended from one sign-in. A replayed rotated token (theft)
   // and a logout revoke the whole family.
   familyId        String    @map("family_id") @db.Uuid
@@ -289,29 +300,6 @@ model Invitation {
   // Deleting a user sets its invitations' invitedById to null.
   @@index([invitedById])
   @@map("invitations")
-}
-
-// The example resource (docs/authorization.md): every item belongs to one
-// user, the only one who lists or reads it. Deleted with its owner.
-model Item {
-  id             String   @id @default(uuid(7)) @db.Uuid
-  ownerId        String   @map("owner_id") @db.Uuid
-  title          String   @db.VarChar(120)
-  description    String?  @db.VarChar(2000)
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  // The Idempotency-Key its creation carried, if any, and a SHA-256 of what
-  // was asked (items.service.ts): a retry with the key gets this item back
-  // instead of a second one, the same key with another body is refused.
-  idempotencyKey String?  @map("idempotency_key") @db.VarChar(255)
-  requestHash    String?  @map("request_hash") @db.Char(64)
-
-  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-
-  // One item per key and owner, whatever the instances or the cache did.
-  @@unique([ownerId, idempotencyKey])
-  // An owner's page, newest first: createdAt, then id for equal timestamps.
-  @@index([ownerId, createdAt(sort: Desc), id(sort: Desc)])
-  @@map("items")
 }
 
 // The platforms the app runs on (the X-App-Platform header).

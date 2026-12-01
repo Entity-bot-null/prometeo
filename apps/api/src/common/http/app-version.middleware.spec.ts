@@ -8,7 +8,7 @@ import {
   UPGRADE_REQUIRED,
 } from './app-version.middleware.js';
 
-function run(minimum: MinimumAppVersions, headers: Record<string, string>, path = '/api/items') {
+function run(minimum: MinimumAppVersions, headers: Record<string, string>, path = '/api/users/me') {
   const lower = Object.fromEntries(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]));
   const req = { path, get: (name: string) => lower[name.toLowerCase()] } as unknown as Request;
   const res = { status: vi.fn(), json: vi.fn() };

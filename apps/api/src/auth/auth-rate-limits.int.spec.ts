@@ -10,6 +10,7 @@ import {
   type RateLimitStore,
 } from '../infrastructure/rate-limit/rate-limit.store.js';
 import {
+  BROWSER_REFRESH_RATE_LIMIT,
   PASSWORD_CHANGE_RATE_LIMIT,
   REFRESH_RATE_LIMIT,
   SIGN_IN_RATE_LIMIT,
@@ -24,7 +25,7 @@ import { signedInUserOf } from './jwt-auth.guard.js';
 // limits must tell their people apart (docs/security.md#rate-limiting).
 
 const signInAttempt = (t: TestApp, email = 'nobody@example.com') =>
-  request(t.server).post('/api/auth/sign-in').send({ email, password: 'wrong-password' });
+  request(t.server).post('/api/mobile/auth/sign-in').send({ email, password: 'wrong-password' });
 
 describe('Auth rate limits (integration)', () => {
   const apps: TestApp[] = [];
@@ -81,8 +82,19 @@ describe('Auth rate limits (integration)', () => {
   it('counts renewals per refresh token', async () => {
     const t = await app();
     const refresh = (refreshToken: string) =>
-      request(t.server).post('/api/auth/refresh').send({ refreshToken });
+      request(t.server).post('/api/mobile/auth/refresh').send({ refreshToken });
     for (let attempt = 0; attempt < REFRESH_RATE_LIMIT.limit; attempt += 1) {
+      await refresh('A'.repeat(43)).expect(401);
+    }
+    await refresh('A'.repeat(43)).expect(429);
+    await refresh('B'.repeat(43)).expect(401);
+  });
+
+  it("counts a browser's renewals per refresh cookie", async () => {
+    const t = await app();
+    const refresh = (token: string) =>
+      request(t.server).post('/api/auth/refresh').set('Cookie', `refresh_token=${token}`);
+    for (let attempt = 0; attempt < BROWSER_REFRESH_RATE_LIMIT.limit; attempt += 1) {
       await refresh('A'.repeat(43)).expect(401);
     }
     await refresh('A'.repeat(43)).expect(429);
@@ -111,7 +123,7 @@ describe('Auth rate limits (integration)', () => {
     const grace = await seedUser(t.prisma, { email: 'grace@example.com' });
     const change = (id: string) =>
       request(t.server)
-        .post('/api/account/password')
+        .post('/api/mobile/account/password')
         .set(asUser(t.app, id))
         .send({ currentPassword: 'not the password', newPassword: 'violet harbour lantern 7' });
     for (let attempt = 0; attempt < PASSWORD_CHANGE_RATE_LIMIT.limit; attempt += 1) {

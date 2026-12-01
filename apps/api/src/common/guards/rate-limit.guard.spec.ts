@@ -196,4 +196,15 @@ describe('accountKeyOf', () => {
       expect(accountKeyOf(req(body), 'email')).toBe('-');
     }
   });
+
+  it("counts a browser's renewal per refresh cookie, hashed, never per a body field", () => {
+    const withCookie = (cookie: string | undefined, body: unknown = {}) =>
+      ({ body, get: (name: string) => (name === 'Cookie' ? cookie : undefined) }) as never;
+    const key = accountKeyOf(withCookie('theme=dark; refresh_token=abc'), 'refreshCookie');
+    expect(key).toMatch(/^[0-9a-f]{64}$/);
+    expect(key).not.toBe(accountKeyOf(withCookie('refresh_token=abd'), 'refreshCookie'));
+    // A body cannot choose the key; no cookie, or two, count as no account.
+    expect(accountKeyOf(withCookie(undefined, { refreshCookie: 'x' }), 'refreshCookie')).toBe('-');
+    expect(accountKeyOf(withCookie('refresh_token=a; refresh_token=b'), 'refreshCookie')).toBe('-');
+  });
 });

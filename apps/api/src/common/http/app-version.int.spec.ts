@@ -21,7 +21,7 @@ describe('minimum app version (integration)', () => {
 
   it('answers 426 to an older app before authentication and validation', async () => {
     const signIn = await request(t.server)
-      .post('/api/auth/sign-in')
+      .post('/api/mobile/auth/sign-in')
       .set(androidApp('1.9.9'))
       .send({})
       .expect(426);
@@ -29,32 +29,32 @@ describe('minimum app version (integration)', () => {
     // Still an answer of the API: an id to quote, and never cached.
     expect(signIn.headers['x-request-id']).toBeDefined();
     expect(signIn.headers['cache-control']).toBe('no-store');
-    await request(t.server).get('/api/items').set(androidApp('1.9.9')).expect(426);
+    await request(t.server).get('/api/users/me').set(androidApp('1.9.9')).expect(426);
   });
 
   it('counts no attempt against the rate limits: updated, the app signs in at once', async () => {
     for (let attempt = 0; attempt <= SIGN_IN_RATE_LIMIT.limit; attempt += 1) {
       await request(t.server)
-        .post('/api/auth/sign-in')
+        .post('/api/mobile/auth/sign-in')
         .set(androidApp('1.0.0'))
         .send({ email: 'nobody@example.com', password: 'wrong-password' })
         .expect(426);
     }
     await request(t.server)
-      .post('/api/auth/sign-in')
+      .post('/api/mobile/auth/sign-in')
       .set(androidApp('2.0.0'))
       .send({ email: 'nobody@example.com', password: 'wrong-password' })
       .expect(401);
   });
 
   it('serves the minimum and newer, platforms without one, other clients and the probes', async () => {
-    await request(t.server).get('/api/items').set(androidApp('2.0.0')).expect(401);
-    await request(t.server).get('/api/items').set(androidApp('10.1.0')).expect(401);
+    await request(t.server).get('/api/users/me').set(androidApp('2.0.0')).expect(401);
+    await request(t.server).get('/api/users/me').set(androidApp('10.1.0')).expect(401);
     await request(t.server)
-      .get('/api/items')
+      .get('/api/users/me')
       .set({ 'X-App-Platform': 'ios', 'X-App-Version': '0.0.1' })
       .expect(401);
-    await request(t.server).get('/api/items').expect(401);
+    await request(t.server).get('/api/users/me').expect(401);
     await request(t.server).get('/api/health/live').set(androidApp('1.0.0')).expect(200);
   });
 });

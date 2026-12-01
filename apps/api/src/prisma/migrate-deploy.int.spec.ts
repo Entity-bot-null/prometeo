@@ -13,7 +13,7 @@ import { testDatabaseUrl, withDatabaseSuffix } from '../../test/db-url.js';
 
 const API = fileURLToPath(new URL('../..', import.meta.url));
 const SCRIPT = 'scripts/migrate-deploy.mjs';
-const INIT = '20261003050918_init';
+const INIT = '20261201000000_identity_baseline';
 const url = withDatabaseSuffix(testDatabaseUrl(), '_migrate_guard');
 const database = decodeURIComponent(new URL(url).pathname.slice(1));
 

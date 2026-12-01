@@ -1,11 +1,15 @@
 import {
   type CanActivate,
   type ExecutionContext,
+  ForbiddenException,
   Injectable,
+  SetMetadata,
   UnauthorizedException,
 } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
+import type { SessionClient } from '../common/types/request-user.js';
 import { env } from '../env/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ACCESS_TOKEN_ALGORITHM } from './auth.constants.js';
@@ -64,18 +68,36 @@ export function signedInUserOf(jwt: JwtService): (req: Request) => Promise<strin
   };
 }
 
+export const SESSION_CLIENT_KEY = 'app:session-client';
+
+/**
+ * The client whose access tokens a route or controller takes (the token's cl
+ * claim): the other client's answer 403. For routes that only one client may
+ * use (docs/adr/0014-one-api-for-browser-and-mobile-sessions.md); without it,
+ * both clients' tokens pass. Use @MobileOnly() on the app's routes.
+ */
+export const SessionClientOnly = (client: SessionClient) => SetMetadata(SESSION_CLIENT_KEY, client);
+
+/** The answer to an access token of the other client (SessionClientOnly). */
+export const otherClientRefused = (client: SessionClient): string =>
+  client === 'mobile' ? 'This route is for the mobile app' : 'This route is for the web app';
+
 // Authenticates a request from its bearer access token and puts the caller on
 // req.user for @CurrentUser(). The signature, expiry and claims are checked
 // offline; then one primary-key read compares the token's securityVersion (sv)
 // with the account's: a new password or a reset ends every access token at
 // once, not up to 15 minutes later, and a deleted account's tokens stop
 // working. A role change still applies at the next refresh (the role is the
-// token's). Role checks are RolesGuard's.
+// token's). A route for one client only (SessionClientOnly) refuses the other
+// client's tokens, whose session started elsewhere: a page's access token
+// cannot register the app's devices or mint the app's sessions. Role checks
+// are RolesGuard's.
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
   constructor(
     private readonly jwt: JwtService,
     private readonly prisma: PrismaService,
+    private readonly reflector: Reflector,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -94,7 +116,15 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('Invalid or expired access token');
     }
 
-    req.user = { id: payload.sub, role: payload.role };
+    const client = this.reflector.getAllAndOverride<SessionClient | undefined>(SESSION_CLIENT_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (client !== undefined && payload.cl !== client) {
+      throw new ForbiddenException(otherClientRefused(client));
+    }
+
+    req.user = { id: payload.sub, role: payload.role, client: payload.cl };
     return true;
   }
 }

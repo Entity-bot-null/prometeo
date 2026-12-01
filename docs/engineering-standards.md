@@ -20,7 +20,7 @@ checked in review. The reasons and details live in [docs/](./).
 | The Rules of React and of hooks, so the React Compiler can optimize                                                                                                        | ESLint (`eslint-config-expo`, React hooks)                                                                                       |
 | Code, comments, commits and docs in English (the exceptions: `docs/manual.es.md` and `docs/step-by-step.es.md`, the Spanish manual and guide)                              | review                                                                                                                           |
 | Comments explain why, not what                                                                                                                                             | review                                                                                                                           |
-| Names say what things are: `useItems`, `ItemsScreen`, `itemKeys`, `toInternalPath`; files named after their main export                                                    | review                                                                                                                           |
+| Names say what things are: `useUsers`, `InvitationsScreen`, `adminKeys`, `toInternalPath`; files named after their main export                                                    | review                                                                                                                           |
 
 ## Architecture
 
@@ -45,7 +45,7 @@ modules in [docs/architecture.md](architecture.md).
 
 ## API and data
 
-- The API generates the contract: `openapi/openapi.json` and the app's types are regenerated with
+- The API generates the contract: `openapi/api.json` and the app's types are regenerated with
   the code that needs them (`pnpm contract`), committed and drift-checked on both sides
   ([openapi/README.md](../openapi/README.md)). Changes are additive: installed apps keep the old
   contract ([docs/api-conventions.md](api-conventions.md)).

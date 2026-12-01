@@ -15,8 +15,9 @@ import { Prisma } from '../prisma/generated/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { hashAccountToken, matchesLinkToken } from './account-tokens.js';
 import { normalizeEmail, SIGN_UP_ENABLED, SIGN_UP_MAX_FAILED_ATTEMPTS } from './auth.constants.js';
-import { AuthService } from './auth.service.js';
-import type { AuthSession, AuthUser, SignUpDto } from './dto/auth.schemas.js';
+import type { SessionClient } from '../common/types/request-user.js';
+import { AuthService, type SignInResult } from './auth.service.js';
+import type { AuthUser, SignUpDto } from './dto/auth.schemas.js';
 import { checkPassword, hashPassword } from './password.js';
 import { passwordProblem } from './password-policy.js';
 import { SessionsService } from './sessions.service.js';
@@ -91,8 +92,16 @@ export class SignUpService {
    * chosen with it, and signs the person in. A wrong password counts against
    * the sign-up (dropped after SIGN_UP_MAX_FAILED_ATTEMPTS); the link then
    * stops working. Two confirmations of one link: the second finds it gone.
+   * The session starts for `client`; like a browser's sign-in, it ends the
+   * session the browser's cookie already held (previousToken).
    */
-  async confirm(token: string, password: string, now = Date.now()): Promise<AuthSession> {
+  async confirm(
+    token: string,
+    password: string,
+    client: SessionClient,
+    previousToken?: string,
+    now = Date.now(),
+  ): Promise<SignInResult> {
     if (!this.available) throw new ForbiddenException(SIGN_UP_CLOSED);
     const tokenHash = hashAccountToken(token);
     const signUp = await this.prisma.signUp.findFirst({
@@ -146,7 +155,11 @@ export class SignUpService {
       throw error;
     }
     this.logger.log(`Account ${user.id} created by sign-up`);
-    return this.auth.sessionFor(user, await this.sessions.create(user.id, signUp.passwordHash));
+    await this.auth.retirePrevious(client, previousToken);
+    return this.auth.sessionFor(
+      user,
+      await this.sessions.create(user.id, signUp.passwordHash, client),
+    );
   }
 
   private async register(email: string, name: string, password: string): Promise<void> {

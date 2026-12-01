@@ -7,8 +7,8 @@ import { z } from 'zod';
 // every generator reads it the same way. `input` documents what a client may
 // send (defaults optional), `output` what it receives (defaults applied).
 //
-// A schema with a name (`.meta({ id: 'Item' })`) becomes a component of the
-// document, referenced wherever it appears (#/components/schemas/Item): the
+// A schema with a name (`.meta({ id: 'User' })`) becomes a component of the
+// document, referenced wherever it appears (#/components/schemas/User): the
 // app's generated types call it by that name. Name the resources a client
 // works with, not every body.
 export function zodToOpenApi(schema: z.ZodType, io: 'input' | 'output' = 'input'): SchemaObject {

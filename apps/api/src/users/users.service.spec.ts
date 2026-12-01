@@ -4,8 +4,16 @@ import type { RequestUser } from '../common/types/request-user.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { UsersService } from './users.service.js';
 
-const MEMBER: RequestUser = { id: '0190b6a1-0000-7000-8000-000000000001', role: 'member' };
-const ADMIN: RequestUser = { id: '0190b6a1-0000-7000-8000-000000000002', role: 'admin' };
+const MEMBER: RequestUser = {
+  id: '0190b6a1-0000-7000-8000-000000000001',
+  role: 'member',
+  client: 'mobile',
+};
+const ADMIN: RequestUser = {
+  id: '0190b6a1-0000-7000-8000-000000000002',
+  role: 'admin',
+  client: 'browser',
+};
 const OTHER_ID = '0190b6a1-0000-7000-8000-000000000003';
 const record = (id: string) => ({ id, email: `${id}@example.com`, name: 'N', role: 'member' });
 

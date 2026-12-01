@@ -15,7 +15,7 @@ squash merge turns the title into the commit on `main`.
 
 - **type:** `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `chore`, `style`,
   `revert`.
-- **scope:** the area: `mobile`, `api`, `landing`, `deploy`, `auth`, `items`, `db`, `deps`, `e2e`.
+- **scope:** the area: `mobile`, `api`, `landing`, `deploy`, `auth`, `db`, `deps`, `e2e`.
 - **summary:** imperative, lowercase start, no final period, at most 100 characters in total.
 - **Breaking change:** `!` after the type/scope and a `BREAKING CHANGE:` footer explaining the
   migration path. An API change that breaks installed apps is not shipped as a breaking change: it

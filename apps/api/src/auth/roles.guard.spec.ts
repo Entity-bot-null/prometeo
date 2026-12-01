@@ -37,8 +37,8 @@ function contextFor(
 }
 
 const guard = new RolesGuard(new Reflector());
-const member: RequestUser = { id: 'u1', role: 'member' };
-const admin: RequestUser = { id: 'u2', role: 'admin' };
+const member: RequestUser = { id: 'u1', role: 'member', client: 'mobile' };
+const admin: RequestUser = { id: 'u2', role: 'admin', client: 'browser' };
 
 describe('RolesGuard', () => {
   it('allows any signed-in user when no roles are required', () => {

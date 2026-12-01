@@ -97,11 +97,11 @@ describe.skipIf(skipWithoutMailpit)('password reset (PostgreSQL + Mailpit)', () 
     // The access token issued before is refused at once, not in 15 minutes.
     await request(t.server).get('/api/users/me').set(bearer(before.accessToken)).expect(401);
     await request(t.server)
-      .post('/api/auth/refresh')
+      .post('/api/mobile/auth/refresh')
       .send({ refreshToken: before.refreshToken })
       .expect(401);
     await request(t.server)
-      .post('/api/auth/sign-in')
+      .post('/api/mobile/auth/sign-in')
       .send({ email: ada.email, password: TEST_PASSWORD })
       .expect(401);
     await signIn(t.server, ada.email, NEW_PASSWORD);

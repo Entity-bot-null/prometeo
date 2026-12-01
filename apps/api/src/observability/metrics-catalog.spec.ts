@@ -23,6 +23,7 @@ import {
   recordPushDeviceDisabled,
   recordServerError,
   recordSlowQuery,
+  recordWebVital,
 } from './metrics.js';
 import { startOpenTelemetry } from './telemetry-sdk.js';
 
@@ -122,6 +123,9 @@ describe('observability/api-metrics.json', () => {
       recordPushDelivery('password_changed', 'sent');
       recordPushDeviceDisabled();
       observePushOutbox(() => ({ waiting: 1, oldestAgeSeconds: 12 }));
+      const page = { rating: 'good', navigationType: 'navigate', route: '/' } as const;
+      recordWebVital('LCP', 1.2, page);
+      recordWebVital('CLS', 0.05, page);
       await telemetry.flush();
 
       const exported = exporter

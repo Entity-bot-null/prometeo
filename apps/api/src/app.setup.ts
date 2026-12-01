@@ -35,10 +35,10 @@ export function configureApp(app: NestExpressApplication): void {
   app.use(
     appVersionGate({ ios: env.MOBILE_MIN_VERSION_IOS, android: env.MOBILE_MIN_VERSION_ANDROID }),
   );
-  // Browsers only: the app is not subject to CORS. Without cookies, no
-  // credentials mode: a bearer token is a header the page sets itself.
+  // Browsers only: the mobile app is not subject to CORS. A web app served
+  // from another origin needs credentials mode for its refresh cookie.
   if (env.CORS_ORIGINS.length > 0) {
-    app.enableCors({ origin: env.CORS_ORIGINS });
+    app.enableCors({ origin: env.CORS_ORIGINS, credentials: true });
   }
   // JSON bodies only: form posts are refused before parsing (CSRF defense in depth).
   app.use(jsonOnly);

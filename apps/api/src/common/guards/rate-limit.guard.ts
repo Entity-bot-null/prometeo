@@ -8,6 +8,7 @@ import {
   type ThrottlerStorage,
 } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
+import { refreshTokenOf } from '../../auth/session-cookies.js';
 import { normalizeEmail } from '../utils/email.js';
 import { sha256Hex } from '../utils/sha256.js';
 
@@ -32,8 +33,11 @@ import { sha256Hex } from '../utils/sha256.js';
 export const ROUTE_THROTTLER = 'route';
 export const ROUTE_IP_THROTTLER = 'route-ip';
 
-/** A field of the request body a route's limit counts per (with the client IP). */
-export type RouteLimitField = 'email' | 'refreshToken' | 'token';
+/**
+ * What of the request a route's limit counts per (with the client IP): a
+ * field of the body, or a browser's refresh cookie.
+ */
+export type RouteLimitField = 'email' | 'refreshToken' | 'token' | 'refreshCookie';
 
 /** What a route's own limit counts per: a field of the body, or the signed-in user. */
 export type RouteLimitKey = RouteLimitField | 'user';
@@ -46,8 +50,8 @@ export interface RouteLimit {
   /**
    * Counts per signed-in user (`user`: routes behind @Auth), or per client IP
    * and a field of the body: the address tried (`email`), the refresh token
-   * presented (`refreshToken`) or a link's token (`token`), hashed. Without
-   * it, per client IP only.
+   * presented (`refreshToken`) or a link's token (`token`), or a browser's
+   * refresh cookie (`refreshCookie`), hashed. Without it, per client IP only.
    */
   per?: RouteLimitKey;
   /** With a field of the body: every account from one address together, a looser limit. */
@@ -92,9 +96,11 @@ const clientIp = (req: Request): string => req.ip ?? 'unknown';
 export function accountKeyOf(req: Request, field: RouteLimitField): string {
   const body: unknown = req.body;
   const value =
-    typeof body === 'object' && body !== null
-      ? (body as Record<string, unknown>)[field]
-      : undefined;
+    field === 'refreshCookie'
+      ? refreshTokenOf(req)
+      : typeof body === 'object' && body !== null
+        ? (body as Record<string, unknown>)[field]
+        : undefined;
   if (typeof value !== 'string') return '-';
   // Hashed: no address or token is kept as a counter's key.
   return sha256Hex(field === 'email' ? normalizeEmail(value) : value);

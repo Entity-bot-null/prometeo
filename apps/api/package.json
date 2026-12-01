@@ -2,10 +2,11 @@
   "name": "api",
   "version": "1.0.0",
   "private": true,
-  "description": "HTTP API for the mobile app: NestJS, Prisma (PostgreSQL), Zod validation, OpenAPI contract.",
+  "description": "HTTP API for the web app and the mobile app: NestJS, Prisma (PostgreSQL), Zod validation, OpenAPI contract.",
   "type": "module",
   "scripts": {
     "postinstall": "prisma generate",
+    "generate": "prisma generate",
     "dev": "prisma generate && nest start --watch --path tsconfig.dev.json",
     "build": "prisma generate && nest build",
     "start": "node dist/main.js",
@@ -20,7 +21,8 @@
     "db:seed": "prisma generate && nest build && node dist/seed/run.js",
     "user:create": "prisma generate && nest build && node dist/users/create-user.cli.js",
     "mail": "prisma generate && nest build && node dist/infrastructure/mail/mail.cli.js",
-    "push": "prisma generate && nest build && node dist/infrastructure/push/push.cli.js"
+    "push": "prisma generate && nest build && node dist/infrastructure/push/push.cli.js",
+    "e2e:server": "node scripts/e2e-server.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^12.4.0",

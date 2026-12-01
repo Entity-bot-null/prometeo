@@ -70,6 +70,14 @@
       "type": "counter",
       "labels": ["error_origin", "http_route"]
     },
+    "app_web_vitals_cls": {
+      "type": "histogram",
+      "labels": ["page_route", "web_vital_navigation_type", "web_vital_rating"]
+    },
+    "app_web_vitals_duration_seconds": {
+      "type": "histogram",
+      "labels": ["page_route", "web_vital_name", "web_vital_navigation_type", "web_vital_rating"]
+    },
     "db_client_connection_count": {
       "type": "gauge",
       "labels": [

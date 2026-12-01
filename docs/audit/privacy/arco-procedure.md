@@ -19,7 +19,7 @@ requests (LFPDPPP art. 29): [Name of the department].
 
 **Audit Hub never sees the requesters.** It knows a person only by the application's user id
 (`:subject` in its routes), and answers only the application's signed requests and its own
-administrators ([contract.md](../design/audit-hub/contract.md#query-api-for-applications-audit-hub-signed)).
+administrators ([contract.md](../design/contract.md#query-api-for-applications-audit-hub-signed)).
 A request sent to the operator is forwarded to the department, not answered.
 
 ## Steps
@@ -60,9 +60,9 @@ This is the application's job: Audit Hub cannot do it.
   accepts].
 - Access is delivered only after the identity is proven (LFPDPPP art. 31).
 - Then find the **user id** in the application: it is the `:subject` of Audit Hub's routes
-  ([contract.md](../design/audit-hub/contract.md#query-api-for-applications-audit-hub-signed)).
+  ([contract.md](../design/contract.md#query-api-for-applications-audit-hub-signed)).
   If the person has no account, Audit Hub holds at most a keyed pseudonym of the address they used
-  ([connection-guide.md](../audit/connection-guide.md#integration-points)); Audit Hub's explorer
+  ([connection-guide.md](../connection-guide.md#integration-points)); Audit Hub's explorer
   can filter by an email address or an IP, and an export keeps such a filter only as `(given)`
   ([security.md](../security.md#audit-hubs-own-log-exports-and-the-query-api)).
 
@@ -96,18 +96,18 @@ The titular has the right to the data and to the conditions of their processing 
    label, the masked phone, IP address, user agent and client hints, device id, place, and
    coordinates, precise or approximate), 100 a page
    ([security.md](../security.md#audit-hubs-own-log-exports-and-the-query-api),
-   [contract.md](../design/audit-hub/contract.md#query-api-for-applications-audit-hub-signed)).
+   [contract.md](../design/contract.md#query-api-for-applications-audit-hub-signed)).
    Follow the cursor until the last page.
 2. Or an administrator or an auditor opens the user's page in the admin pages,
    `/apps/:app/actors/:id`: what the user did and what was done to them
-   ([manual.md](../manual.md#118-audit-hub-the-admin-pages)).
+   ([operations.md](../operations.md#the-admin-pages)).
 3. Do not use the explorer's exports for this: they carry no personal data (no IP, user agent,
    client hints, label or phone)
    ([security.md](../security.md#audit-hubs-own-log-exports-and-the-query-api)).
 4. Add what the application itself keeps for the connector: events still queued (`audit_outbox`),
    "Was it you?" prompts (7 days) and push tokens
-   ([connection-guide.md](../audit/connection-guide.md#webhooks-was-it-you-and-the-accounts-activity),
-   [connection-guide.md](../audit/connection-guide.md#push-notifications)).
+   ([connection-guide.md](../connection-guide.md#webhooks-was-it-you-and-the-accounts-activity),
+   [connection-guide.md](../connection-guide.md#push-notifications)).
 5. Deliver the data in a legible form, explaining codes and abbreviations (Reglamento art. 98),
    by the means set in the notice (LFPDPPP art. 32). Add the attribution "IP Geolocation by
    DB-IP" where places derived from it are shown
@@ -124,16 +124,16 @@ art. 16).
   observed at a moment: who signed in, from which address, with what result. It stays accurate as
   a record of that moment even if the person's data change later. The tables are append-only and
   sealed: changing a record would make the log worthless as evidence, and the daily verification
-  would report it ([database.md](../database.md#audit-hubs-audit-tables),
+  would report it ([security.md](../security.md#audit-hubs-audit-tables),
   [security.md](../security.md#audit-log-integrity-retention-and-erasure)).
 - **Profile data live in the application.** The application rectifies the name, the email, the
   phone or any other profile field there. Audit Hub keeps no profile: only pseudonymous ids, the
   keyed pseudonym of the email and, as they were at each event, the person's name or masked label
   and the masked phone, deleted after 90 days; events after the correction carry the corrected
-  name ([design README](../design/audit-hub/README.md#legal-framework-mexico-plus-the-gdpr)).
+  name ([design README](../design/README.md#legal-framework-mexico-plus-the-gdpr)).
 - **An event shown to be wrong** (for example, attributed to the wrong account): the application
   records a new event of its own catalog that states the correction
-  ([connection-guide.md](../audit/connection-guide.md#your-own-actions)); the original stays.
+  ([connection-guide.md](../connection-guide.md#your-own-actions)); the original stays.
   **Needs legal review:** whether this meets LFPDPPP art. 23 and GDPR art. 16.
 - Answer the titular with what was corrected in the application and why the log is not changed.
 
@@ -150,15 +150,15 @@ titular is told once the data are cancelled (LFPDPPP art. 24; art. 2 fr. III).
    authority's resolution prevents it (art. 33 fr. IV). Check the legal holds that match the user:
    they keep what they match from erasure until released
    ([security.md](../security.md#audit-log-integrity-retention-and-erasure)); the admin pages show
-   them with the retention policies ([manual.md](../manual.md#118-audit-hub-the-admin-pages)).
+   them with the retention policies ([operations.md](../operations.md#the-admin-pages)).
 2. **Run the erasure**, one of:
    - the account is deleted in the application: its deletion event (`account.user.deleted`)
      erases the user's personal data in Audit Hub when it arrives, even if Audit Hub was down at
      that moment ([security.md](../security.md#detection-rules),
-     [contract.md](../design/audit-hub/contract.md#query-api-for-applications-audit-hub-signed));
+     [contract.md](../design/contract.md#query-api-for-applications-audit-hub-signed));
    - the account stays: the application calls its connector's
      `AuditErasureService.erase(userId)` (`POST /api/connector/subjects/:subject/erasure`,
-     signed) ([connection-guide.md](../audit/connection-guide.md#a-users-data-erasure-and-blocking));
+     signed) ([connection-guide.md](../connection-guide.md#a-users-data-erasure-and-blocking));
    - or an administrator erases from the user's page in the admin pages, after a step-up
      (`POST /api/connected-apps/:appId/subjects/:subject/erasure`).
 3. **What it does.** It deletes the personal satellite rows of every event where the user is the
@@ -171,7 +171,7 @@ titular is told once the data are cancelled (LFPDPPP art. 24; art. 2 fr. III).
    ([security.md](../security.md#audit-log-integrity-retention-and-erasure)). Each erasure is
    recorded in `erasure_runs` and in Audit Hub's own log. Record the run in the register.
 4. **In the application:** the push tokens are deleted with the user
-   ([connection-guide.md](../audit/connection-guide.md#push-notifications)). Events still in the
+   ([connection-guide.md](../connection-guide.md#push-notifications)). Events still in the
    application's queue (`audit_outbox`) reach Audit Hub later, in order: one that occurred before
    the erasure loses its personal data when Audit Hub's rules read it, and is blocked like the
    rest. If the account stays, its new events are new data, recorded and shown as the notice says.
@@ -182,7 +182,7 @@ titular is told once the data are cancelled (LFPDPPP art. 24; art. 2 fr. III).
    register.
 6. **Backups:** erased data remain in the backups until they expire: [backup retention]. After a
    restore, the erasures requested after the recovery point are run again from this register
-   ([disaster-recovery.md](../disaster-recovery.md#restore-procedure)).
+   ([disaster-recovery.md](../../disaster-recovery.md#restore-procedure)).
 7. **Tell the titular** the result, the blocking period, and when the data were cancelled (LFPDPPP
    art. 24).
 
@@ -192,7 +192,7 @@ titular is told once the data are cancelled (LFPDPPP art. 24; art. 2 fr. III).
   relationship with the user (LFPDPPP art. 24); the research behind this procedure did not
   establish it. [Limitation period that applies, by class of event.]
 - **The retention minimums** (security 730 days, audit 365, access 180, system 30) are Audit Hub's
-  defaults ([database.md](../database.md#audit-hubs-audit-tables)), not periods set by the
+  defaults ([security.md](../security.md#audit-hubs-audit-tables)), not periods set by the
   LFPDPPP. They justify keeping the pseudonymous events after a cancellation only to the extent a
   law requires it (art. 25 fr. II) or a legal impediment exists (art. 33 fr. IV).
 - **Blocked data.** During the blocking period the data may not be processed (LFPDPPP art. 2 fr.
@@ -221,10 +221,10 @@ is necessary to meet a legal obligation of the controller (LFPDPPP art. 26, last
   ([security.md](../security.md#webhooks-and-response-actions),
   [ADR 0013](../adr/0013-deliver-webhooks-and-response-actions-through-an-outbox.md)).
 - **"It wasn't me"** closes the user's sessions because the user asked for it
-  ([connection-guide.md](../audit/connection-guide.md#webhooks-was-it-you-and-the-accounts-activity)).
+  ([connection-guide.md](../connection-guide.md#webhooks-was-it-you-and-the-accounts-activity)).
 - **What can be stopped:** the device location, by turning off its consent in the app, or kept
   approximate by the person's choice in the phone's dialog
-  ([connection-guide.md](../audit/connection-guide.md#location-optional)); response actions for
+  ([connection-guide.md](../connection-guide.md#location-optional)); response actions for
   the application, by the controller's instruction to the operator. Audit Hub's documentation
   describes no switch that stops logging one user; weigh the objection against the security
   purpose and the legal-obligation exception.
@@ -319,12 +319,12 @@ One row per request. Keep the register for [retention of the register].
 
 Administrators, auditors and viewers of Audit Hub address their requests to the operator, which is
 their responsable ([README.md](README.md#roles)). They manage their password, email and second
-factor on their Account page ([manual.md](../manual.md#118-audit-hub-the-admin-pages)); their actions and reads are events of Audit Hub's own application, kept
+factor on their Account page ([operations.md](../operations.md#the-admin-pages)); their actions and reads are events of Audit Hub's own application, kept
 730 days for accountability ([security.md](../security.md#audit-hubs-own-log-exports-and-the-query-api)).
 An administrator disables an account (every session ends at once; sign-in is refused) or removes
 it: the address, name, password, second factor, sessions and assignments are deleted, and the
 account keeps only its id, which Audit Hub's own log still names
-([manual.md](../manual.md#1110-audit-hub-privacy-requests-its-accounts-and-the-end-of-an-application)).
+([operations.md](../operations.md#privacy-requests-accounts-and-the-end-of-an-application)).
 What the person did stays in that log, under its own retention (its network and device data
 expire first): it is the security record of the instance, kept under LFPDPPP art. 25 fr. II or
 III where they apply. **Needs legal review:** that ground, and the period.

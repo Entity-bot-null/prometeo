@@ -12,7 +12,7 @@ Status: **proposal, waiting for approval**. The models follow docs/database.md:
 
 The migrations are split per phase (F1 to F5), each one small, as docs/database.md asks.
 
-## 1. Audit Hub (`apps/api/prisma/schema.prisma`)
+## 1. Audit Hub (`apps/audit-api/prisma/schema.prisma`)
 
 ### Changes to the template's models
 
@@ -869,7 +869,7 @@ enum DeliveryStatus {
   expired
 }
 
-// The webhook outbox, built like the mail outbox (ADR 0003): written in the
+// The webhook outbox, built like the mail outbox (docs/adr/0005): written in the
 // transaction that calls for it, claimed with a lease (FOR UPDATE SKIP
 // LOCKED), retried with backoff, signed when sent. id = Audit-Webhook-Id.
 model WebhookDelivery {
@@ -1307,7 +1307,8 @@ ALTER TABLE "audit_security_prompts" ADD CONSTRAINT "audit_security_prompts_answ
 ### Template patch (F9, prepared locally, never pushed)
 
 These fill the gaps that response actions and the brief's integration points need. Each one is an
-expand step:
+expand step. (The template patches were not carried into Prometeo, ADR 0017: a project's API adds
+these columns when it wants the actions that need them.)
 
 ```prisma
 model User {

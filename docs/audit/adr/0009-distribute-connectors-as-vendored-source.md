@@ -6,9 +6,9 @@
 
 ## Context
 
-The connectors (`audit-nestjs`, `audit-expo`, `audit-web`, and the shared `audit-contract`) are
-developed and tested in Audit Hub's monorepo, under `packages/`. They run inside projects created
-from project-template-web and project-template-app.
+The connectors (`packages/audit-nestjs`, `packages/audit-expo`, `packages/audit-web`, and the shared
+`packages/audit-contract`) are developed and tested in Audit Hub's monorepo (now Prometeo's). They
+run inside projects created from Prometeo (or from the former web/app templates).
 
 Those projects accept only these dependencies:
 
@@ -74,11 +74,13 @@ Option 3.
     implemented by small adapter files that the installer creates once and never overwrites. The
     host's own services are wired there: `PrismaService`, `LockService`, `createExternalHttpClient`,
     the `api` client, `src/lib/storage`.
-- **Package names:** unscoped and private, like the template's own `api` and `web`:
-  `audit-contract`, `audit-nestjs`, `audit-expo` and `audit-web`. They are never published, so
-  they need no registry scope. If one is published one day (option 2), it gets a scope then.
+- **Package names:** private, scoped like every library of Prometeo's workspace
+  ([docs/monorepo.md](../../monorepo.md)): `@prometeo/audit-contract`, `@prometeo/audit-nestjs`,
+  `@prometeo/audit-expo` and `@prometeo/audit-web` (unscoped `audit-*` before the templates were
+  merged). They are never published. The name a connector reports in its events (`audit-nestjs`,
+  `audit-web`, `audit-expo`) is part of the contract and did not change.
 - **Installer:** `pnpm connector add|status|diff|update --target <project> --kind api|expo|spa`,
-  a script of Audit Hub (`scripts/connector.mjs`) run from a checkout at a release tag.
+  a script of Prometeo (`scripts/connector.mjs`) run from a checkout at a release tag.
   - `add` copies the files, writes the manifest and prints the remaining steps: variables,
     `pnpm db:migrate`, wiring.
   - `status` and `diff` show local edits and the available version.
@@ -92,8 +94,10 @@ Option 3.
     (`prisma migrate diff --from-schema <without the connector> --to-schema <with it>`), so no
     database is needed and an applied migration is never edited.
   - A connector is installed into the directory of the app it serves, each with its manifest:
-    the API's at the project's root, the SPA's in `apps/web` (`--target <project>/apps/web`).
-    An example's pin lists both (`examples/web/template.json`).
+    the API's at the project's root, the SPA's in `apps/web` (`--target <project>/apps/web`), the
+    Expo app's in `apps/mobile` in a project created from Prometeo (at the root in one from the
+    former app template); `--target <project> --kind spa|expo` on a Prometeo project's root finds
+    `apps/web` or `apps/mobile` by itself.
   - The Expo kind gets the part of the contract it imports, with the specs that cover it
     (`EXPO_CONTRACT_FILES`, import-closed: `connector.test.mjs` checks it): the app's coverage
     counts every file under `src/`. Its copy has extensionless imports, specs without their
@@ -114,7 +118,7 @@ Option 3.
   (the integration spec of the wiring, against the project's database and a local Audit Hub that
   verifies every signature). The flows of the template are recorded by edits to the project's own
   services, guards and specs, listed in `docs/audit/connection-guide.md#integration-points`; the
-  example projects (ADR 0010) carry them.
+  example projects (ADR 0010) carried them.
 - **The catalog's version** is the hash of the catalog document (the application, its actions,
   its response actions), not the project's release: it changes only when an action does, and the
   forwarder stamps it on each event when sending, so events queued before a deployment go with the
@@ -124,6 +128,9 @@ Option 3.
   a new project only needs its variables. They get it through their template patches
   (`examples/<kind>/template-patch/`, ADR 0010), which their owner applies; the generated examples
   prove them, then bring the connector they ship to the current version with `connector update`.
+  (Superseded with ADR 0010: in Prometeo the product apps are in the same repository, and a
+  project installs the connector with `pnpm connector add`;
+  [ADR 0017](0017-check-the-connectors-against-the-product-apps.md).)
 - **Compatibility window:** Audit Hub accepts the current and the previous contract versions
   (ADR 0005), so projects update the connector on their own schedule, and the heartbeat tells
   them when they fall behind.
@@ -144,7 +151,9 @@ Option 3.
 - Copies can drift. `status` makes local edits visible, and a project can add
   `pnpm connector status --check` to its CI to fail on unexplained edits.
 - Audit Hub's CI must prove that the vendored code passes the hosts' gates. That is the job of the
-  generated example projects (ADR 0010).
+  connector check (`pnpm connector:check`,
+  [ADR 0017](0017-check-the-connectors-against-the-product-apps.md)), which replaced the generated
+  example projects of ADR 0010.
 - We would know this was wrong if teams kept diverging from the pristine code, or found merges
-  painful. Then move to option 2 for `audit-contract` and `audit-nestjs` first: they are the
-  simplest to package, with no Jest transform involved.
+  painful. Then move to option 2 for `@prometeo/audit-contract` and `@prometeo/audit-nestjs`
+  first: they are the simplest to package, with no Jest transform involved.

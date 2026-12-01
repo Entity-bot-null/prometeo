@@ -1,8 +1,9 @@
-# project-template-audit (Audit Hub): design package
+# Audit Hub: design package
 
 Status: **v2 (2026-10-14), built: phases F0 to F9 done (2026-10-18)**; F10 is optional. **Local
 work only so far: no commits, no pushes, nothing uploaded.** The documents call the system "Audit
-Hub" to describe its role. Its name is the folder's: `project-template-audit`. What is left is in
+Hub" to describe its role. Its name was the folder's, `project-template-audit`, until it joined
+Prometeo ([docs/monorepo.md](../../monorepo.md)). What is left is in
 [What is still missing](#what-is-still-missing).
 
 Deliverables:
@@ -14,34 +15,36 @@ Deliverables:
 - [f10-auditors-app.md](f10-auditors-app.md): the plan of the optional F10, the auditors' mobile
   app (proposed, not started).
 - ADRs:
-  - [0005](../../adr/0005-define-the-integration-contract-and-idempotency.md) contract and idempotency;
-  - [0006](../../adr/0006-sign-ingestion-requests-with-hmac-sha256.md) request signing;
-  - [0007](../../adr/0007-make-audit-tables-append-only-with-retention-in-the-database.md) append-only and retention;
-  - [0008](../../adr/0008-seal-the-audit-log-in-time-windows.md) integrity;
-  - [0009](../../adr/0009-distribute-connectors-as-vendored-source.md) connector distribution;
-  - [0010](../../adr/0010-generate-the-example-projects-in-ci.md) example projects and template patches;
-  - [0011](../../adr/0011-geolocate-ips-with-an-optional-local-database.md) geolocation and data license;
-  - [0012](../../adr/0012-require-totp-and-recent-authentication.md) MFA and recent authentication;
-  - [0013](../../adr/0013-deliver-webhooks-and-response-actions-through-an-outbox.md) webhooks and response actions;
-  - [0014](../../adr/0014-build-the-admin-pages-lazily-with-own-svg-charts.md) admin pages;
-  - [0015](../../adr/0015-say-who-acted-and-from-where-precisely.md) names, masked phones, client
+  - [0005](../adr/0005-define-the-integration-contract-and-idempotency.md) contract and idempotency;
+  - [0006](../adr/0006-sign-ingestion-requests-with-hmac-sha256.md) request signing;
+  - [0007](../adr/0007-make-audit-tables-append-only-with-retention-in-the-database.md) append-only and retention;
+  - [0008](../adr/0008-seal-the-audit-log-in-time-windows.md) integrity;
+  - [0009](../adr/0009-distribute-connectors-as-vendored-source.md) connector distribution;
+  - [0010](../adr/0010-generate-the-example-projects-in-ci.md) example projects and template patches
+    (superseded by [0017](../adr/0017-check-the-connectors-against-the-product-apps.md), the connector
+    check);
+  - [0011](../adr/0011-geolocate-ips-with-an-optional-local-database.md) geolocation and data license;
+  - [0012](../adr/0012-require-totp-and-recent-authentication.md) MFA and recent authentication;
+  - [0013](../adr/0013-deliver-webhooks-and-response-actions-through-an-outbox.md) webhooks and response actions;
+  - [0014](../adr/0014-build-the-admin-pages-lazily-with-own-svg-charts.md) admin pages;
+  - [0015](../adr/0015-say-who-acted-and-from-where-precisely.md) names, masked phones, client
     hints and a precise position when a session starts;
-  - [0016](../../adr/0016-deliver-alerts-live-tunable-and-escalating.md) live alerts, tunable
+  - [0016](../adr/0016-deliver-alerts-live-tunable-and-escalating.md) live alerts, tunable
     rules, silences, escalation and the sources' health.
 
 ## Decisions taken
 
-| Topic                  | Decision                                                                                                                                                            |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name                   | `project-template-audit`: root `package.json`, images, `<title>`, OpenAPI title                                                                                     |
-| Package scope          | None. Private workspace packages named like the template's `api` and `web`: `audit-contract`, `audit-nestjs`, `audit-expo`, `audit-web`. Never published (ADR 0009) |
-| This folder            | It is Audit Hub, no longer the web template. F0 may reset git (`git init -b main`), but no commit is made until you ask                                             |
-| Template sources       | Web from GitHub at `8d52b7b` (the commit this folder was cloned at); app from `project-template-app` at `d914c7c`, only read                                        |
-| Country                | Mexico: the LFPDPPP of 2025, plus the GDPR for data subjects in the EU (see "Legal framework")                                                                      |
-| Connector distribution | Vendored source with `pnpm connector add\|status\|diff\|update` (ADR 0009)                                                                                          |
-| MFA                    | Mandatory for every account (ADR 0012)                                                                                                                              |
-| Panel language         | English                                                                                                                                                             |
-| Rate limits            | No deviation: the template's global limit stays, plus a per-app quota inside its own mechanism (ADR 0006)                                                           |
+| Topic                  | Decision                                                                                                                                                                                                                 |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Name                   | Audit Hub: images, `<title>`, OpenAPI title. The repository was `project-template-audit`; it is now Prometeo                                                                                                             |
+| Package scope          | `@prometeo`, like every library of Prometeo's workspace (unscoped `audit-*` until then): `@prometeo/audit-contract`, `@prometeo/audit-nestjs`, `@prometeo/audit-expo`, `@prometeo/audit-web`. Never published (ADR 0009) |
+| This folder            | It is Audit Hub, no longer the web template. F0 may reset git (`git init -b main`), but no commit is made until you ask                                                                                                  |
+| Template sources       | Web from GitHub at `8d52b7b` (the commit this folder was cloned at); app from `project-template-app` at `d914c7c`, only read                                                                                             |
+| Country                | Mexico: the LFPDPPP of 2025, plus the GDPR for data subjects in the EU (see "Legal framework")                                                                                                                           |
+| Connector distribution | Vendored source with `pnpm connector add\|status\|diff\|update` (ADR 0009)                                                                                                                                               |
+| MFA                    | Mandatory for every account (ADR 0012)                                                                                                                                                                                   |
+| Panel language         | English                                                                                                                                                                                                                  |
+| Rate limits            | No deviation: the template's global limit stays, plus a per-app quota inside its own mechanism (ADR 0006)                                                                                                                |
 
 ## How the design follows the templates (no conflicts left)
 
@@ -52,10 +55,10 @@ Deliverables:
 | 100 kB JSON body limit                                                               | Batches of at most 100 events and 100 kB; the connector splits by size                                                                                                                                                                                |
 | No raw body                                                                          | The signature covers the RFC 8785 canonical JSON of the parsed body: no `rawBody`, no `server.ts` change, here or in the connected apps                                                                                                               |
 | Route without a user: in the public list of `openapi.spec.ts`, with a reason         | `/api/ingest/`, `/api/connector/` and the apps' `/api/audit/webhooks` follow that recipe; the spec also checks the `auditSignature` scheme                                                                                                            |
-| New role: the "add a role" recipe (an expand step)                                   | `viewer` and `auditor` are added; `member` stays as a role but, since 2026-10-19, cannot sign in ([security.md](../../security.md#who-may-sign-in))                                                                                                   |
+| New role: the "add a role" recipe (an expand step)                                   | `viewer` and `auditor` are added; `member` stays as a role but, since 2026-10-19, cannot sign in ([security.md](../security.md#who-may-sign-in))                                                                                                      |
 | Every new failure ships with its alert and runbook (DoD)                             | Each phase adds its own alerts, runbooks and promtool tests; F9 adds the dashboards and the guides                                                                                                                                                    |
 | Web budget: lazy first, raise only in a reviewed change                              | The **SPA connector fits the existing budgets** (below). Audit Hub's own panel adds measured budgets in the change that adds its screens (ADR 0014), as manual 2.8 expects                                                                            |
-| App: `X-App-Version` / `X-App-Build` in `src/api/http.ts` (RELEASES.md)              | Implemented there, with `X-Device-Id`; request ids come from `expo-crypto`                                                                                                                                                                            |
+| App: `X-App-Version` / `X-App-Build` in `src/api/http.ts` (docs/releases.md)         | Implemented there, with `X-Device-Id`; request ids come from `expo-crypto`                                                                                                                                                                            |
 | App: storage only through `src/lib/storage`; secure store for the refresh token only | Installation id in `persistentStorage` (`STORAGE_KEYS.auditInstallation`); the SQLite queue in its own file, opened by an adapter in `src/lib/storage`                                                                                                |
 | App: the five offline requirements                                                   | Met: `eventId` idempotency; server support (`/api/audit/client-events` deduplicates); no conflicts (append-only); one queue per user, ordered by `occurredAt`; retry for network, timeout, 5xx and 429, drop for 4xx; at sign-out, flush then discard |
 | App: `session.end()` clears the token before the listeners run                       | The app calls `audit.beforeSignOut()` before `signOut()` (3 s at most)                                                                                                                                                                                |
@@ -104,7 +107,8 @@ The connector is designed so that **no budget changes**:
 
 "Patch" means the F9 template patches: `git format-patch` series under
 `examples/<kind>/template-patch/` (web: ten commits; app: four), each passing the template's own
-gates, proven in CI on the generated examples, never pushed (ADR 0010). Building them found three
+gates, proven in CI on the generated examples, never pushed (ADR 0010; not carried into Prometeo,
+where the product apps live in the same repository: ADR 0017). Building them found three
 defects of the web template, patched too: an integration reset that deadlocked now and then with
 the mail worker's sweep, focus assertions that raced an effect, and lazy pages that took longer
 than Testing Library's default second under coverage. Running the app's Maestro flows on an
@@ -126,17 +130,17 @@ the status bar (the app draws edge to edge), where the `05-offline` flow could n
 | Admin reads of other users' records are not logged (docs/authorization.md asks for it) | Patch: `iam.user.viewed` in `UsersService.findVisible` (admin ≠ owner), `iam.users.listed` in `list`                                                                                                                                                                                  |
 | Cross-origin refusals and auth 429s leave no trace                                     | Patch: `http.request.cross_origin_refused` from `FetchMetadataGuard` and `http.request.rate_limited` from `RateLimitGuard` (auth routes; first per IP and route per minute)                                                                                                           |
 | `invitations.revoke` has no transaction                                                | Patch: wrap it, with `iam.invitation.revoked` inside                                                                                                                                                                                                                                  |
-| App: request ids from `Math.random`                                                    | App patch: `expo-crypto` (a store build, noted in RELEASES.md)                                                                                                                                                                                                                        |
+| App: request ids from `Math.random`                                                    | App patch: `expo-crypto` (a store build, noted in docs/releases.md)                                                                                                                                                                                                                   |
 | App: `X-App-Version`/`X-App-Build` prescribed but missing; no device id                | App patch: `http.ts` sets them, with `X-Device-Id` from the installation id                                                                                                                                                                                                           |
 | App: no offline queue                                                                  | The connector's SQLite queue (five requirements above)                                                                                                                                                                                                                                |
 | App: the offline banner under the status bar, edge to edge (Android 15 and later)      | App patch: `OfflineBanner` takes the status bar's place and gives the screens below it a top inset of 0 while it shows (no gap under the headers, navigation state kept)                                                                                                              |
-| App: inventory, lifecycle and store declarations for the new data                      | App patch: rows in SECURITY.md#data-inventory and MOBILE_ARCHITECTURE.md (app lifecycle), STORE_COMPLIANCE.md (Device ID; coarse location if it is turned on)                                                                                                                         |
+| App: inventory, lifecycle and store declarations for the new data                      | App patch: rows in SECURITY.md#data-inventory and docs/mobile-architecture.md (app lifecycle), docs/store-compliance.md (Device ID; coarse location if it is turned on)                                                                                                               |
 | Integration database has no `app_runtime` role                                         | Audit Hub's test setup creates it with production's grants, so the append-only specs run as the API would                                                                                                                                                                             |
 | The web template's docs say "1.0.0", its manifest says 1.2.0                           | Audit Hub starts at `0.1.0` in F0                                                                                                                                                                                                                                                     |
 
 ## Connectors at a glance
 
-- **`audit-nestjs`** (installed into `apps/api/src/audit/`):
+- **`@prometeo/audit-nestjs`** (installed into `apps/api/src/audit/`):
   - `AuditModule.forRoot(auditConfigFromEnv(env))`, where the variables come from the app's env
     schema:
     - `AUDIT_HUB_URL`, `AUDIT_HUB_KEY_ID`, `AUDIT_HUB_KEY_SECRET`;
@@ -153,7 +157,8 @@ the status bar (the app draws edge to edge), where the `05-offline` flow could n
   - Handlers registered by the app.
   - Ports wired once in `audit.wiring.ts`: Prisma, `LockService`, `createExternalHttpClient`,
     metrics.
-- **`audit-expo`** (installed into `src/lib/audit/`):
+- **`@prometeo/audit-expo`** (installed into the app's `src/lib/audit/`: `apps/mobile/src/lib/audit/`
+  in a project created from Prometeo):
   - Ports:
     - `AuditTransport`, implemented in `src/api/audit.ts` with the `api` client;
     - `AuditQueueStore`, implemented in `src/lib/storage/auditQueue.ts` with `expo-sqlite`, in its
@@ -165,7 +170,7 @@ the status bar (the app draws edge to edge), where the `05-offline` flow could n
   - Coordinates only with the separate consent: rounded to 0.01°, or to five decimals when the
     person allowed the precise position (a fresh fix when a session starts only: at sign-in, or
     when the app opens with its session kept; since 2026-10-19).
-- **`audit-web`** (installed into `apps/web/src/audit/`): the lazy reporter above.
+- **`@prometeo/audit-web`** (installed into `apps/web/src/audit/`): the lazy reporter above.
 
 ## Legal framework (Mexico, plus the GDPR)
 
@@ -185,7 +190,7 @@ the status bar (the app draws edge to edge), where the `05-offline` flow could n
     legal duty or a legal hold requires it.
   - Opposition to automated processing: rules only raise alerts. Every action on a person needs a
     human request, and approval by default (ADR 0013).
-- **F9 adds templates to `docs/privacy/`:**
+- **F9 adds templates to `docs/audit/privacy/`:**
   - processor contract;
   - privacy-notice paragraphs for connected apps;
   - impact assessment;
@@ -215,7 +220,7 @@ Phases F0 to F9 are done; F10 (the auditors' mobile app) is optional, planned in
      "Oct 17, 2026, 8:22 PM", es-MX "17 oct 2026, 20:22"); Hermes documents `Intl.DateTimeFormat`
      on both platforms, `dateStyle`/`timeStyle` missing only below Android SDK 24 (the app's
      minimum is 24). iOS cannot run on Linux: the app's manual device testing before each release
-     (its TESTING.md and PRODUCTION_READINESS.md "Device testing", on a recent iPhone) now names
+     (docs/testing.md and docs/production-readiness.md, "Device testing", on a recent iPhone) now names
      both checks, the dates and the location prompt.
    - The app's 11 Maestro flows pass on an Android 16 (API 36, `default`) emulator, as CI runs
      them; that run found the offline banner under the status bar, now an app patch.
@@ -225,7 +230,7 @@ Phases F0 to F9 are done; F10 (the auditors' mobile app) is optional, planned in
    - the monthly DB-IP download;
    - an Expo/EAS project for push;
    - the SECURITY.md contact and CODEOWNERS;
-   - legal review of `docs/privacy/` (its "Needs legal review" points);
+   - legal review of `docs/audit/privacy/` (its "Needs legal review" points);
    - a GitHub repository and the first pull request: CI runs there, and the ADRs become
      `Accepted` when they merge (docs/adr/README.md).
 

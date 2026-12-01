@@ -12,13 +12,13 @@ flowchart LR
     SPA["SPA of the application<br/>src/audit (optional, lazy, ≤ 0.6 kB gzip)"]
   end
 
-  subgraph ConnectedApp["Connected application (created from project-template-web)"]
+  subgraph ConnectedApp["Connected application (created from Prometeo or a former template)"]
     API["Application API (NestJS)<br/>src/audit (connector, vendored)"]
     OUTBOX[("Application DB<br/>audit_outbox · audit_outbox_state<br/>audit_security_prompts")]
     PUSH["Push sender<br/>(port, implemented by the app)"]
   end
 
-  subgraph Hub["Audit Hub (own repo, own deployment, own database)"]
+  subgraph Hub["Audit Hub (own apps in Prometeo, own deployment, own database)"]
     INGEST["/api/ingest/*<br/>signature guard · per-app rate limit<br/>validation · sanitizing · enrichment"]
     CONNAPI["/api/connector/*<br/>subject activity · export · erasure"]
     STORE[("Audit Hub DB<br/>audit_events (append-only)<br/>event_personal · event_locations (short retention)<br/>integrity_seals · retention_runs · alerts …")]
@@ -28,7 +28,7 @@ flowchart LR
     ALERTS["Alerts · response actions"]
     WH["Webhook outbox<br/>signed deliveries"]
     MAIL["Mail outbox (template)"]
-    PANEL["Admin page (apps/web)<br/>explorer · 360° · security · alerts · retention · exports"]
+    PANEL["Admin page (apps/audit-panel)<br/>explorer · 360° · security · alerts · retention · exports"]
     HUBAUDIT["Hub's own audit<br/>audit_access + security events"]
   end
 
@@ -205,8 +205,8 @@ flowchart LR
   V -->|recompute content_hash per event| OK["OK / FAILED: event id, seal no"]
 ```
 
-The ADRs explain the choices in detail: [0008](../../adr/0008-seal-the-audit-log-in-time-windows.md) covers
-windows, late commits and retention, and [0007](../../adr/0007-make-audit-tables-append-only-with-retention-in-the-database.md)
+The ADRs explain the choices in detail: [0008](../adr/0008-seal-the-audit-log-in-time-windows.md) covers
+windows, late commits and retention, and [0007](../adr/0007-make-audit-tables-append-only-with-retention-in-the-database.md)
 covers append-only storage.
 
 ## Where each requirement of the brief lands

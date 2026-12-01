@@ -1,8 +1,16 @@
 # 0010. Generate the connected example projects in CI from pinned template commits
 
-- **Status:** Proposed
+- **Status:** Superseded by [0017](0017-check-the-connectors-against-the-product-apps.md)
 - **Date:** 2026-10-14
 - **Deciders:** Audit Hub maintainers
+
+> **Superseded.** This machinery (`examples/`, `scripts/examples.mjs`,
+> `.github/workflows/examples.yml`, pinned commits of the external templates and their patches) was
+> not carried into Prometeo: the product apps (`apps/api`, `apps/web`, `apps/mobile`) now live in
+> the same repository as Audit Hub, so pinning external templates no longer makes sense.
+> `pnpm connector:check` installs each connector into a temporary copy of those apps and runs
+> their typecheck and tests ([ADR 0017](0017-check-the-connectors-against-the-product-apps.md)).
+> What follows is the historical record.
 
 ## Context
 

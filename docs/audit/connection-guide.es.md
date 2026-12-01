@@ -3,15 +3,16 @@
 English version: [connection-guide.md](connection-guide.md). Las dos versiones describen los mismos
 pasos y comandos; un cambio en una se hace también en la otra, en el mismo pull request.
 
-Cómo instalar el conector de NestJS (`packages/audit-nestjs`) en un proyecto creado desde
-project-template-web, registrar sus flujos y ponerlo en marcha; el conector Expo
-(`packages/audit-expo`) en su app móvil, creada desde project-template-app
-([La app móvil](#la-app-móvil)), y el conector SPA (`packages/audit-web`) en su app web
-([La app web](#la-app-web)). Cada conector se copia en el proyecto como código fuente (ADR 0009):
-después de `add` es código del proyecto, cubierto por su propio lint, sus tipos, sus tests y su
-cobertura. `.examples/web` y `.examples/app` (ADR 0010,
-`pnpm examples generate --kind web|app`) son proyectos completos conectados así; sus cambios sobre
-las plantillas están en `examples/<kind>/overlay.patch`.
+Cómo instalar el conector de NestJS (`packages/audit-nestjs`) en la API de un proyecto creado desde
+Prometeo (o desde las antiguas plantillas web/app), registrar sus flujos y ponerlo en marcha; el
+conector Expo (`packages/audit-expo`) en su app móvil ([La app móvil](#la-app-móvil)), y el
+conector SPA (`packages/audit-web`) en su app web ([La app web](#la-app-web)). Cada conector se
+copia en el proyecto como código fuente
+([ADR 0009](adr/0009-distribute-connectors-as-vendored-source.md)): después de `add` es código del
+proyecto, cubierto por su propio lint, sus tipos, sus tests y su cobertura.
+`pnpm connector:check` instala cada uno en una copia temporal de las propias apps de producto de
+Prometeo (`apps/api`, `apps/web`, `apps/mobile`) y ejecuta su typecheck y sus tests
+([ADR 0017](adr/0017-check-the-connectors-against-the-product-apps.md)).
 
 ## Contenido
 
@@ -93,15 +94,14 @@ es lo que tiene su clave.
 
 ## Instalar
 
-**Un proyecto creado desde la plantilla con sus parches ya trae el conector**, instalado y apagado:
-`examples/web/template-patch/` (la plantilla web) y `examples/app/template-patch/` (la plantilla de
-la app) son series de `git format-patch` que su dueño aplica a la plantilla
-(`git am examples/<kind>/template-patch/*.patch`), y cada ejemplo generado las prueba (ADR 0010).
-Ese proyecto se salta esta sección y la siguiente: define las [variables](#variables), y más
+Un proyecto que ya trae el conector instalado (uno creado desde una antigua plantilla con los
+parches de Audit Hub aplicados, [ADR 0010](adr/0010-generate-the-example-projects-in-ci.md)) se
+salta esta sección y la siguiente: define las [variables](#variables), y más
 adelante mantiene el conector al día con [`update`](#actualizar).
 
-Si no, desde un checkout de Audit Hub en un tag de release, con las dependencias del proyecto
-instaladas:
+Si no, desde un checkout de Prometeo en un tag de release, con las dependencias del proyecto
+instaladas (`--target` es la raíz del proyecto; el conector va a su `apps/api`, en un proyecto
+creado desde Prometeo igual que en uno de las antiguas plantillas):
 
 ```sh
 pnpm connector add --target ../my-project
@@ -228,8 +228,8 @@ evento; no se acepta nada fuera de los campos declarados.
 
 ## Puntos de integración
 
-Dónde registra `.examples/web` los flujos de la plantilla (catálogo base,
-`catalog/base-catalog.ts`). `AuditService` es el último parámetro del constructor de cada servicio.
+Dónde registrar los flujos de la plantilla (catálogo base, `catalog/base-catalog.ts`), bajo el
+`src/` de la API. `AuditService` es el último parámetro del constructor de cada servicio.
 
 | Archivo                                 | Evento                                                                                                 | Cómo                                                                                                                   |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
@@ -246,8 +246,10 @@ Dónde registra `.examples/web` los flujos de la plantilla (catálogo base,
 | `common/guards/fetch-metadata.guard.ts` | `http.request.cross_origin_refused`                                                                    | `recordSampled(input, req)`; `canActivate` se vuelve async                                                             |
 | `common/guards/rate-limit.guard.ts`     | `http.request.rate_limited`                                                                            | `recordSampled` en `throwThrottlingException`; se inyecta con `forwardRef` (un ciclo de imports a través de `host.ts`) |
 
-Los parches de la plantilla agregan los flujos que nombra el resto del catálogo base, y los
-registran:
+Los antiguos parches de la plantilla
+([ADR 0010](adr/0010-generate-the-example-projects-in-ci.md)) agregaban los flujos que nombra el
+resto del catálogo base, y los registraban como se ve abajo; la API de Prometeo tiene uno de ellos,
+el borrado de la propia cuenta (`AccountService.deleteAccount`):
 
 | Archivo                      | Evento                                                           | Cómo                                                                                                                                             |
 | ---------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -312,12 +314,14 @@ que son visibles para ella, sin direcciones; responde 503 mientras no hay conexi
 ## Los datos de un usuario: borrado y bloqueo
 
 Audit Hub guarda los eventos del proyecto como su encargado: cuando un usuario ejerce sus derechos,
-el proyecto se lo comunica ([docs/privacy/](../privacy/README.es.md) tiene el procedimiento
+el proyecto se lo comunica ([docs/audit/privacy/](privacy/README.es.md) tiene el procedimiento
 completo).
 
-- **Una cuenta eliminada:** registra `account.user.deleted` con el usuario como recurso (los parches
-  de la plantilla lo hacen, en `UsersService.remove` y `AccountService.deleteAccount`). Cuando Audit
-  Hub lo recibe, borra los datos personales del usuario (`personal`, abajo), pase lo que pase.
+- **Una cuenta eliminada:** registra `account.user.deleted` con el usuario como recurso (en
+  `AccountService.deleteAccount` de un proyecto creado desde Prometeo, y en `UsersService.remove`
+  donde un administrador elimina cuentas, como hacían los antiguos parches de la plantilla).
+  Cuando Audit Hub lo recibe, borra los datos personales del usuario (`personal`, abajo), pase lo
+  que pase.
 - **Un borrado solicitado** (una solicitud de cancelación, el fin de un periodo de bloqueo): inyecta
   `AuditErasureService` y llama a `erase(userId, scope)`:
   - `'personal'` (por omisión) borra los datos personales de los eventos del usuario (direcciones,
@@ -341,13 +345,14 @@ completo).
   legal activa que nombre al usuario levanta el bloqueo mientras dura.
 - **El fin del servicio de la aplicación:** un administrador de Audit Hub suspende la aplicación y
   después borra todo su registro de auditoría
-  ([manual](../manual.es.md#1110-audit-hub-solicitudes-de-privacidad-sus-cuentas-y-el-fin-de-una-aplicación));
+  ([operations.md](operations.md#privacy-requests-accounts-and-the-end-of-an-application), en inglés);
   desde entonces la aplicación queda retirada y sus claves ya no existen: quita las variables
   `AUDIT_HUB_*` ([Apagarlo](#apagarlo)).
 
 ## Acciones de respuesta
 
-Audit Hub puede pedir al proyecto que actúe sobre uno de sus usuarios (ADR 0013). El proyecto
+Audit Hub puede pedir al proyecto que actúe sobre uno de sus usuarios
+([ADR 0013](adr/0013-deliver-webhooks-and-response-actions-through-an-outbox.md)). El proyecto
 ejecuta una acción solo cuando está en `AUDIT_HUB_RESPONSE_ACTIONS` **y** tiene un manejador en
 `audit.wiring.ts`; a cualquier otra se le responde `unsupported`. Cada manejador corre en la
 transacción del webhook, y su resultado se registra ahí (`audit.response_action.executed`):
@@ -365,10 +370,10 @@ const handlers: AuditHandlers = {
 };
 ```
 
-- **Un proyecto con los parches de la plantilla** tiene las tres, como arriba: cada una hace lo que
-  hace ahí un administrador, con las mismas reglas (`endSessionsLocked`;
-  `users.password_change_required_at`; `users.disabled_at`, rechazada para el último administrador
-  que puede iniciar sesión, bajo los locks de los administradores).
+- **Un proyecto con los flujos de los antiguos parches de la plantilla** tiene las tres, como
+  arriba: cada una hace lo que hace ahí un administrador, con las mismas reglas
+  (`endSessionsLocked`; `users.password_change_required_at`; `users.disabled_at`, rechazada para el
+  último administrador que puede iniciar sesión, bajo los locks de los administradores).
 - **El adaptador que crea `pnpm connector add`** tiene solo `revoke_sessions`, que cualquier
   proyecto de la plantilla puede ejecutar: agrega las otras dos cuando el proyecto tenga sus flujos
   (una cuenta desactivada que rechazan el inicio de sesión, la renovación de la sesión y el guard;
@@ -377,8 +382,9 @@ const handlers: AuditHandlers = {
 ## Notificaciones push
 
 Con `AUDIT_HUB_PUSH=expo`, una pregunta "¿Fuiste tú?" llega a los teléfonos del usuario como
-notificación push, a través del servicio de push de Expo (ADR 0013). Sin ella, la pregunta aparece
-de todos modos en la app la próxima vez que se abre.
+notificación push, a través del servicio de push de Expo
+([ADR 0013](adr/0013-deliver-webhooks-and-response-actions-through-an-outbox.md)). Sin ella, la
+pregunta aparece de todos modos en la app la próxima vez que se abre.
 
 - **La app registra cada teléfono.** Después de un inicio de sesión, la app móvil envía su token de
   push de Expo a `PUT /api/account/push-token` (`{ token, platform }`, `ios` o `android`); al cerrar
@@ -411,7 +417,7 @@ Las métricas del conector, sobre el OpenTelemetry del proyecto:
 | `app_audit_events_total{outcome}`            | eventos por los que Audit Hub respondió: `accepted`, `duplicate`, `rejected`, `retry`                                                                                            |
 | `app_audit_hub_requests_total{kind,outcome}` | solicitudes a Audit Hub por tipo (`events`, `catalog`, `heartbeat`, `activity`, `erasure`) y resultado (`ok`, `rate_limited`, `unavailable`, `refused`, `failed`, `unreachable`) |
 
-En un proyecto de la plantilla, `.examples/web` muestra cada paso:
+En un proyecto creado desde Prometeo (o desde las antiguas plantillas), cada paso:
 
 1. `observability/api-metrics.json`: las cuatro series.
 2. `apps/api/src/observability/metrics-catalog.spec.ts`: registra cada una una vez
@@ -499,11 +505,16 @@ Expo (`packages/audit-expo`, instalado en `src/lib/audit/`) le da a la app su pa
 
 ### Instalarlo
 
-Desde un checkout de Audit Hub en un tag de release:
+Desde un checkout de Prometeo en un tag de release:
 
 ```sh
-pnpm connector add --kind expo --target ../my-app
+pnpm connector add --kind expo --target ../my-project/apps/mobile
 ```
+
+En un proyecto creado desde la antigua plantilla de la app, cuya app Expo está en la raíz:
+`--target ../my-app`. Sobre la raíz de un proyecto de Prometeo, `--target ../my-project --kind expo`
+encuentra `apps/mobile` por sí solo. Las rutas de abajo son las de la app (bajo `apps/mobile/` en
+un proyecto creado desde Prometeo).
 
 `add` copia el conector a `src/lib/audit/` con sus specs, y la parte del contrato que usa a
 `src/lib/audit/contract/` con los suyos: la cobertura de la app cuenta cada archivo bajo `src/`, así
@@ -520,12 +531,13 @@ la cola corre sobre el SQLite propio de Node. Crea los adaptadores una sola vez:
 
 ### Conectarlo
 
-Las ediciones, las mismas en todas las apps de la plantilla; `.examples/app` hace cada una:
+Las ediciones, las mismas en todas las apps de la plantilla:
 
-1. `pnpm expo install expo-crypto`: un módulo nativo, así que el siguiente build para las tiendas lo
-   incluye.
-2. `openapi/openapi.json`: el contrato propio de la API, con las rutas que agrega su conector;
-   después `pnpm contract`.
+1. `pnpm expo install expo-crypto` (`pnpm --filter mobile exec expo install expo-crypto` en un
+   proyecto creado desde Prometeo): un módulo nativo, así que el siguiente build para las tiendas
+   lo incluye.
+2. `openapi/api.json` (`openapi/openapi.json` en un proyecto de las antiguas plantillas): el
+   contrato propio de la API, con las rutas que agrega su conector; después `pnpm contract`.
 3. `src/lib/storage/index.ts`: `auditInstallation: 'audit.installation'` en `STORAGE_KEYS`.
 4. `src/api/http.ts` y `src/api/client.ts`: una opción `headers` en `createHttp`, que se lee antes de
    la verificación de cancelación, y `setRequestHeaders()` para los dos clientes (el inicio de sesión
@@ -554,7 +566,8 @@ Las ediciones, las mismas en todas las apps de la plantilla; `.examples/app` hac
 ### Ubicación (opcional)
 
 El viaje imposible necesita saber dónde está el teléfono. Con `expo-location`
-(`pnpm expo install expo-location`), solo para las alertas de inicio de sesión:
+(`pnpm expo install expo-location`, o `pnpm --filter mobile exec expo install expo-location`), solo
+para las alertas de inicio de sesión:
 
 - un consentimiento propio en las preferencias (`locationConsent`, por omisión `unknown`), que se
   activa en Settings y entonces pide el permiso de primer plano: el diálogo del sistema deja
@@ -572,7 +585,7 @@ posición conocida, redondeada a 0.01° en el dispositivo. Precisa: la posición
 decimales (cerca de un metro), con la precisión con la que se midió. Audit Hub vuelve a redondear
 con la misma regla (una posición medida peor que 1 km es aproximada) y conserva las ubicaciones de
 los dispositivos 30 días. El inventario de datos y los formularios de las tiendas dicen cuál pide
-la app (`.examples/app`: las dos, a elección de la persona).
+la app.
 
 ### Del lado de la API
 
@@ -584,9 +597,9 @@ la app (`.examples/app`: las dos, a elección de la persona).
 - Una aplicación en Audit Hub para la API y todos sus clientes
   ([Qué aplicaciones registrar](#qué-aplicaciones-registrar)).
 
-`pnpm connector update --target ../my-app` funciona como para la API: las tablas de la cola cambian
-solo con las migraciones propias del conector (`PRAGMA user_version`), que corren cuando la app abre
-la cola.
+`pnpm connector update --target ../my-project/apps/mobile` funciona como para la API: las tablas de
+la cola cambian solo con las migraciones propias del conector (`PRAGMA user_version`), que corren
+cuando la app abre la cola.
 
 ## La app web
 
@@ -615,9 +628,10 @@ pnpm connector add --kind spa --target ../my-project/apps/web
 Se instala en el propio directorio de la app web, con un manifiesto propio (la raíz del proyecto
 tiene el de la API): el reporter en `src/audit/` con sus specs, la parte del contrato que usa en
 `src/audit/contract/`, y el adaptador `src/audit/audit.wiring.ts` (el cliente `api` y la sesión de
-la app) con su spec. Después, como hace `.examples/web`:
+la app) con su spec. Después:
 
-1. `pnpm add -D zod` en la app web: los tipos y los specs del contrato. El bundle no recibe nada de
+1. `pnpm add -D zod` en la app web (`pnpm --filter web add -D zod` en un proyecto creado desde
+   Prometeo): los tipos y los specs del contrato. El bundle no recibe nada de
    eso: el reporter solo importa tipos y el módulo UUIDv7 (`connector.test.mjs` lo comprueba).
 2. La API: `auditClientEvents: this.audit.enabled` en sus capabilities (`AuthCapabilitiesSchema` y
    `AuthController`); `pnpm contract`.
@@ -628,6 +642,6 @@ la app) con su spec. Después, como hace `.examples/web`:
    servidor rechazó, con el id del usuario, antes de que se borre la sesión).
 5. `src/pages/AccountPage.tsx`: "Recent activity" a partir de `GET /api/account/activity`, con la
    atribución de la base de datos de geolocalización cuando la respuesta trae una.
-6. `performance-budget.json`: medido en `.examples/web`, el conector agrega 1.7 kB al total y nada
-   al JavaScript inicial (el chunk del reporter 1.3 kB, la actividad 0.4 kB). El ejemplo le da al
-   reporter un presupuesto propio y sube el total 1 kB, con el motivo.
+6. `performance-budget.json`: el conector agrega 1.7 kB al total y nada al JavaScript inicial (el
+   chunk del reporter 1.3 kB, la actividad 0.4 kB): dale al reporter un presupuesto propio y sube
+   el total 1 kB, con el motivo.

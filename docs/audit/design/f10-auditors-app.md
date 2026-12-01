@@ -6,8 +6,8 @@ after this plan and its ADRs are approved, like F0 to F9.
 ## Purpose
 
 A phone app for the people who use Audit Hub (administrators, auditors, viewers), created from
-project-template-app. It is not for the users of the connected applications: their app side is the
-Expo connector (F8).
+Prometeo's mobile app (`apps/mobile`, the former project-template-app). It is not for the users of
+the connected applications: their app side is the Expo connector (F8).
 
 Everything it does, the admin pages already do. What it adds is mobility: an alert reaches the
 person on their phone, and they can look at it and act on it without a computer.
@@ -27,7 +27,7 @@ person on their phone, and they can look at it and act on it without a computer.
 | Account          | The person's own second factor status, sign-out, notifications on or off     | `GET /api/account/mfa`, `POST /api/auth/logout`                                                        |
 | Step-up          | Password and a fresh code before a sensitive action                          | `POST /api/account/step-up`                                                                            |
 
-Check each route against `openapi/openapi.json` when the work starts: the plan names the routes as
+Check each route against `openapi/audit-api.json` when the work starts: the plan names the routes as
 they are today.
 
 ### Not in version 1
@@ -79,10 +79,10 @@ apply to any client of the API.
 
 ## The app
 
-- **Where it lives (a decision):** a repository of its own, created from project-template-app
+- **Where it lives (a decision):** a repository of its own, created from Prometeo's mobile app
   (recommended: the template stays universal, the app has its own releases and store listings),
-  or `apps/mobile` in this repository.
-- **Its contract:** Audit Hub's `openapi/openapi.json`, generated into the app with its own
+  or a new app in this repository, next to `apps/audit-panel` (`apps/mobile` is the product's).
+- **Its contract:** Audit Hub's `openapi/audit-api.json`, generated into the app with its own
   `pnpm contract`, replacing the template's example contract.
 - **Sign-in:** the password step, then the code step with its challenge token, and the recovery
   code path. The template's single-step sign-in screen changes accordingly.
@@ -105,16 +105,16 @@ apply to any client of the API.
 | F10.0 | This plan approved; the two ADRs (mobile session, push for Audit Hub's people) written and approved      | the open decisions below answered                                                                    |
 | F10.1 | Audit Hub: the mobile session mode, its specs, OpenAPI, security.md                                      | Audit Hub's gates green; integration specs for rotation, reuse and refusal to browsers               |
 | F10.2 | Audit Hub: push tokens and the sender for its people, with the alert notification                        | gates green; a contract spec of the sender; tokens removed on sign-out, disable and removal          |
-| F10.3 | The app's project from project-template-app: identity, contract, sign-in with the second factor          | the app's `pnpm verify` green; sign-in works against a local Audit Hub                               |
+| F10.3 | The app's project from Prometeo's mobile app: identity, contract, sign-in with the second factor         | the app's `pnpm verify` green; sign-in works against a local Audit Hub                               |
 | F10.4 | The screens of version 1, the step-up, notifications, the lock and the capture protection                | Jest and integration specs; accessibility checks; budgets within                                     |
 | F10.5 | Maestro flows: sign-in with a code, an alert reviewed, an action approved after a step-up, a push opened | the flows green on an Android 16 emulator, as in F9; a manual pass on an Android phone and an iPhone |
-| F10.6 | Docs (the app's manuals in English and Spanish, Audit Hub's manual 11.x), store declarations, privacy    | the data inventory and the store forms filled in; docs/privacy/ mentions the app                     |
+| F10.6 | Docs (the app's manuals in English and Spanish, docs/audit/operations.md), store declarations, privacy   | the data inventory and the store forms filled in; docs/audit/privacy/ mentions the app               |
 
 Each step ends like F0 to F9: every gate green, a summary, a proposed Conventional Commit message.
 
 ## Open decisions
 
-1. Where the app lives: its own repository (recommended) or `apps/mobile`.
+1. Where the app lives: its own repository (recommended) or a new app in this repository.
 2. The mobile session's lifetimes, and the lock delay.
 3. Whether version 1 includes approving response actions, or only reading and reviewing alerts.
 4. Push for Audit Hub's people: which severities, and whether chat and email stay on as well.

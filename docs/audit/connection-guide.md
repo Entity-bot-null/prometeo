@@ -3,14 +3,16 @@
 Versión en español: [connection-guide.es.md](connection-guide.es.md). Both versions describe the
 same steps and commands; a change to one goes to the other in the same pull request.
 
-How to install the NestJS connector (`packages/audit-nestjs`) in a project created from
-project-template-web, record its flows, and run it; and the Expo connector (`packages/audit-expo`)
-in its mobile app, created from project-template-app ([The mobile app](#the-mobile-app)), and
-the SPA connector (`packages/audit-web`) in its web app ([The web app](#the-web-app)). Each
-connector is copied into the project as source (ADR 0009): after `add` it is the project's code,
-covered by its own lint, types, tests and coverage. `.examples/web` and `.examples/app` (ADR 0010,
-`pnpm examples generate --kind web|app`) are complete projects connected this way; their changes on
-top of the templates are `examples/<kind>/overlay.patch`.
+How to install the NestJS connector (`packages/audit-nestjs`) in the API of a project created from
+Prometeo (or from the former web/app templates), record its flows, and run it; and the Expo
+connector (`packages/audit-expo`) in its mobile app ([The mobile app](#the-mobile-app)), and the
+SPA connector (`packages/audit-web`) in its web app ([The web app](#the-web-app)). Each connector
+is copied into the project as source
+([ADR 0009](adr/0009-distribute-connectors-as-vendored-source.md)): after `add` it is the
+project's code, covered by its own lint, types, tests and coverage. `pnpm connector:check` installs
+each one into a temporary copy of Prometeo's own product apps (`apps/api`, `apps/web`,
+`apps/mobile`) and runs their typecheck and tests
+([ADR 0017](adr/0017-check-the-connectors-against-the-product-apps.md)).
 
 ## Contents
 
@@ -91,15 +93,14 @@ and an application is what has its key.
 
 ## Install
 
-**A project created from the template with its patches has the connector already**, installed
-and off: `examples/web/template-patch/` (the web template) and `examples/app/template-patch/` (the
-app template) are `git format-patch` series their owner applies to the template
-(`git am examples/<kind>/template-patch/*.patch`), and every generated example proves them
-(ADR 0010). Such a project skips this section and the next: it sets the
-[variables](#variables), and later keeps the connector current with [`update`](#updating).
+A project whose connector is already installed (one created from a former template with Audit
+Hub's patches applied, [ADR 0010](adr/0010-generate-the-example-projects-in-ci.md)) skips this
+section and the next: it sets the [variables](#variables), and later keeps the connector current
+with [`update`](#updating).
 
-Otherwise, from a checkout of Audit Hub at a release tag, with the project's dependencies
-installed:
+Otherwise, from a checkout of Prometeo at a release tag, with the project's dependencies
+installed (`--target` is the project's root; the connector goes into its `apps/api`, in a project
+created from Prometeo as in one from the former templates):
 
 ```sh
 pnpm connector add --target ../my-project
@@ -224,8 +225,8 @@ declared fields is accepted.
 
 ## Integration points
 
-Where `.examples/web` records the template's flows (base catalog, `catalog/base-catalog.ts`).
-`AuditService` is each service's last constructor parameter.
+Where to record the template's flows (base catalog, `catalog/base-catalog.ts`), under the API's
+`src/`. `AuditService` is each service's last constructor parameter.
 
 | File                                    | Event                                                                                | How                                                                                                           |
 | --------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
@@ -242,7 +243,9 @@ Where `.examples/web` records the template's flows (base catalog, `catalog/base-
 | `common/guards/fetch-metadata.guard.ts` | `http.request.cross_origin_refused`                                                  | `recordSampled(input, req)`; `canActivate` becomes async                                                      |
 | `common/guards/rate-limit.guard.ts`     | `http.request.rate_limited`                                                          | `recordSampled` in `throwThrottlingException`; injected with `forwardRef` (an import cycle through `host.ts`) |
 
-The template's patches add the flows the rest of the base catalog names, and record them:
+The former template patches ([ADR 0010](adr/0010-generate-the-example-projects-in-ci.md)) added
+the flows the rest of the base catalog names, and recorded them as below; Prometeo's API has one of
+them, the account's own deletion (`AccountService.deleteAccount`):
 
 | File                         | Event                                                            | How                                                                                                                                |
 | ---------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
@@ -305,10 +308,11 @@ without addresses; it answers 503 while Audit Hub cannot be reached.
 ## A user's data: erasure and blocking
 
 Audit Hub keeps the project's events as its processor: when a user exercises their rights, the
-project tells it ([docs/privacy/](../privacy/README.md) has the whole procedure).
+project tells it ([docs/audit/privacy/](privacy/README.md) has the whole procedure).
 
-- **An account deleted:** record `account.user.deleted` with the user as the resource (the
-  template's patches do, in `UsersService.remove` and `AccountService.deleteAccount`). When Audit
+- **An account deleted:** record `account.user.deleted` with the user as the resource (in
+  `AccountService.deleteAccount` of a project created from Prometeo, and in `UsersService.remove`
+  where an administrator deletes accounts, as the former template patches did). When Audit
   Hub ingests it, it erases the user's personal data (`personal` below), whatever else happens.
 - **An erasure asked for** (a cancellation request, the end of a blocking period): inject
   `AuditErasureService` and call `erase(userId, scope)`:
@@ -331,14 +335,16 @@ project tells it ([docs/privacy/](../privacy/README.md) has the whole procedure)
   (it waited in the queue) loses its personal data there. An active legal hold that names the user
   lifts the block while it lasts.
 - **The end of the application's service:** an administrator of Audit Hub suspends the
-  application, then deletes its whole log ([manual](../manual.md#1110-audit-hub-privacy-requests-its-accounts-and-the-end-of-an-application));
+  application, then deletes its whole log
+  ([operations.md](operations.md#privacy-requests-accounts-and-the-end-of-an-application));
   from then on the application is retired and its keys are gone: unset the `AUDIT_HUB_*`
   variables ([Turning it off](#turning-it-off)).
 
 ## Response actions
 
-Audit Hub may ask the project to act on one of its users (ADR 0013). The project runs an action
-only when it is listed in `AUDIT_HUB_RESPONSE_ACTIONS` **and** has a handler in
+Audit Hub may ask the project to act on one of its users
+([ADR 0013](adr/0013-deliver-webhooks-and-response-actions-through-an-outbox.md)). The project
+runs an action only when it is listed in `AUDIT_HUB_RESPONSE_ACTIONS` **and** has a handler in
 `audit.wiring.ts`; anything else is answered `unsupported`. Each handler runs in the webhook's
 transaction, with its outcome recorded there (`audit.response_action.executed`):
 
@@ -355,9 +361,10 @@ const handlers: AuditHandlers = {
 };
 ```
 
-- **A project with the template's patches** has all three, as above: each does what an admin
-  does there, under the same rules (`endSessionsLocked`; `users.password_change_required_at`;
-  `users.disabled_at`, refused for the last admin who may sign in, under the admins' locks).
+- **A project with the flows of the former template patches** has all three, as above: each does
+  what an admin does there, under the same rules (`endSessionsLocked`;
+  `users.password_change_required_at`; `users.disabled_at`, refused for the last admin who may sign
+  in, under the admins' locks).
 - **The adapter `pnpm connector add` creates** has `revoke_sessions` only, which any project
   from the template can run: add the other two when the project has their flows (a disabled
   account that sign-in, refresh and the guard refuse; a new password required at the next
@@ -366,8 +373,9 @@ const handlers: AuditHandlers = {
 ## Push notifications
 
 With `AUDIT_HUB_PUSH=expo`, a "Was it you?" prompt reaches the user's phones as a push
-notification, through Expo's push service (ADR 0013). Without it, the prompt still appears in
-the app the next time it is opened.
+notification, through Expo's push service
+([ADR 0013](adr/0013-deliver-webhooks-and-response-actions-through-an-outbox.md)). Without it,
+the prompt still appears in the app the next time it is opened.
 
 - **The app registers each phone.** After a sign-in, the mobile app sends its Expo push token
   to `PUT /api/account/push-token` (`{ token, platform }`, `ios` or `android`); at sign-out it
@@ -397,7 +405,7 @@ The connector's metrics, over the project's OpenTelemetry:
 | `app_audit_events_total{outcome}`            | events Audit Hub answered for: `accepted`, `duplicate`, `rejected`, `retry`                                                                                                   |
 | `app_audit_hub_requests_total{kind,outcome}` | requests to Audit Hub by kind (`events`, `catalog`, `heartbeat`, `activity`, `erasure`) and outcome (`ok`, `rate_limited`, `unavailable`, `refused`, `failed`, `unreachable`) |
 
-In a project from the template, `.examples/web` shows each step:
+In a project created from Prometeo (or from the former templates), each step:
 
 1. `observability/api-metrics.json`: the four series.
 2. `apps/api/src/observability/metrics-catalog.spec.ts`: record each once
@@ -482,11 +490,16 @@ connector (`packages/audit-expo`, installed into `src/lib/audit/`) gives the app
 
 ### Install it
 
-From a checkout of Audit Hub at a release tag:
+From a checkout of Prometeo at a release tag:
 
 ```sh
-pnpm connector add --kind expo --target ../my-app
+pnpm connector add --kind expo --target ../my-project/apps/mobile
 ```
+
+In a project created from the former app template, whose Expo app is at its root:
+`--target ../my-app`. On a Prometeo project's root, `--target ../my-project --kind expo` finds
+`apps/mobile` by itself. The paths below are the app's own (under `apps/mobile/` in a project
+created from Prometeo).
 
 `add` copies the connector to `src/lib/audit/` with its specs, and the part of the contract it uses
 to `src/lib/audit/contract/` with theirs: the app's coverage counts every file under `src/`, so it
@@ -503,11 +516,12 @@ on Node's own SQLite there. It creates the adapters once:
 
 ### Wire it
 
-The edits, the same in every app from the template; `.examples/app` makes each one:
+The edits, the same in every app from the template:
 
-1. `pnpm expo install expo-crypto`: a native module, so the next store build carries it.
-2. `openapi/openapi.json`: the API's own contract, with the routes its connector adds; then
-   `pnpm contract`.
+1. `pnpm expo install expo-crypto` (`pnpm --filter mobile exec expo install expo-crypto` in a
+   project created from Prometeo): a native module, so the next store build carries it.
+2. `openapi/api.json` (`openapi/openapi.json` in a project from the former templates): the API's
+   own contract, with the routes its connector adds; then `pnpm contract`.
 3. `src/lib/storage/index.ts`: `auditInstallation: 'audit.installation'` in `STORAGE_KEYS`.
 4. `src/api/http.ts` and `src/api/client.ts`: a `headers` option on `createHttp`, read before the
    cancellation check, and `setRequestHeaders()` for both clients (the sign-in is public, and it is
@@ -533,7 +547,8 @@ The edits, the same in every app from the template; `.examples/app` makes each o
 ### Location (optional)
 
 Impossible travel needs to know where the phone is. With `expo-location` (`pnpm expo install
-expo-location`), only for sign-in alerts:
+expo-location`, or `pnpm --filter mobile exec expo install expo-location`), only for sign-in
+alerts:
 
 - a consent of its own in the preferences (`locationConsent`, default `unknown`), turned on in
   Settings, which then asks the foreground permission: the system's dialog lets the person choose
@@ -551,8 +566,7 @@ The connector (0.2.0 and later) sends it only with `client.session.started`. App
 known position, rounded to 0.01° on the device. Precise: the fresh fix, to five decimals (about a
 metre), with the accuracy it was measured with. Audit Hub rounds again by the same rule (a
 position measured worse than 1 km is approximate) and keeps device locations 30 days. The data
-inventory and the store forms say which one the app asks for (`.examples/app`: both, the
-person's choice).
+inventory and the store forms say which one the app asks for.
 
 ### The API's side
 
@@ -564,9 +578,9 @@ person's choice).
 - One application in Audit Hub for the API and every client of it
   ([Which applications to register](#which-applications-to-register)).
 
-`pnpm connector update --target ../my-app` works as for the API: the queue's tables
-change only through the connector's own migrations (`PRAGMA user_version`), run when the app opens
-the queue.
+`pnpm connector update --target ../my-project/apps/mobile` works as for the API: the queue's
+tables change only through the connector's own migrations (`PRAGMA user_version`), run when the
+app opens the queue.
 
 ## The web app
 
@@ -595,9 +609,10 @@ pnpm connector add --kind spa --target ../my-project/apps/web
 It installs into the web app's own directory, with a manifest of its own (the project's root has
 the API's): the reporter in `src/audit/` with its specs, the part of the contract it uses in
 `src/audit/contract/`, and the adapter `src/audit/audit.wiring.ts` (the app's `api` client and
-session) with its spec. Then, as `.examples/web` does:
+session) with its spec. Then:
 
-1. `pnpm add -D zod` in the web app: the contract's types and specs. The bundle gets none of it:
+1. `pnpm add -D zod` in the web app (`pnpm --filter web add -D zod` in a project created from
+   Prometeo): the contract's types and specs. The bundle gets none of it:
    the reporter imports only types and the UUIDv7 module (`connector.test.mjs` checks it).
 2. The API: `auditClientEvents: this.audit.enabled` in its capabilities (`AuthCapabilitiesSchema`
    and `AuthController`); `pnpm contract`.
@@ -608,6 +623,6 @@ session) with its spec. Then, as `.examples/web` does:
    the user's id, before the session is cleared).
 5. `src/pages/AccountPage.tsx`: "Recent activity" from `GET /api/account/activity`, with the
    geolocation database's attribution when the answer has one.
-6. `performance-budget.json`: measured in `.examples/web`, the connector adds 1.7 kB to the total
-   and nothing to the initial JavaScript (the reporter's chunk 1.3 kB, the activity 0.4 kB). The
-   example gives the reporter a budget of its own and raises the total by 1 kB, with the reason.
+6. `performance-budget.json`: the connector adds 1.7 kB to the total and nothing to the initial
+   JavaScript (the reporter's chunk 1.3 kB, the activity 0.4 kB): give the reporter a budget of its
+   own and raise the total by 1 kB, with the reason.

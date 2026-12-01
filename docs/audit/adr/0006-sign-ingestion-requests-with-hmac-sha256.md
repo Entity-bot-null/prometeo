@@ -105,7 +105,7 @@ Option 3.
 - Each request writes one nonce row, and a sweep deletes expired nonces every 10 minutes.
 - Losing `AUDIT_SECRETS_KEY` makes every stored secret unusable, and every application needs new
   credentials. It goes in the secret store with the other production secrets
-  (docs/environment.md), never in the database or its backups.
+  (docs/audit/operations.md), never in the database or its backups.
 - An application's key can only write and read that application's data.
 - We would know this was wrong if a client in another language could not reproduce RFC 8785
   (then publish test vectors with the contract), or if nonce writes showed up in ingest latency

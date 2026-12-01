@@ -68,8 +68,8 @@ Option 3.
   `integrity_seal_leaves`.
 
 - **Checkpoints:** once a day, a signed digest over every stream's head (`sealNo`, `sealHash`).
-  `pnpm --filter api audit export --checkpoint` prints it so it can be kept outside Audit Hub: in
-  an email to the security contact, a ticket, or the optional archive.
+  `pnpm --filter audit-api audit export --checkpoint` prints it so it can be kept outside Audit
+  Hub: in an email to the security contact, a ticket, or the optional archive.
 - **Verification** (`audit verify`, and a daily job over the seals created since the last good
   verification; `--full` checks everything):
   1. The seal chain links and every `sealNo` is present.
@@ -95,7 +95,7 @@ Option 3.
 - **Gaps in `sourceSeq` are a separate concern.** They prove the origin's completeness (ADR 0005).
   The chain proves Audit Hub's storage. Both are needed: the chain can't see an event that never
   arrived, and the sequence can't see an event edited after it arrived.
-- **CLI** (`pnpm --filter api audit …`, built like the template's `mail` CLI):
+- **CLI** (`pnpm --filter audit-api audit …`, built like the template's `mail` CLI):
   - `status`: per stream, the last seal, unsealed events, lag, last verification, holds and runs;
   - `verify [--app] [--since] [--full]`: exit code 1 on failure, listing the failing events;
   - `export --app --from --to [--checkpoint]`: JSON Lines with the seals and leaves needed to

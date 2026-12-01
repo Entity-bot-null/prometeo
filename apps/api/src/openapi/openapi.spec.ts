@@ -38,34 +38,43 @@ describe('OpenAPI contract', () => {
 
   // Every route anyone may call, each with its reason: a new public route is a
   // decision, added here. /api/auth/ and /api/mobile/auth/ are the anonymous
-  // namespaces: the web app never sends its bearer token there
-  // (apps/web/src/auth/middleware.ts), and the mobile app calls them through
-  // publicApi, which never does (apps/mobile/src/api/client.ts), so a route
+  // namespaces: the clients never send their bearer token there, so a route
   // that needs a session does not belong under them.
+  // prometeo:begin web
+  // The web app: apps/web/src/auth/middleware.ts.
+  // prometeo:end web
+  // prometeo:begin mobile
+  // The mobile app calls them through publicApi: apps/mobile/src/api/client.ts.
+  // prometeo:end mobile
   const PUBLIC_ROUTES = new Set([
+    // prometeo:begin web
     // Sign-in, and the session it starts, renews and ends: the web app's
-    // (refresh cookie) and the mobile app's (refresh token in the body).
+    // (refresh cookie), its sign-up confirmation and invitation acceptance,
+    // and its Web Vitals, sent signed in or not.
     'POST /api/auth/sign-in',
     'POST /api/auth/refresh',
     'POST /api/auth/logout',
+    'POST /api/auth/sign-ups/confirm',
+    'POST /api/auth/invitations/accept',
+    'POST /api/telemetry/web-vitals',
+    // prometeo:end web
+    // prometeo:begin mobile
+    // The same for the mobile app (refresh token in the body).
     'POST /api/mobile/auth/sign-in',
     'POST /api/mobile/auth/refresh',
     'POST /api/mobile/auth/logout',
+    'POST /api/mobile/auth/sign-ups/confirm',
+    'POST /api/mobile/auth/invitations/accept',
+    // prometeo:end mobile
     // What the deployment offers, read before anyone signs in.
     'GET /api/auth/capabilities',
     // Asking for an emailed link, and using one: sign-up, password recovery,
     // change of email, invitations.
     'POST /api/auth/sign-ups',
-    'POST /api/auth/sign-ups/confirm',
     'POST /api/auth/password-resets',
     'POST /api/auth/password-resets/confirm',
     'POST /api/auth/email-changes/confirm',
     'POST /api/auth/email-changes/revert',
-    'POST /api/auth/invitations/accept',
-    'POST /api/mobile/auth/sign-ups/confirm',
-    'POST /api/mobile/auth/invitations/accept',
-    // The web app's Web Vitals, sent signed in or not.
-    'POST /api/telemetry/web-vitals',
     // The probes.
     'GET /api/health/live',
     'GET /api/health/ready',
@@ -101,12 +110,15 @@ describe('OpenAPI contract', () => {
     expect(authenticated).toEqual([]);
   });
 
+  // prometeo:begin mobile
   it("documents the browser refusal (403) on every mobile app's route", () => {
     for (const { path, op } of operations()) {
       if (path.startsWith('/api/mobile/')) expect('403' in op.responses, path).toBe(true);
     }
   });
 
+  // prometeo:end mobile
+  // prometeo:begin web
   it("never puts a refresh token in a web app's session (docs/adr/0014)", () => {
     const schemas = document.components?.schemas ?? {};
     expect(JSON.stringify(schemas.BrowserSession)).not.toContain('refreshToken');
@@ -119,6 +131,7 @@ describe('OpenAPI contract', () => {
     }
   });
 
+  // prometeo:end web
   it('lists as public only routes that exist and are public', () => {
     const publicOnes = new Set(
       routes()
@@ -146,17 +159,25 @@ describe('OpenAPI contract', () => {
     }
   });
 
+  // prometeo:begin mobile
   it('documents the minimum app version (426) on every route except the health probes', () => {
     for (const { path, op } of operations()) {
       expect('426' in op.responses, path).toBe(!path.startsWith('/api/health/'));
     }
   });
 
+  // prometeo:end mobile
   it('names the schemas the app refers to, and every error envelope can list fields', () => {
     const schemas = document.components?.schemas ?? {};
-    for (const name of ['User', 'UserPage', 'Session', 'BrowserSession', 'SessionUser']) {
+    for (const name of ['User', 'UserPage', 'SessionUser']) {
       expect(schemas, name).toHaveProperty(name);
     }
+    // prometeo:begin web
+    expect(schemas).toHaveProperty('BrowserSession');
+    // prometeo:end web
+    // prometeo:begin mobile
+    expect(schemas).toHaveProperty('Session');
+    // prometeo:end mobile
     expect(schemas.ErrorResponse).toMatchObject({
       properties: { errors: { items: { $ref: '#/components/schemas/FieldError' } } },
     });

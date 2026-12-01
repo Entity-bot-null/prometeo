@@ -32,8 +32,18 @@ for (const event of ['uncaughtException', 'unhandledRejection'] as const) {
 
 const telemetry = await startTelemetry(env);
 const tracker = await startErrorTracking(env);
+const onOff = (on: boolean) => (on ? 'on' : 'off');
+const integrations = [
+  `tracing and metrics ${onOff(telemetry.enabled)}`,
+  `error tracking ${onOff(tracker.enabled)}`,
+  `Redis ${onOff(env.REDIS_URL !== undefined)}`,
+  `email ${onOff(env.MAIL_SMTP_URL !== undefined)}`,
+  // prometeo:begin mobile
+  `push ${onOff(env.PUSH_ENABLED)}`,
+  // prometeo:end mobile
+];
 logger.log(
-  `Starting release ${env.APP_RELEASE} in ${env.APP_ENVIRONMENT}: tracing and metrics ${telemetry.enabled ? 'on' : 'off'}, error tracking ${tracker.enabled ? 'on' : 'off'}, Redis ${env.REDIS_URL === undefined ? 'off' : 'on'}, email ${env.MAIL_SMTP_URL === undefined ? 'off' : 'on'}, push ${env.PUSH_ENABLED ? 'on' : 'off'}`,
+  `Starting release ${env.APP_RELEASE} in ${env.APP_ENVIRONMENT}: ${integrations.join(', ')}`,
   'Bootstrap',
 );
 

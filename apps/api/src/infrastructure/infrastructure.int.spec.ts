@@ -4,6 +4,7 @@ import { createClient } from '@redis/client';
 import request from 'supertest';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestApp, type TestApp } from '../../test/app.js';
+import { anyClient } from '../../test/auth.js';
 import { envelopeOf } from '../../test/http.js';
 import {
   redisTestOptions,
@@ -63,7 +64,7 @@ async function appWithRedis(options: RedisOptions, rateLimitOnRedis = true): Pro
 
 function signInAttempt(app: TestApp) {
   return request(app.server)
-    .post('/api/auth/sign-in')
+    .post(anyClient().paths.signIn)
     .send({ email: 'nobody@example.com', password: 'wrong-password' });
 }
 

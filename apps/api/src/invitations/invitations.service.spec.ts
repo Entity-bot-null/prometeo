@@ -119,11 +119,13 @@ function setup({
   };
   const auth = {
     sessionFor: vi.fn(() => Promise.resolve({ accessToken: 'access' })),
+    // prometeo:begin web
     // A browser's previous session (its cookie), ended before the new one.
-    retirePrevious: vi.fn((_client: string, previousToken?: string) => {
-      if (previousToken !== undefined) calls.push('end previous session');
+    retirePrevious: vi.fn((start: { previousToken?: string }) => {
+      if (start.previousToken !== undefined) calls.push('end previous session');
       return Promise.resolve();
     }),
+    // prometeo:end web
   };
   const service = new InvitationsService(
     prisma as unknown as PrismaService,
@@ -232,7 +234,7 @@ describe('InvitationsService.list and revoke', () => {
 describe('InvitationsService.accept', () => {
   it('creates the account with the invitation role under its lock, then signs it in', async () => {
     const { service, tx, auth, calls, refresh } = setup();
-    const result = await service.accept(TOKEN, 'Ada Lovelace', GOOD, 'mobile', undefined, NOW);
+    const result = await service.accept(TOKEN, 'Ada Lovelace', GOOD, { client: 'mobile' }, NOW);
     expect(calls).toEqual([
       'lock address',
       'lock invitation',
@@ -262,21 +264,32 @@ describe('InvitationsService.accept', () => {
     expect(result).toEqual({ accessToken: 'access' });
   });
 
+  // prometeo:begin web
   it("starts a browser's session once the account exists, ending the one its cookie held", async () => {
     const { service, sessions, auth, calls } = setup();
-    await service.accept(TOKEN, 'Ada Lovelace', GOOD, 'browser', 'previous-token', NOW);
+    await service.accept(
+      TOKEN,
+      'Ada Lovelace',
+      GOOD,
+      { client: 'browser', previousToken: 'previous-token' },
+      NOW,
+    );
     expect(calls.slice(-2)).toEqual(['end previous session', 'start session']);
-    expect(auth.retirePrevious).toHaveBeenCalledWith('browser', 'previous-token');
+    expect(auth.retirePrevious).toHaveBeenCalledWith({
+      client: 'browser',
+      previousToken: 'previous-token',
+    });
     expect(sessions.create).toHaveBeenCalledWith(expect.any(String), expect.any(String), 'browser');
   });
 
+  // prometeo:end web
   it.each([
     ['unknown, replaced, revoked or used', null],
     ['never sent', { id: 'i1', email: 'ada@example.test', expiresAt: null }],
     ['expired', { id: 'i1', email: 'ada@example.test', expiresAt: new Date(NOW) }],
   ])('answers 404 for an invitation %s', async (_case, invitation) => {
     const { service, prisma } = setup({ invitation });
-    await expect(service.accept(TOKEN, 'Ada', GOOD, 'mobile', undefined, NOW)).rejects.toThrow(
+    await expect(service.accept(TOKEN, 'Ada', GOOD, { client: 'mobile' }, NOW)).rejects.toThrow(
       new NotFoundException(INVALID_INVITATION),
     );
     expect(prisma.$transaction).not.toHaveBeenCalled();
@@ -286,12 +299,12 @@ describe('InvitationsService.accept', () => {
     const { service, prisma } = setup();
     for (const weak of ['short', 'correcthorsebatterystaple', 'lovelace is the best name']) {
       await expect(
-        service.accept(TOKEN, 'Ada Lovelace', weak, 'mobile', undefined, NOW),
+        service.accept(TOKEN, 'Ada Lovelace', weak, { client: 'mobile' }, NOW),
       ).rejects.toThrow(BadRequestException);
     }
     // Named as the password field's problem, for the app to mark it.
     await expect(
-      service.accept(TOKEN, 'Ada Lovelace', 'short', 'mobile', undefined, NOW),
+      service.accept(TOKEN, 'Ada Lovelace', 'short', { client: 'mobile' }, NOW),
     ).rejects.toMatchObject({
       errors: [{ path: 'password' }],
     });
@@ -305,7 +318,7 @@ describe('InvitationsService.accept', () => {
     'answers 404 when whoever invited was %s: nobody vouches for it any more',
     async (_case, inviterRole) => {
       const { service, tx, sessions } = setup({ lockedRows: [{ role: 'admin', inviterRole }] });
-      await expect(service.accept(TOKEN, 'Ada', GOOD, 'mobile', undefined, NOW)).rejects.toThrow(
+      await expect(service.accept(TOKEN, 'Ada', GOOD, { client: 'mobile' }, NOW)).rejects.toThrow(
         new NotFoundException(INVALID_INVITATION),
       );
       expect(tx.user.create).not.toHaveBeenCalled();
@@ -316,7 +329,7 @@ describe('InvitationsService.accept', () => {
   it('answers 404 when the invitation changed after it was read, 409 for a taken address', async () => {
     const replaced = setup({ lockedRows: [] });
     await expect(
-      replaced.service.accept(TOKEN, 'Ada', GOOD, 'mobile', undefined, NOW),
+      replaced.service.accept(TOKEN, 'Ada', GOOD, { client: 'mobile' }, NOW),
     ).rejects.toThrow(INVALID_INVITATION);
     expect(replaced.tx.user.create).not.toHaveBeenCalled();
     const taken = setup();
@@ -327,13 +340,13 @@ describe('InvitationsService.accept', () => {
       }),
     );
     await expect(
-      taken.service.accept(TOKEN, 'Ada', GOOD, 'mobile', undefined, NOW),
+      taken.service.accept(TOKEN, 'Ada', GOOD, { client: 'mobile' }, NOW),
     ).rejects.toThrow(new ConflictException(ACCOUNT_EXISTS));
     expect(taken.sessions.create).not.toHaveBeenCalled();
     const failing = setup();
     failing.tx.user.create.mockRejectedValueOnce(new Error('database down'));
     await expect(
-      failing.service.accept(TOKEN, 'Ada', GOOD, 'mobile', undefined, NOW),
+      failing.service.accept(TOKEN, 'Ada', GOOD, { client: 'mobile' }, NOW),
     ).rejects.toThrow('database down');
   });
 });

@@ -191,8 +191,8 @@ const webVitalLayoutShift = lazy<Histogram>(() =>
     advice: { explicitBucketBoundaries: [0.01, 0.05, 0.1, 0.15, 0.25, 0.5, 1] },
   }),
 );
-// prometeo:end web
 
+// prometeo:end web
 // Accounts deleted by their owners (account/account.service.ts): no
 // attributes, never a user.
 const accountDeletions = lazy<Counter>(() =>
@@ -281,8 +281,8 @@ export function recordAccountDeletion(): void {
 export function recordOutdatedClient(platform: 'ios' | 'android'): void {
   outdatedClients().add(1, { 'app.platform': platform });
 }
-
 // prometeo:begin web
+
 export type WebVitalRating = 'good' | 'needs-improvement' | 'poor';
 
 /**
@@ -305,4 +305,5 @@ export function recordWebVital(
     webVitalDuration().record(value, { ...attributes, 'web_vital.name': name });
   }
 }
+
 // prometeo:end web

@@ -6,8 +6,8 @@ import {
   bearer,
   cookiesOf,
   seedUser,
-  signIn,
   signInBrowser,
+  signInMobile as signIn,
   TEST_PASSWORD,
 } from '../../test/auth.js';
 import { envelopeOf } from '../../test/http.js';

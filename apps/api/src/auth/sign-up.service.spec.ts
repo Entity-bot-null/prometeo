@@ -124,11 +124,13 @@ async function setup({
   };
   const auth = {
     sessionFor: vi.fn(() => Promise.resolve({ accessToken: 'access' })),
+    // prometeo:begin web
     // A browser's previous session (its cookie), ended before the new one.
-    retirePrevious: vi.fn((_client: string, previousToken?: string) => {
-      if (previousToken !== undefined) calls.push('end previous session');
+    retirePrevious: vi.fn((start: { previousToken?: string }) => {
+      if (start.previousToken !== undefined) calls.push('end previous session');
       return Promise.resolve();
     }),
+    // prometeo:end web
   };
   const service = new SignUpService(
     prisma as unknown as PrismaService,
@@ -241,7 +243,7 @@ describe('SignUpService.request', () => {
 describe('SignUpService.confirm', () => {
   it('creates the account from the sign-up, under its lock, then signs it in', async () => {
     const { service, tx, sessions, auth, calls, passwordHash, refresh } = await setup();
-    const result = await service.confirm(TOKEN, GOOD, 'mobile', undefined, NOW);
+    const result = await service.confirm(TOKEN, GOOD, { client: 'mobile' }, NOW);
     expect(calls).toEqual(['lock sign-up', 'delete sign-up', 'create account', 'start session']);
     const [sql, ...values] = tx.$queryRaw.mock.calls[0] as unknown as [
       TemplateStringsArray,
@@ -261,9 +263,10 @@ describe('SignUpService.confirm', () => {
     expect(result).toEqual({ accessToken: 'access' });
   });
 
+  // prometeo:begin web
   it("starts a browser's session once the account exists, ending the one its cookie held", async () => {
     const { service, sessions, auth, calls, passwordHash } = await setup();
-    await service.confirm(TOKEN, GOOD, 'browser', 'previous-token', NOW);
+    await service.confirm(TOKEN, GOOD, { client: 'browser', previousToken: 'previous-token' }, NOW);
     expect(calls).toEqual([
       'lock sign-up',
       'delete sign-up',
@@ -271,17 +274,21 @@ describe('SignUpService.confirm', () => {
       'end previous session',
       'start session',
     ]);
-    expect(auth.retirePrevious).toHaveBeenCalledWith('browser', 'previous-token');
+    expect(auth.retirePrevious).toHaveBeenCalledWith({
+      client: 'browser',
+      previousToken: 'previous-token',
+    });
     expect(sessions.create).toHaveBeenCalledWith('u9', passwordHash, 'browser');
   });
 
+  // prometeo:end web
   it.each([
     ['unknown, replaced or used', null],
     ['never sent', { id: 's1', passwordHash: 'x', expiresAt: null }],
     ['expired', { id: 's1', passwordHash: 'x', expiresAt: new Date(NOW) }],
   ])('answers 404 for a link %s, without checking any password', async (_case, signUp) => {
     const { service, prisma } = await setup({ signUp });
-    await expect(service.confirm(TOKEN, GOOD, 'mobile', undefined, NOW)).rejects.toThrow(
+    await expect(service.confirm(TOKEN, GOOD, { client: 'mobile' }, NOW)).rejects.toThrow(
       new NotFoundException(INVALID_SIGN_UP_LINK),
     );
     expect(prisma.$queryRaw).not.toHaveBeenCalled();
@@ -291,7 +298,7 @@ describe('SignUpService.confirm', () => {
   it('answers 401 for another password, counting it; the last allowed one drops the sign-up', async () => {
     const counted = await setup({ attempts: 4 });
     await expect(
-      counted.service.confirm(TOKEN, 'not the password', 'mobile', undefined, NOW),
+      counted.service.confirm(TOKEN, 'not the password', { client: 'mobile' }, NOW),
     ).rejects.toThrow(new UnauthorizedException(WRONG_SIGN_UP_PASSWORD));
     expect(counted.prisma.$queryRaw).toHaveBeenCalledOnce();
     expect(counted.prisma.signUp.deleteMany).not.toHaveBeenCalled();
@@ -299,7 +306,7 @@ describe('SignUpService.confirm', () => {
 
     const last = await setup({ attempts: 5 });
     await expect(
-      last.service.confirm(TOKEN, 'not the password', 'mobile', undefined, NOW),
+      last.service.confirm(TOKEN, 'not the password', { client: 'mobile' }, NOW),
     ).rejects.toThrow(UnauthorizedException);
     // Only while its link is this token, the last one minted or an earlier
     // copy's (asking again makes a new sign-up).
@@ -311,7 +318,7 @@ describe('SignUpService.confirm', () => {
   it('answers 404 without checking the password once every attempt is spent', async () => {
     const { service, prisma } = await setup();
     prisma.$queryRaw.mockResolvedValueOnce([]);
-    await expect(service.confirm(TOKEN, GOOD, 'mobile', undefined, NOW)).rejects.toThrow(
+    await expect(service.confirm(TOKEN, GOOD, { client: 'mobile' }, NOW)).rejects.toThrow(
       new NotFoundException(INVALID_SIGN_UP_LINK),
     );
     const [sql] = prisma.$queryRaw.mock.calls[0] as unknown as [TemplateStringsArray];
@@ -321,7 +328,7 @@ describe('SignUpService.confirm', () => {
 
   it('answers 404 when the sign-up was replaced or used after its password was checked', async () => {
     const { service, tx, sessions } = await setup({ lockedRows: [] });
-    await expect(service.confirm(TOKEN, GOOD, 'mobile', undefined, NOW)).rejects.toThrow(
+    await expect(service.confirm(TOKEN, GOOD, { client: 'mobile' }, NOW)).rejects.toThrow(
       INVALID_SIGN_UP_LINK,
     );
     expect(tx.user.create).not.toHaveBeenCalled();
@@ -336,7 +343,7 @@ describe('SignUpService.confirm', () => {
         clientVersion: 'test',
       }),
     );
-    await expect(service.confirm(TOKEN, GOOD, 'mobile', undefined, NOW)).rejects.toThrow(
+    await expect(service.confirm(TOKEN, GOOD, { client: 'mobile' }, NOW)).rejects.toThrow(
       new ConflictException(ACCOUNT_EXISTS),
     );
     expect(sessions.create).not.toHaveBeenCalled();
@@ -345,11 +352,11 @@ describe('SignUpService.confirm', () => {
   it('passes any other failure on, and is closed when sign-up is', async () => {
     const failing = await setup();
     failing.tx.user.create.mockRejectedValueOnce(new Error('database down'));
-    await expect(failing.service.confirm(TOKEN, GOOD, 'mobile', undefined, NOW)).rejects.toThrow(
+    await expect(failing.service.confirm(TOKEN, GOOD, { client: 'mobile' }, NOW)).rejects.toThrow(
       'database down',
     );
     const closed = await setup({ enabled: false });
-    await expect(closed.service.confirm(TOKEN, GOOD, 'mobile', undefined, NOW)).rejects.toThrow(
+    await expect(closed.service.confirm(TOKEN, GOOD, { client: 'mobile' }, NOW)).rejects.toThrow(
       ForbiddenException,
     );
   });

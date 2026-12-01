@@ -95,10 +95,11 @@ Thumbs.db
 # TypeScript
 *.tsbuildinfo
 
-# Playwright (pnpm test:e2e): reports and the traces of failed tests.
-/playwright-report/
-/test-results/
-/blob-report/
+# Playwright (pnpm test:e2e, pnpm test:e2e:audit): reports and the traces of
+# failed tests, wherever a suite writes them.
+playwright-report/
+test-results/
+blob-report/
 
 # Turborepo: local task cache and logs.
 .turbo/

@@ -1,7 +1,7 @@
 # gitleaks over the whole history (CI: quality-gates.yml, "Secrets in the git
 # history"). Its default rules, with two allowances, each as narrow as the
 # values it lets through (docs/security.md#secrets):
-title = "Audit Hub"
+title = "Prometeo"
 
 [extend]
 useDefault = true

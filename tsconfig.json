@@ -1,6 +1,10 @@
 {
-  // Root-level TypeScript and the JavaScript tooling scripts (type-checked
-  // through JSDoc). Each app has its own tsconfig.
+  // The repository's own TypeScript and JavaScript, type-checked through JSDoc
+  // (pnpm typecheck:root, part of pnpm typecheck): the tooling (scripts/, the
+  // `pnpm prometeo` CLI in tooling/, the shared ESLint building blocks), the
+  // apps' and packages' Node.js scripts, and the browser suites (e2e/). Each
+  // app and package has its own tsconfig for its code, extending
+  // tsconfig.base.json.
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "module": "nodenext",
@@ -10,5 +14,12 @@
     "checkJs": true,
     "types": ["node"]
   },
-  "include": ["e2e/**/*.ts", "scripts/**/*.mjs", "apps/*/scripts/**/*.mjs"]
+  "include": [
+    "e2e/**/*.ts",
+    "scripts/**/*.mjs",
+    "tooling/**/*.mjs",
+    "apps/*/scripts/**/*.mjs",
+    "packages/*/scripts/**/*.mjs",
+    "packages/eslint-config/src/**/*.mjs"
+  ]
 }

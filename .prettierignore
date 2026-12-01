@@ -2,9 +2,16 @@
 
 # Generated and committed: written by tools, checked by drift gates.
 pnpm-lock.yaml
-openapi/openapi.json
-apps/mobile/src/api/schema.d.ts
-apps/api/prisma/migrations/
+# The contracts (pnpm contract): openapi/api.json, openapi/audit-api.json.
+openapi/*.json
+# Each client's types, generated from its contract (web, mobile, audit-panel).
+apps/*/src/api/schema.d.ts
+# The Audit Hub event contract's JSON Schemas (pnpm contract).
+packages/audit-contract/schema/
+# The migrations of each API (prisma migrate): never edited once committed.
+apps/*/prisma/migrations/
+# The Prisma clients (prisma generate), also gitignored.
+apps/*/src/prisma/generated/
 # Written by release-please (.github/workflows/release.yml).
 CHANGELOG.md
 .github/.release-please-manifest.json

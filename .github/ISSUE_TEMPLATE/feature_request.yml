@@ -33,9 +33,28 @@ body:
     id: technical
     attributes:
       label: Technical notes
-      description: API contract changes, new permissions or native modules (they need a new build, not an OTA update), deep links, notifications, feature flag.
+      description: >-
+        Which apps it touches; API contract changes (breaking ones identified), data model and
+        migrations, roles that may use it; for the mobile app, new permissions or native modules
+        (they need a new build, not an OTA update), deep links, notifications; feature flag;
+        dependencies on other work.
   - type: textarea
     id: non-functional
     attributes:
       label: Non-functional needs
-      description: Performance on low-end devices, offline behavior, personal data involved, accessibility, store policy impact. "None" is a valid answer.
+      description: >-
+        Performance (on low-end devices too), offline behavior, personal data involved,
+        accessibility, audit or compliance requirements, store policy impact. "None" is a valid
+        answer.
+  - type: checkboxes
+    id: ready
+    attributes:
+      label: Definition of Ready (docs/definition-of-ready.md)
+      options:
+        - label: The value and the user are clear.
+        - label: Acceptance criteria are testable.
+        - label: Roles and permissions are defined (who may do it, on which records).
+        - label: API contract and data changes are sketched, if any, and breaking changes identified.
+        - label: Non-functional needs (performance, personal data, compliance) are stated.
+        - label: Dependencies and designs are available.
+        - label: Small enough to finish in a few days; otherwise split.

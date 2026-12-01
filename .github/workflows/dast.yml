@@ -1,19 +1,24 @@
 name: DAST
-run-name: DAST against ${{ inputs.target || 'the local stack' }}
+run-name: DAST against ${{ inputs.target || 'the local stacks' }}
 
-# Dynamic application security testing with OWASP ZAP (docs/security.md#dynamic-analysis).
+# Dynamic application security testing with OWASP ZAP (docs/security.md#dynamic-analysis),
+# on each public surface the repository holds: the product's (the public web
+# image and the API behind it) and Audit Hub's (its panel and its API).
 # ADVISORY: not part of "CI passed"; a failure opens no gate, it asks for a
-# look at the report. Rule levels (FAIL, WARN, IGNORE) live in .github/zap-rules.tsv.
+# look at the report. Rule levels (FAIL, WARN, IGNORE) live in
+# .github/zap-rules.tsv (the product) and .github/zap-rules-audit.tsv (Audit Hub).
 #
 #   local-stack  every Monday and on demand: builds the production images,
-#                starts them with Docker Compose on the runner, then the ZAP
-#                baseline (passive) on the public site (the landing, the
-#                app's links and their files) and the ZAP API scan (active
-#                attacks) on every operation of openapi/openapi.json, the
-#                API the app calls. Nothing outside the runner is touched.
+#                starts each surface's stack with Docker Compose on the
+#                runner (profiles stack and audit-stack), then the ZAP
+#                baseline (passive) on its public pages and the ZAP API scan
+#                (active attacks) on every operation of its API's contract
+#                (openapi/api.json, openapi/audit-api.json). Nothing outside
+#                the runner is touched.
 #   staging      on demand, the baseline only (passive: it reads what a
-#                normal visitor gets, sends no attacks) against the URL in the
-#                repository variable DAST_STAGING_URL (REQUIERE CONFIGURACIÓN).
+#                normal visitor gets, sends no attacks) against the URLs in
+#                the repository variables DAST_STAGING_URL (the product) and
+#                AUDIT_DAST_STAGING_URL (Audit Hub) (REQUIERE CONFIGURACIÓN).
 on:
   schedule:
     - cron: '41 4 * * 1'
@@ -34,11 +39,38 @@ permissions:
 
 jobs:
   zap:
-    name: OWASP ZAP (${{ inputs.target || 'local-stack' }})
+    name: OWASP ZAP, ${{ matrix.surface }} (${{ inputs.target || 'local-stack' }})
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # prometeo:begin api
+          - surface: product
+            # The Compose profile, the port it publishes, the API's contract,
+            # the ZAP rule levels, the smoke test's platform and the staging
+            # URL's variable.
+            profile: stack
+            port: 8090
+            contract: openapi/api.json
+            rules: .github/zap-rules.tsv
+            platform: product
+            staging-variable: DAST_STAGING_URL
+          # prometeo:end api
+          # prometeo:begin audit
+          - surface: audit-hub
+            profile: audit-stack
+            port: 8091
+            contract: openapi/audit-api.json
+            rules: .github/zap-rules-audit.tsv
+            platform: audit
+            staging-variable: AUDIT_DAST_STAGING_URL
+          # prometeo:end audit
     env:
       TARGET: ${{ inputs.target || 'local-stack' }}
+      PROFILE: ${{ matrix.profile }}
+      PORT: ${{ matrix.port }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,39 +79,48 @@ jobs:
       - name: Start the production stack
         if: ${{ env.TARGET == 'local-stack' }}
         run: |
-          # A throwaway signing secret: this stack lives for one run.
+          # Throwaway secrets: this stack lives for one run.
           JWT_ACCESS_SECRET="$(openssl rand -hex 32)"
-          export JWT_ACCESS_SECRET
-          docker compose --profile stack up --build --detach
+          AUDIT_JWT_ACCESS_SECRET="$(openssl rand -hex 32)"
+          AUDIT_SECRETS_KEY="$(openssl rand -hex 32)"
+          AUDIT_INTEGRITY_KEY="$(openssl rand -hex 32)"
+          export JWT_ACCESS_SECRET AUDIT_JWT_ACCESS_SECRET AUDIT_SECRETS_KEY AUDIT_INTEGRITY_KEY
+          docker compose --profile "$PROFILE" up --build --detach
           # The web server starts only once the API is healthy (compose
           # depends_on), so its health check means the whole stack is up.
           curl --fail --silent --show-error --retry 60 --retry-delay 5 --retry-all-errors \
-            http://localhost:8090/healthz
-          echo "url=http://localhost:8090" >> "$GITHUB_ENV"
+            "http://localhost:$PORT/healthz"
+          echo "url=http://localhost:$PORT" >> "$GITHUB_ENV"
 
       # The smoke test a deployment runs (docs/ci-cd.md#deployment), here on
-      # the production images: it keeps working as the app changes.
+      # the production images: it keeps working as the apps change.
       - name: Smoke test the stack
         if: ${{ env.TARGET == 'local-stack' }}
-        run: node scripts/smoke-test.mjs --url http://localhost:8090
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: node scripts/smoke-test.mjs --platform "$PLATFORM" --url "http://localhost:$PORT"
 
       - name: Use the staging URL
         if: ${{ env.TARGET == 'staging' }}
         env:
-          STAGING_URL: ${{ vars.DAST_STAGING_URL }}
+          STAGING_URL: ${{ vars[matrix.staging-variable] }}
+          VARIABLE: ${{ matrix.staging-variable }}
         run: |
           if [[ ! "$STAGING_URL" =~ ^https?://[A-Za-z0-9.-]+(:[0-9]+)?/?$ ]]; then
-            echo "::error title=DAST_STAGING_URL::Set the repository variable DAST_STAGING_URL to the staging origin, for example https://staging.example.com"
+            echo "::error title=$VARIABLE::Set the repository variable $VARIABLE to the staging origin, for example https://staging.example.com"
             exit 1
           fi
           echo "url=${STAGING_URL%/}" >> "$GITHUB_ENV"
 
       # ZAP writes its reports as its own user (uid 1000) into the mounted folder.
       - name: Prepare the report folder
+        env:
+          CONTRACT: ${{ matrix.contract }}
+          RULES: ${{ matrix.rules }}
         run: |
           mkdir -p zap
-          cp .github/zap-rules.tsv zap/rules.tsv
-          cp openapi/openapi.json zap/
+          cp "$RULES" zap/rules.tsv
+          cp "$CONTRACT" zap/openapi.json
           chmod -R a+rwX zap
           image=$(node scripts/tool-image.mjs zap)
           echo "image=$image" >> "$GITHUB_ENV"
@@ -109,7 +150,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: zap-reports-${{ env.TARGET }}
+          name: zap-reports-${{ matrix.surface }}-${{ env.TARGET }}
           path: |
             zap/*.html
             zap/*.json
@@ -117,15 +158,16 @@ jobs:
 
       - name: Stack logs
         if: ${{ failure() && env.TARGET == 'local-stack' }}
-        run: docker compose --profile stack logs --no-color
+        run: docker compose --profile "$PROFILE" logs --no-color
 
       - name: Result
         env:
+          RULES: ${{ matrix.rules }}
           BASELINE: ${{ steps.baseline.outcome }}
           API: ${{ steps.api.outcome }}
         run: |
           if [[ "$BASELINE" == failure || "$API" == failure ]]; then
-            echo "::error title=DAST::A FAIL rule of .github/zap-rules.tsv was triggered, or a scan could not run; see the zap-reports artifact and the step logs."
+            echo "::error title=DAST::A FAIL rule of $RULES was triggered, or a scan could not run; see the zap-reports artifact and the step logs."
             exit 1
           fi
           echo "No FAIL rule triggered (warnings, if any, are in the reports)."

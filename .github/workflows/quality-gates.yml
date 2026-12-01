@@ -1,16 +1,24 @@
 name: Quality gates
 
 # Reusable: every gate a commit must pass, the same ones `pnpm verify` runs
-# locally plus the API's integration suite, the infrastructure and
-# observability code, and the server images (docs/ci-cd.md). Called by CI on
-# every pull request and push to main, and by the EAS build, EAS update and
-# Deploy workflows for the exact commit they ship. No secrets: nothing here
-# talks to EAS, the stores, a registry or a server.
+# locally plus the APIs' integration suites, the browser suites, the
+# infrastructure and observability code, and the server images
+# (docs/ci-cd.md). Called by CI on every pull request and push to main, and
+# by the release workflows (Deploy, Deploy Audit Hub, EAS build, EAS update)
+# for the exact commit they ship. No secrets: nothing here talks to EAS, the
+# stores, a registry or a server.
+#
+# The plan job (scripts/ci/plan.mjs) says which apps this repository holds
+# and which of them the change affects. The repository-wide gates always run;
+# the jobs of one app run when it is affected. A pull request is planned from
+# its diff; anything else (main, a release, a schedule) runs every app the
+# repository holds. A job of an app the repository does not hold is skipped:
+# a project keeps the apps of its profile only (docs/monorepo.md).
 on:
   workflow_call:
     inputs:
       ref:
-        description: Git ref to check out (default the triggering commit).
+        description: Git ref to check out (default the triggering commit). Given, every app runs.
         type: string
         default: ''
 
@@ -18,17 +26,49 @@ permissions:
   contents: read
 
 env:
-  # The integration suite derives `<db>_test` from it.
-  DATABASE_URL: postgresql://app:app@localhost:5432/app
   # Tool images hosted on Docker Hub or ECR Public are pulled through this
   # mirror, by digest (scripts/tool-image.mjs): both limit anonymous pulls per
   # address, and runners share theirs.
   TOOL_IMAGE_MIRROR: mirror.gcr.io
   # No update check or usage data from the Prisma CLI (prisma generate, the
-  # integration suite's migrations), as in the images.
+  # suites' migrations), as in the images.
   CHECKPOINT_DISABLE: '1'
 
 jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      all: ${{ steps.plan.outputs.all }}
+      api: ${{ steps.plan.outputs.api }}
+      web: ${{ steps.plan.outputs.web }}
+      mobile: ${{ steps.plan.outputs.mobile }}
+      landing: ${{ steps.plan.outputs.landing }}
+      audit-api: ${{ steps.plan.outputs.audit-api }}
+      audit-panel: ${{ steps.plan.outputs.audit-panel }}
+      audit: ${{ steps.plan.outputs.audit }}
+      images: ${{ steps.plan.outputs.images }}
+      public-suites: ${{ steps.plan.outputs.public-suites }}
+    steps:
+      # A pull request is checked out as its merge commit: its first parent
+      # is the base branch, so the diff between the two is the change.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 2
+          persist-credentials: false
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ inputs.ref }}
+        run: |
+          if [[ "$EVENT" == pull_request && -z "$REF" ]]; then
+            node scripts/ci/plan.mjs --diff HEAD^1 HEAD
+          else
+            node scripts/ci/plan.mjs --all
+          fi
+
   # The pinned PostgreSQL, Redis and Mailpit images of scripts/tool-images/Dockerfile
   # (updated by Dependabot, tag and digest), for the service containers below,
   # which cannot read a file themselves: the mirror's copy, by the same
@@ -64,6 +104,8 @@ jobs:
             echo "mailpit=$mailpit"
           } >> "$GITHUB_OUTPUT"
 
+  # ---- Repository-wide gates: every run ---------------------------------------
+
   static:
     name: Format, lint, types, workflows
     runs-on: ubuntu-24.04
@@ -76,36 +118,24 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm format:check
       - run: pnpm lint
-      # Includes the contract check: apps/mobile/src/api/schema.d.ts matches
-      # openapi/openapi.json (the API's side is its drift spec, in the unit job).
+      # Includes the contract checks: each client's generated types match its
+      # API's contract in openapi/ (each API's side is its drift spec, in the
+      # unit job).
       - run: pnpm typecheck
-      # The repository tooling's own tests (scripts/*.test.mjs and
-      # apps/*/scripts/*.test.mjs): the dependency policy,
-      # the tool images, the migrations' contract steps, the e2e proxy of the
-      # app's end-to-end flows, the web image's scripts and routes, the
-      # deployment scripts and the observability files.
+      # The repository tooling's own tests (scripts/**/*.test.mjs and
+      # apps/*/scripts/*.test.mjs): the dependency policy, the tool images,
+      # the plan of these gates, the migrations' contract steps, the public
+      # web image's scripts and routes, the deployment scripts and the
+      # observability files.
       - run: pnpm test:scripts
-      # actionlint, zizmor and shellcheck on the Git hooks: the pinned images
-      # of scripts/tool-images/Dockerfile (docs/ci-cd.md#workflow-security).
-      # The token, read-only here, enables zizmor's impostor-commit check.
-      - name: Lint GitHub workflows and hooks
+      # actionlint, zizmor and shellcheck on the Git hooks and shell scripts:
+      # the pinned images of scripts/tool-images/Dockerfile
+      # (docs/ci-cd.md#workflow-security). The token, read-only here, enables
+      # zizmor's impostor-commit check.
+      - name: Lint GitHub workflows, hooks and shell scripts
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/lint-workflows.mjs
-
-  doctor:
-    name: Expo doctor
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.ref }}
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-      # Dependency versions against the Expo SDK, duplicate native modules,
-      # config and New Architecture compatibility.
-      - run: pnpm expo:doctor
 
   iac:
     name: Infrastructure as code (Terraform)
@@ -118,9 +148,10 @@ jobs:
           persist-credentials: false
       # infra/terraform: fmt, validate and tests, TFLint, Trivy, the server's
       # cloud-init against its schema, the database roles script on
-      # PostgreSQL; and deploy/vps/db-init.sh, the roles of a server that runs
-      # its own database, in PostgreSQL's entrypoint. With the pinned images
-      # of scripts/tool-images/Dockerfile (docs/ci-cd.md#infrastructure-as-code).
+      # PostgreSQL; and the db-init.sh of each server deployment (deploy/vps,
+      # deploy/audit-vps), the roles of a server that runs its own database,
+      # in PostgreSQL's entrypoint. With the pinned images of
+      # scripts/tool-images/Dockerfile (docs/ci-cd.md#infrastructure-as-code).
       # No cloud account, no token, no install needed.
       - run: node scripts/check-iac.mjs
 
@@ -133,7 +164,8 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      # Any finding fails (SECURITY.md#static-analysis). No install needed.
+      # Code, Dockerfiles and nginx configuration; any finding fails
+      # (SECURITY.md#static-analysis). No install needed.
       - run: node scripts/sast.mjs
 
   observability:
@@ -146,41 +178,93 @@ jobs:
           ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: ./.github/actions/setup
-      # The dashboards and rules of observability/: datasource references,
-      # runbook sections, only metrics the API exports; then promtool from the
-      # pinned image of scripts/tool-images/Dockerfile checks the
-      # configuration, the rules and every dashboard query, and runs the
-      # rules' unit tests (docs/observability.md#dashboards-and-alerts-as-code).
+      # The dashboards and rules of observability/ for each API the
+      # repository holds: datasource references, runbook sections, only
+      # metrics that API exports; then promtool from the pinned image of
+      # scripts/tool-images/Dockerfile checks the configuration, the rules and
+      # every dashboard query, and runs the rules' unit tests
+      # (docs/observability.md#dashboards-and-alerts-as-code).
       - run: pnpm observability:check
 
   unit:
-    name: Unit, component and integration tests, coverage
+    name: Unit and component tests, coverage
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: ./.github/actions/setup
-      # Fails below the coverage thresholds of apps/mobile/jest.config.js,
-      # apps/api/vitest.config.ts and apps/landing/vitest.config.ts; includes
-      # the API's OpenAPI drift spec.
+      # Every package's suite (turbo run test:coverage), failing below its
+      # coverage thresholds; includes each API's OpenAPI drift spec.
       - run: pnpm test:coverage
       - name: Upload the coverage reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage
-          path: apps/*/coverage/
+          path: |
+            apps/*/coverage/
+            packages/*/coverage/
           retention-days: 14
 
-  integration:
-    name: Integration tests (API + PostgreSQL + Redis + Mailpit)
+  security:
+    name: Security (dependencies, licenses, secrets)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          # Full history, so the secret scan also sees commits that were reverted.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      # Known vulnerabilities (high and critical fail), the dependency policy
+      # (registry sources, licenses, release sets) and secrets in the tree.
+      - run: pnpm security
+      - name: Secrets in the git history (gitleaks)
+        run: >-
+          docker run --rm -v "$PWD:/repo"
+          "$(node scripts/tool-image.mjs gitleaks)"
+          git /repo --redact --no-banner
+
+  build:
+    name: Build and budgets
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    needs: tool-images
+    # prometeo:begin mobile
     env:
+      # A production configuration of the mobile app with a placeholder API:
+      # what is checked is that the release bundle builds and fits its budget.
+      APP_VARIANT: production
+      EXPO_PUBLIC_APP_ENV: production
+      EXPO_PUBLIC_API_URL: https://api.example.com
+    # prometeo:end mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      # Every package's build (turbo run build: the APIs, the web apps, the
+      # landing, the mobile app's export), then the performance budgets.
+      - run: pnpm build
+      - run: pnpm perf:check
+
+  # ---- The product API (apps/api) ---------------------------------------------
+
+  # prometeo:begin api
+  integration-api:
+    name: Integration tests (API + PostgreSQL + Redis + Mailpit)
+    needs: [plan, tool-images]
+    if: needs.plan.outputs.api == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      # The suite derives `<db>_test` from it.
+      DATABASE_URL: postgresql://app:app@localhost:5432/app
       # The Redis-backed adapters' specs and the mail outbox's run against
       # these throwaway servers; in CI a missing one fails them instead of
       # skipping them.
@@ -233,99 +317,284 @@ jobs:
           ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - run: pnpm test:integration
+      - run: pnpm --filter api test:integration
+  # prometeo:end api
 
-  security:
-    name: Security (dependencies, licenses, secrets)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.ref }}
-          # Full history, so the secret scan also sees commits that were reverted.
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-      # Known vulnerabilities (high and critical fail), the dependency policy
-      # (registry sources, licenses) and secrets in the tree.
-      - run: pnpm security
-      - name: Secrets in the git history (gitleaks)
-        run: >-
-          docker run --rm -v "$PWD:/repo"
-          "$(node scripts/tool-image.mjs gitleaks)"
-          git /repo --redact --no-banner
+  # ---- The public site: the landing, the mobile app's links, the web image ---
 
-  build:
-    name: Build, budget and native projects
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    env:
-      # A production configuration with a placeholder API: what is checked
-      # is that the release bundle builds and fits its budget.
-      APP_VARIANT: production
-      EXPO_PUBLIC_APP_ENV: production
-      EXPO_PUBLIC_API_URL: https://api.example.com
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.ref }}
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-      # The API, the landing, and Hermes bytecode for both platforms (the
-      # app's export), then the landing's performance-budget.json and
-      # apps/mobile/bundle-budget.json.
-      - run: pnpm build
-      - run: pnpm perf:check
-      # The config plugins produce both native projects (no compilation:
-      # EAS builds compile; the Android end-to-end workflow too).
-      - name: Generate the native projects
-        working-directory: apps/mobile
-        run: pnpm exec expo prebuild --no-install --platform all
-
-  e2e:
-    name: End-to-end tests (browser)
+  # prometeo:begin landing
+  # The landing's suite on its built pages and, with the mobile app, the
+  # suite of its links on the public web image a project without a web app
+  # gets (e2e/playwright.config.ts builds and starts it).
+  e2e-public:
+    name: End-to-end tests (public site)
+    needs: plan
+    if: needs.plan.outputs.public-suites != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      # The web image's base images from the mirror, by digest
-      # (scripts/e2e-web-image.mjs, as in docker-images.yml).
-      TOOL_IMAGE_MIRROR: mirror.gcr.io
+      E2E_SUITES: ${{ needs.plan.outputs.public-suites }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - name: Cache Playwright browsers
-        id: browsers
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      - name: Install the browser
-        if: steps.browsers.outputs.cache-hit != 'true'
-        run: pnpm exec playwright install --with-deps chromium
-      - name: Install the browser's system dependencies
-        if: steps.browsers.outputs.cache-hit == 'true'
-        run: pnpm exec playwright install-deps chromium
+      - uses: ./.github/actions/playwright
       # The landing for its preview server; the web image is built by the
-      # suite itself (e2e/playwright.config.ts).
+      # suite itself, its base images from the mirror, by digest
+      # (scripts/e2e-web-image.mjs, as in docker-images.yml).
       - run: pnpm --filter landing build
       - run: pnpm test:e2e
       - name: Upload the Playwright report
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-public
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+  # prometeo:end landing
+
+  # ---- The web app (apps/web) -------------------------------------------------
+
+  # prometeo:begin web
+  e2e-web:
+    name: End-to-end tests (web app)
+    needs: [plan, tool-images]
+    if: needs.plan.outputs.web == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      E2E_SUITES: web
+      # The suite's API derives `<db>_e2e` from it.
+      DATABASE_URL: postgresql://app:app@localhost:5432/app
+      # Password recovery sends real messages; the specs read their links from
+      # this throwaway Mailpit (a missing one fails the suite in CI).
+      MAIL_TEST_SMTP_URL: smtp://localhost:1025
+      MAILPIT_TEST_URL: http://localhost:8025
+    services:
+      postgres:
+        # Digest-pinned: scripts/tool-image.mjs refuses a reference without one.
+        image: ${{ needs.tool-images.outputs.postgres }} # zizmor: ignore[unpinned-images]
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: app
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app -d app"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+      mailpit:
+        # Digest-pinned: scripts/tool-image.mjs refuses a reference without one.
+        image: ${{ needs.tool-images.outputs.mailpit }} # zizmor: ignore[unpinned-images]
+        env:
+          MP_SMTP_DISABLE_RDNS: 'true'
+        ports:
+          - 1025:1025
+          - 8025:8025
+        options: >-
+          --health-cmd "/mailpit readyz"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/playwright
+      # The API and the web app the suite starts, built with what they import.
+      - run: pnpm exec turbo run build --filter=api... --filter=web...
+      - run: pnpm test:e2e
+      - name: Upload the Playwright report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-web
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+  # prometeo:end web
+
+  # ---- The mobile app (apps/mobile) -------------------------------------------
+
+  # prometeo:begin mobile
+  mobile:
+    name: Expo doctor and native projects
+    needs: plan
+    if: needs.plan.outputs.mobile == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      # Dependency versions against the Expo SDK, duplicate native modules,
+      # config and New Architecture compatibility.
+      - run: pnpm expo:doctor
+      # The config plugins produce both native projects (no compilation:
+      # EAS builds compile; the Android end-to-end workflow too).
+      - name: Generate the native projects
+        working-directory: apps/mobile
+        env:
+          APP_VARIANT: production
+          EXPO_PUBLIC_APP_ENV: production
+          EXPO_PUBLIC_API_URL: https://api.example.com
+        run: pnpm exec expo prebuild --no-install --platform all
+  # prometeo:end mobile
+
+  # ---- Audit Hub (apps/audit-api, apps/audit-panel, packages/audit-*) --------
+
+  # prometeo:begin audit
+  integration-audit:
+    name: Integration tests (Audit Hub API + PostgreSQL + Redis + Mailpit)
+    needs: [plan, tool-images]
+    if: needs.plan.outputs.audit-api == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      # The suite derives `<db>_test` from it.
+      DATABASE_URL: postgresql://app:app@localhost:5432/audit
+      REDIS_TEST_URL: redis://localhost:6379
+      MAIL_TEST_SMTP_URL: smtp://localhost:1025
+      MAILPIT_TEST_URL: http://localhost:8025
+    services:
+      postgres:
+        # Digest-pinned: scripts/tool-image.mjs refuses a reference without one.
+        image: ${{ needs.tool-images.outputs.postgres }} # zizmor: ignore[unpinned-images]
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: audit
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app -d audit"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+      redis:
+        # Digest-pinned: scripts/tool-image.mjs refuses a reference without one.
+        image: ${{ needs.tool-images.outputs.redis }} # zizmor: ignore[unpinned-images]
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+      mailpit:
+        # Digest-pinned: scripts/tool-image.mjs refuses a reference without one.
+        image: ${{ needs.tool-images.outputs.mailpit }} # zizmor: ignore[unpinned-images]
+        env:
+          MP_ENABLE_CHAOS: 'true'
+          MP_SMTP_DISABLE_RDNS: 'true'
+        ports:
+          - 1025:1025
+          - 8025:8025
+        options: >-
+          --health-cmd "/mailpit readyz"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter audit-api test:integration
+
+  e2e-audit:
+    name: End-to-end tests (Audit Hub panel)
+    needs: [plan, tool-images]
+    if: needs.plan.outputs.audit == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      E2E_SUITES: audit
+      # The suite's API derives `<db>_e2e` from it.
+      DATABASE_URL: postgresql://app:app@localhost:5432/audit
+      # Password recovery sends real messages; the specs read their links from
+      # this throwaway Mailpit (a missing one fails the suite in CI).
+      MAIL_TEST_SMTP_URL: smtp://localhost:1025
+      MAILPIT_TEST_URL: http://localhost:8025
+    services:
+      postgres:
+        # Digest-pinned: scripts/tool-image.mjs refuses a reference without one.
+        image: ${{ needs.tool-images.outputs.postgres }} # zizmor: ignore[unpinned-images]
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: audit
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app -d audit"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+      mailpit:
+        # Digest-pinned: scripts/tool-image.mjs refuses a reference without one.
+        image: ${{ needs.tool-images.outputs.mailpit }} # zizmor: ignore[unpinned-images]
+        env:
+          MP_SMTP_DISABLE_RDNS: 'true'
+        ports:
+          - 1025:1025
+          - 8025:8025
+        options: >-
+          --health-cmd "/mailpit readyz"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/playwright
+      # Audit Hub's API and panel the suite starts, built with what they import.
+      - run: pnpm exec turbo run build --filter=audit-api... --filter=audit-panel...
+      - run: pnpm test:e2e
+      - name: Upload the Playwright report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-audit
           path: |
             playwright-report/
             test-results/
           retention-days: 14
 
+  # ---- RESERVED: Audit Hub's connector check ----------------------------------
+  # The audit template's examples.yml (each connector installed in a project of
+  # the other templates, against an Audit Hub of its own) is being replaced by
+  # the Audit Hub work package: its connector check goes here, as a job
+  # `connectors` with `needs: plan` and
+  # `if: needs.plan.outputs.audit == 'true'` (packages/audit-* changed, or
+  # anything every app depends on), no secrets, read-only permissions, actions
+  # pinned by SHA. Until then, the connectors' own unit suites run in the unit
+  # job (packages/audit-*).
+  # prometeo:end audit
+
+  # ---- The server images --------------------------------------------------------
+
   images:
     name: Images
+    needs: plan
+    if: needs.plan.outputs.images != '[]'
     uses: ./.github/workflows/docker-images.yml
     with:
       ref: ${{ inputs.ref }}
+      images: ${{ needs.plan.outputs.images }}
       push: false

@@ -1,7 +1,8 @@
 name: CodeQL
 
-# Static analysis for security issues (SAST). Opt-in: code scanning needs a
-# public repository or GitHub Advanced Security. Enable it with the
+# Static analysis for security issues (SAST) of every app and package: one
+# javascript-typescript analysis of the whole workspace. Opt-in: code
+# scanning needs a public repository or GitHub Advanced Security. Enable it with the
 # repository variable ENABLE_CODEQL=true (SECURITY.md#static-analysis).
 on:
   push:
@@ -26,6 +27,7 @@ jobs:
     permissions:
       contents: read # the code to analyze
       security-events: write # upload the results to code scanning
+      actions: read # this run's details, which the upload reads in a private repository
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

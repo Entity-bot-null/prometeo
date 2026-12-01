@@ -1,10 +1,13 @@
 name: CI
 
-# Every pull request and every push to main runs all quality gates. Branch
-# protection (or the ruleset in .github/rulesets/main.json) requires the
-# "CI passed" check, which fails when any gate fails, and "Conventions" from
-# conventions.yml (docs/ci-cd.md#required-check). Nothing here holds a secret
-# or can build, sign, submit or publish the app.
+# Every pull request and every push to main runs the quality gates
+# (quality-gates.yml): the repository-wide ones always; those of each app
+# (apps/*) for the apps the repository holds, and on a pull request only for
+# the apps its change affects (the plan job, scripts/ci/plan.mjs); every one
+# on main. Branch protection (or the ruleset in .github/rulesets/main.json)
+# requires the "CI passed" check, which fails when any gate fails, and
+# "Conventions" from conventions.yml (docs/ci-cd.md#required-check). Nothing
+# here holds a secret or can build, sign, submit, publish or deploy anything.
 on:
   pull_request:
   push:
@@ -50,5 +53,5 @@ jobs:
         run: |
           echo "::error::At least one gate failed or was cancelled; see the jobs above."
           exit 1
-      - name: Every gate passed (skipped jobs were opt-in or not applicable)
+      - name: Every gate passed (skipped jobs were opt-in, or of an app the change does not affect)
         run: echo "CI passed"

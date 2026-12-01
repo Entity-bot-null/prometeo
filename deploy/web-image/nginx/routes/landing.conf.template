@@ -1,0 +1,28 @@
+# The landing (apps/landing): static pages, everything the other routes and
+# the server's own locations (default.conf.template) leave. Staged by
+# stage.sh when apps/landing exists.
+
+# Hashed build output: immutable, cached for a year (not on errors).
+location ^~ /_astro/ {
+    include /etc/nginx/snippets/security-headers.conf;
+    add_header Cache-Control "public, max-age=31536000, immutable";
+    try_files $uri =404;
+}
+
+# A page is a folder with its index.html (/es/); an address without its last
+# slash is redirected to it (/es to /es/); nothing else is guessed: an
+# address the site does not have answers 404 with the not-found page of its
+# language. Revalidated, so a deployment shows at once.
+location / {
+    include /etc/nginx/snippets/security-headers.conf;
+    add_header Cache-Control "no-cache" always;
+    # The landing is built once, for a placeholder origin (stage.sh): its
+    # absolute links (canonical and alternate links, the share picture, the
+    # sitemap, robots.txt) get this deployment's public origin as they are
+    # served. APP_ORIGIN is checked before nginx starts.
+    sub_filter_once off;
+    sub_filter_types text/xml application/xml text/plain;
+    sub_filter 'https://public-origin.invalid' '${APP_ORIGIN}';
+    error_page 404 $landing_not_found;
+    try_files $uri $uri/ =404;
+}

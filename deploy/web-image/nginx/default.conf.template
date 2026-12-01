@@ -1,9 +1,20 @@
-# One origin for everything public: the landing at / (static pages), the
-# app's links at /app/*, the files that let the phones claim those links at
-# /.well-known/, and the API at /api/, forwarded. ${API_UPSTREAM} and the
-# other ${...} below are substituted when the container starts (templates of
-# the official nginx image), after 18-validate-runtime-config.sh checked them;
-# nginx's own $variables are left alone.
+# The public web image (deploy/web-image): one origin for everything public.
+# This file holds what every variant of the image serves: its health and
+# release, /api forwarded to the API, and nothing under /.well-known/ but the
+# files a route below declares. The routes of each app the repository holds
+# are in routes/, staged by stage.sh when the image is built and included at
+# the end of the server block:
+#   landing (apps/landing)   the static pages at /, both languages
+#   web (apps/web)           the single-page app at /app/
+#   app-links (apps/mobile)  the files that let the phones open /app/* in the app
+#   open-in-app (apps/mobile, without apps/web)
+#                            /app/* answered with the landing's open-in-app page
+#   no-landing (without apps/landing)
+#                            / sends to the app; anything else answers 404
+# ${API_UPSTREAM} and the other ${...} are substituted when the container
+# starts (templates of the official nginx image), after
+# 18-validate-runtime-config.sh checked them; nginx's own $variables are left
+# alone.
 
 # Access log without query strings (they can carry personal data or tokens),
 # with the request id the API logs too. The app's links carry their token in
@@ -14,6 +25,7 @@ map $request_uri $request_path {
 log_format app '$remote_addr [$time_local] "$request_method $request_path" $status '
                '$body_bytes_sent $request_time "$http_user_agent" request_id=$request_id';
 
+# prometeo:begin landing
 # The landing's not-found page in the language of the address: one line per
 # language besides the default (apps/landing/src/i18n/locales.ts; the
 # repository's tests check that the two agree).
@@ -21,15 +33,26 @@ map $uri $landing_not_found {
     default /404.html;
     ~^/es/ /es/404/index.html;
 }
+# prometeo:end landing
+
+# prometeo:begin web
+# Error tracking of the web app (optional): the Sentry ingest origin, taken
+# from the DSN, is the one origin besides this one the app's CSP lets it
+# connect to. Empty DSN: nothing is added (spa-security-headers.conf).
+map "${WEB_SENTRY_DSN}" $error_tracking_origin {
+    default "";
+    "~^(?<sentry_scheme>https?)://[A-Za-z0-9]+@(?<sentry_host>[A-Za-z0-9.:-]+)/" "$sentry_scheme://$sentry_host";
+}
+# prometeo:end web
 
 server {
     listen 8080;
     server_name _;
     # API_UPSTREAM is looked up again every 10 s, not once at start: a
     # redeployed API gets a new address, and its old one may by then belong to
-    # another service, which would receive the requests (tokens included).
-    # The nameservers come from /etc/resolv.conf (Docker's or the cluster's
-    # DNS: NGINX_ENTRYPOINT_LOCAL_RESOLVERS in the Dockerfile).
+    # another service, which would receive the requests (cookies and tokens
+    # included). The nameservers come from /etc/resolv.conf (Docker's or the
+    # cluster's DNS: NGINX_ENTRYPOINT_LOCAL_RESOLVERS in the Dockerfile).
     resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
     root /usr/share/nginx/html;
     server_tokens off;
@@ -58,7 +81,7 @@ server {
     }
 
     # ^~: API paths that end like a file name (/api/files/report.pdf) are
-    # proxied too, never matched by the static-file locations below.
+    # proxied too, never matched by the static-file locations of the routes.
     location ^~ /api/ {
         # The API's probes are for the orchestrator, which reaches the API
         # directly; from outside, this server's /healthz answers. In any
@@ -73,8 +96,9 @@ server {
 
         # Through a variable, so the resolver above is used on every request.
         # Semgrep reads any proxied variable as a possible SSRF and asks for
-        # `internal`, which would close /api/ to the app: this one holds
-        # API_UPSTREAM, fixed when the container starts, never request data.
+        # `internal`, which would close /api/ to the browser and the app: this
+        # one holds API_UPSTREAM, fixed when the container starts, never
+        # request data.
         set $api_upstream "${API_UPSTREAM}";
         proxy_pass $api_upstream; # nosemgrep: generic.nginx.security.missing-internal.missing-internal -- the upstream is a start-time setting, not request data
         proxy_http_version 1.1;
@@ -116,82 +140,14 @@ server {
         return 413 '{"data":null,"message":"The request body is too large"}';
     }
 
-    # ---- The files that let the phones open /app/* links in the app ----
-
-    # Written when the container starts from the app's identity
-    # (19-app-links.sh): Apple's and Google's servers fetch them to verify the
-    # app's claim on this domain. JSON, never a redirect (both refuse one),
-    # cached briefly, so a corrected identity is picked up within minutes.
-    # Without that identity the file is missing: 404.
-    location = /.well-known/apple-app-site-association {
-        include /etc/nginx/snippets/security-headers.conf;
-        add_header Cache-Control "public, max-age=300";
-        default_type application/json;
-        alias /tmp/app-links/apple-app-site-association;
-    }
-
-    location = /.well-known/assetlinks.json {
-        include /etc/nginx/snippets/security-headers.conf;
-        add_header Cache-Control "public, max-age=300";
-        default_type application/json;
-        alias /tmp/app-links/assetlinks.json;
-    }
-
-    # Nothing else lives there.
+    # Nothing lives under /.well-known/ but the exact files a route declares
+    # (the app's link files, routes/app-links.conf): an exact location wins
+    # over this one.
     location ^~ /.well-known/ {
         include /etc/nginx/snippets/security-headers.conf;
         return 404;
     }
 
-    # ---- The app's links ----
-
-    # A phone with the app opens these in it (the files above). Anywhere else
-    # they get the open-in-app page, at the link's own address: no redirect,
-    # so the token stays in the fragment, where it never reaches a server.
-    # Kept out of search results, and revalidated.
-    location = /app {
-        include /etc/nginx/snippets/security-headers.conf;
-        add_header Cache-Control "no-cache" always;
-        add_header X-Robots-Tag "noindex" always;
-        sub_filter_once off;
-        sub_filter 'https://public-origin.invalid' '${APP_ORIGIN}';
-        try_files /open-in-app/index.html =404;
-    }
-
-    location ^~ /app/ {
-        include /etc/nginx/snippets/security-headers.conf;
-        add_header Cache-Control "no-cache" always;
-        add_header X-Robots-Tag "noindex" always;
-        sub_filter_once off;
-        sub_filter 'https://public-origin.invalid' '${APP_ORIGIN}';
-        try_files /open-in-app/index.html =404;
-    }
-
-    # ---- The landing (apps/landing): static pages, everything else ----
-
-    # Hashed build output: immutable, cached for a year (not on errors).
-    location ^~ /_astro/ {
-        include /etc/nginx/snippets/security-headers.conf;
-        add_header Cache-Control "public, max-age=31536000, immutable";
-        try_files $uri =404;
-    }
-
-    # A page is a folder with its index.html (/es/); an address without its
-    # last slash is redirected to it (/es to /es/); nothing else is guessed:
-    # an address the site does not have answers 404 with the not-found page
-    # of its language. Revalidated, so a deployment shows at once.
-    location / {
-        include /etc/nginx/snippets/security-headers.conf;
-        add_header Cache-Control "no-cache" always;
-        # The landing is built once, for a placeholder origin
-        # (apps/landing/Dockerfile): its absolute links (canonical and
-        # alternate links, the share picture, the sitemap, robots.txt) get
-        # this deployment's public origin as they are served. APP_ORIGIN is
-        # checked before nginx starts.
-        sub_filter_once off;
-        sub_filter_types text/xml application/xml text/plain;
-        sub_filter 'https://public-origin.invalid' '${APP_ORIGIN}';
-        error_page 404 $landing_not_found;
-        try_files $uri $uri/ =404;
-    }
+    # The routes of the apps this image was built with (stage.sh).
+    include /etc/nginx/conf.d/routes/*.conf;
 }

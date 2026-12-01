@@ -1,0 +1,25 @@
+# The app's links without a web app: staged by stage.sh when apps/mobile and
+# apps/landing exist and apps/web does not (with the web app, it serves
+# /app/* itself: routes/web.conf).
+#
+# A phone with the app opens these in it (routes/app-links.conf). Anywhere
+# else they get the landing's open-in-app page, at the link's own address:
+# no redirect, so the token stays in the fragment, where it never reaches a
+# server. Kept out of search results, and revalidated.
+location = /app {
+    include /etc/nginx/snippets/security-headers.conf;
+    add_header Cache-Control "no-cache" always;
+    add_header X-Robots-Tag "noindex" always;
+    sub_filter_once off;
+    sub_filter 'https://public-origin.invalid' '${APP_ORIGIN}';
+    try_files /open-in-app/index.html =404;
+}
+
+location ^~ /app/ {
+    include /etc/nginx/snippets/security-headers.conf;
+    add_header Cache-Control "no-cache" always;
+    add_header X-Robots-Tag "noindex" always;
+    sub_filter_once off;
+    sub_filter 'https://public-origin.invalid' '${APP_ORIGIN}';
+    try_files /open-in-app/index.html =404;
+}

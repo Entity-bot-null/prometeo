@@ -1,13 +1,16 @@
-# The web image (named web, as in the web template, though it is built from
-# apps/landing): the site behind nginx, one origin for everything public. The
-# landing at / and /es/, the app's links at /app/* (the phone opens them in
-# the app; anywhere else this answers them with the open-in-app page), the
-# files that let the phones claim those links at /.well-known/, and /api
-# forwarded to the API. The build context is the repository root:
-#   docker build -f apps/landing/Dockerfile -t web .
+# The public web image (published as `web`): the product's site behind
+# nginx, one origin for everything public (same-origin refresh cookie, no
+# CORS). Which apps it serves depends on which the repository holds
+# (stage.sh): the landing at / and /es/ (apps/landing), the web app at /app/
+# (apps/web), the files that let the phones open /app/* in the mobile app at
+# /.well-known/ and, without the web app, the landing's open-in-app page at
+# /app/* (apps/mobile); /api is forwarded to the API in every case. The build
+# context is the repository root:
+#   docker build -f deploy/web-image/Dockerfile -t web .
 # APP_ORIGIN (the site's public origin) is required; API_UPSTREAM (default
-# http://api:3000) is where /api goes; the app's identity for its link files
-# is optional (docs/environment.md#web-variables).
+# http://api:3000) is where /api goes; the others are optional
+# (docs/environment.md#web-variables). Audit Hub's panel has its own image
+# (apps/audit-panel/Dockerfile).
 #
 # No `# syntax=` line: BuildKit's built-in Dockerfile frontend reads this file
 # (cache mounts, COPY --chmod), so no parser image is pulled by a moving tag;
@@ -30,13 +33,14 @@ WORKDIR /repo
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm fetch
 COPY . .
+# Installs and builds whichever of apps/landing and apps/web exist, then
+# assembles the files, nginx templates, header snippets and start scripts of
+# the routes they need into /stage. WEB_IMAGE_APPS is for tests only: it
+# narrows the apps to the ones it lists (stage.sh); deployments leave it
+# empty.
+ARG WEB_IMAGE_APPS=""
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm install --offline --frozen-lockfile --filter landing
-# Built for a placeholder origin (the .invalid domain is reserved, RFC 2606):
-# nginx writes the deployment's APP_ORIGIN in its place as it serves the
-# pages (nginx/default.conf.template), so this one image serves every
-# environment.
-RUN PUBLIC_URL=https://public-origin.invalid pnpm --filter landing build
+    WEB_IMAGE_APPS="$WEB_IMAGE_APPS" sh deploy/web-image/stage.sh build /stage
 
 # Runs as an unprivileged user on port 8080.
 FROM ghcr.io/nginx/nginx-unprivileged:1.31-alpine@sha256:03df07e5931f8374d440bd62243a5ce9b24719715ef6fc4c9c626a5f1dbef417 AS runtime
@@ -44,32 +48,44 @@ FROM ghcr.io/nginx/nginx-unprivileged:1.31-alpine@sha256:03df07e5931f8374d440bd6
 # scan in CI fails on a fixable HIGH or CRITICAL advisory). The day of those
 # fixes (CI passes today's date) is part of the cache key of the upgrade: a
 # build cache would otherwise replay the first build's upgrade until the base
-# digest changes. The default keeps local builds cached.
+# digest changes. The default keeps local builds cached. nginx's sample pages
+# go too: only what stage.sh assembled is served.
 USER root
 ARG OS_UPGRADE_DATE=local
-RUN apk upgrade --no-cache
+RUN apk upgrade --no-cache \
+    && rm -rf /usr/share/nginx/html/*
 USER 101
 # The build this image holds (CI passes the commit SHA), for `docker inspect`,
-# the deployment's records and /release.json.
+# the deployment's records, /release.json and the web app's error reports.
 ARG APP_RELEASE=unversioned
 # Runtime settings (docs/environment.md#web-variables): APP_ORIGIN has no
 # default, so a deployment that forgets it stops at start with the variable's
-# name. The app's identity is empty until the project sets it: the link
-# files then answer 404, and the phones open /app/* links in the browser,
-# on the open-in-app page.
+# name.
 ENV API_UPSTREAM=http://api:3000 \
     APP_ORIGIN="" \
     NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
-    APP_RELEASE=${APP_RELEASE} \
-    APPLE_TEAM_ID="" \
+    APP_RELEASE=${APP_RELEASE}
+# prometeo:begin web
+# The web app's settings, safe as they are: error tracking stays off until
+# WEB_SENTRY_DSN is set; every page load reports its Web Vitals to the API (0
+# turns that off).
+ENV APP_ENVIRONMENT=production \
+    WEB_SENTRY_DSN="" \
+    WEB_SENTRY_SAMPLE_RATE=1 \
+    WEB_VITALS_SAMPLE_RATE=1
+# prometeo:end web
+# prometeo:begin mobile
+# The mobile app's identity is empty until the project sets it: the link
+# files then answer 404, and the phones open /app/* links in the browser.
+ENV APPLE_TEAM_ID="" \
     IOS_BUNDLE_ID="" \
     ANDROID_PACKAGE="" \
     ANDROID_SHA256_CERT_FINGERPRINTS=""
-COPY --chmod=0755 apps/landing/nginx/18-validate-runtime-config.sh /docker-entrypoint.d/18-validate-runtime-config.sh
-COPY --chmod=0755 apps/landing/nginx/19-app-links.sh /docker-entrypoint.d/19-app-links.sh
-COPY apps/landing/nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
-COPY apps/landing/nginx/default.conf.template /etc/nginx/templates/default.conf.template
-COPY --from=build /repo/apps/landing/dist /usr/share/nginx/html
+# prometeo:end mobile
+COPY --from=build --chmod=0755 /stage/entrypoint/ /docker-entrypoint.d/
+COPY --from=build /stage/snippets/ /etc/nginx/snippets/
+COPY --from=build /stage/templates/ /etc/nginx/templates/
+COPY --from=build /stage/html/ /usr/share/nginx/html/
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
     CMD wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1

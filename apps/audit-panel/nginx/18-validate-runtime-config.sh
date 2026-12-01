@@ -1,4 +1,5 @@
 #!/bin/sh
+# Audit Hub's panel image (apps/audit-panel/Dockerfile).
 # Runs before nginx renders its templates (/docker-entrypoint.d, in order:
 # after 15-local-resolvers.envsh, before 20-envsubst-on-templates.sh): the
 # runtime settings end up inside JSON and an nginx config, so each one must
@@ -38,6 +39,12 @@ matches "${WEB_SENTRY_SAMPLE_RATE:-}" '^(0(\.[0-9]+)?|1(\.0+)?)$' ||
   fail WEB_SENTRY_SAMPLE_RATE 'a number from 0 to 1'
 matches "${WEB_VITALS_SAMPLE_RATE:-}" '^(0(\.[0-9]+)?|1(\.0+)?)$' ||
   fail WEB_VITALS_SAMPLE_RATE 'a number from 0 to 1'
+# Where /api goes (the image's default: http://api:3000), into the nginx
+# string of proxy_pass: an origin, nothing after it. nginx sends a request to
+# a proxy_pass variable that carries a path to that path, not to its own, so
+# with one every /api/* call would reach the same URL.
+matches "${API_UPSTREAM:-}" '^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$' ||
+  fail API_UPSTREAM 'where /api goes, such as http://api:3000: a scheme, a host and an optional port; no path, no trailing slash'
 # From /etc/resolv.conf (15-local-resolvers.envsh): nginx looks API_UPSTREAM up
 # again through it (default.conf.template).
 [ -n "${NGINX_LOCAL_RESOLVERS:-}" ] ||

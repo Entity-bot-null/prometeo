@@ -1,17 +1,19 @@
-// The web image for the browser suite (e2e/playwright.config.ts starts it, and
-// stops it with the suite): built from apps/landing/Dockerfile for the
-// release, then run on the port and with the app identity the suite passes in
-// its environment (e2e/support/web-image.ts), and an API upstream that answers
-// nothing (the suite checks the pages, the links and their files, not the
-// API). Needs Docker. With TOOL_IMAGE_MIRROR set (CI), the base images come
-// from that mirror, by the same digests, as in
+// The public web image for the browser suite of the mobile app's links
+// (e2e/playwright.config.ts starts it, and stops it with the suite): built
+// from deploy/web-image/Dockerfile for the release and the apps the suite
+// passes (WEB_IMAGE_APPS, the image's build argument: the image another
+// profile gets), then run on the port and with the app identity the suite
+// passes in its environment (e2e/support/web-image.ts), and an API upstream
+// that answers nothing (the suite checks the pages, the links and their
+// files, not the API). Needs Docker. With TOOL_IMAGE_MIRROR set (CI), the
+// base images come from that mirror, by the same digests, as in
 // .github/workflows/docker-images.yml.
 //
-//   WEB_IMAGE_PORT=8091 WEB_IMAGE_RELEASE=e2e APPLE_TEAM_ID=… … node scripts/e2e-web-image.mjs
+//   WEB_IMAGE_PORT=8092 WEB_IMAGE_RELEASE=e2e WEB_IMAGE_APPS='landing mobile' APPLE_TEAM_ID=… … node scripts/e2e-web-image.mjs
 import { spawn, spawnSync } from 'node:child_process';
 
-const IMAGE = 'template-app-web:e2e';
-const CONTAINER = 'template-app-web-e2e';
+const IMAGE = 'prometeo-web:e2e';
+const CONTAINER = 'prometeo-web-e2e';
 const IDENTITY = [
   'APPLE_TEAM_ID',
   'IOS_BUNDLE_ID',
@@ -21,6 +23,8 @@ const IDENTITY = [
 
 const port = process.env.WEB_IMAGE_PORT;
 const release = process.env.WEB_IMAGE_RELEASE;
+// Empty: every app the repository holds, as a deployment builds it.
+const apps = process.env.WEB_IMAGE_APPS ?? '';
 if (port === undefined || !/^\d+$/.test(port) || release === undefined) {
   console.error(
     'WEB_IMAGE_PORT or WEB_IMAGE_RELEASE is not set: run this through `pnpm test:e2e`.',
@@ -29,7 +33,7 @@ if (port === undefined || !/^\d+$/.test(port) || release === undefined) {
 }
 
 const root = new URL('..', import.meta.url);
-const dockerfile = 'apps/landing/Dockerfile';
+const dockerfile = 'deploy/web-image/Dockerfile';
 const mirrored = process.env.TOOL_IMAGE_MIRROR
   ? spawnSync(process.execPath, ['scripts/tool-image.mjs', '--build-contexts', dockerfile], {
       cwd: root,
@@ -46,6 +50,8 @@ const build = spawnSync(
     ...mirrored,
     '--build-arg',
     `APP_RELEASE=${release}`,
+    '--build-arg',
+    `WEB_IMAGE_APPS=${apps}`,
     '-f',
     dockerfile,
     '-t',

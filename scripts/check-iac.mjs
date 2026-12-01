@@ -91,7 +91,7 @@ const PLATFORMS = [
     deployment: 'deploy/vps',
     dbInit: repositoryPath('deploy/vps/db-init.sh'),
     historyMigration: repositoryPath(
-      'apps/api/prisma/migrations/20261022180000_keep_migration_history_to_its_owner/migration.sql',
+      'apps/api/prisma/migrations/20261201000000_identity_baseline/migration.sql',
     ),
     rolesCheck: '',
   },

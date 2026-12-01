@@ -13,6 +13,7 @@ export type AuthStatus = 'loading' | 'anonymous' | 'authenticated';
 export type AuthState =
   | { status: 'loading'; user: null }
   // signedOut: the user signed out on this page; 'failed' when the server
-  // could not be reached to end the session (the sign-in page offers a retry).
-  | { status: 'anonymous'; user: null; signedOut?: 'done' | 'failed' }
+  // could not be reached to end the session (the sign-in page offers a retry);
+  // 'deleted' when the account was deleted from this page.
+  | { status: 'anonymous'; user: null; signedOut?: 'done' | 'failed' | 'deleted' }
   | { status: 'authenticated'; user: AuthUser };

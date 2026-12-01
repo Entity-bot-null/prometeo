@@ -17,7 +17,9 @@ import { MailOutboxService } from '../infrastructure/mail/mail-outbox.service.js
 import type { EmailChangeRequestPayload } from '../infrastructure/mail/templates/email-change-confirmation.template.js';
 import type { EmailChangedPayload } from '../infrastructure/mail/templates/email-changed.template.js';
 import type { PasswordChangedPayload } from '../infrastructure/mail/templates/password-changed.template.js';
+// prometeo:begin mobile
 import { PushOutboxService } from '../infrastructure/push/push-outbox.service.js';
+// prometeo:end mobile
 import { Prisma } from '../prisma/generated/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { onceMoreOnWriteConflict } from '../prisma/write-conflicts.js';
@@ -49,7 +51,9 @@ export class EmailChangeService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly mail: MailOutboxService,
+    // prometeo:begin mobile
     private readonly push: PushOutboxService,
+    // prometeo:end mobile
   ) {}
 
   /** A change can be confirmed: email is configured. */
@@ -223,7 +227,9 @@ export class EmailChangeService {
             userId: current.id,
             payload,
           });
+          // prometeo:begin mobile
           await this.push.enqueue(tx, { kind: 'password_changed', userId: current.id });
+          // prometeo:end mobile
           return superseded;
         }, ACCOUNT_TRANSACTION),
       );
@@ -232,7 +238,9 @@ export class EmailChangeService {
     }
     this.mail.recordExpired('email_changed', dropped.unclaimed);
     this.mail.notifyQueued();
+    // prometeo:begin mobile
     this.push.notifyQueued();
+    // prometeo:end mobile
     this.logger.log(`Change of email of user ${owner.userId} undone: every session ended`);
   }
 

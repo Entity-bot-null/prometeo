@@ -10,7 +10,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { hashAccountToken } from '../auth/account-tokens.js';
 import { checkPassword, hashPassword } from '../auth/password.js';
 import type { MailOutboxService } from '../infrastructure/mail/mail-outbox.service.js';
+// prometeo:begin mobile
 import type { PushOutboxService } from '../infrastructure/push/push-outbox.service.js';
+// prometeo:end mobile
 import { Prisma } from '../prisma/generated/client.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
@@ -124,13 +126,26 @@ async function setup({
     recordExpired: vi.fn(),
     notifyQueued: vi.fn(),
   };
+  // prometeo:begin mobile
   const push = { enqueue: vi.fn(() => Promise.resolve(1)), notifyQueued: vi.fn() };
+  // prometeo:end mobile
   const service = new EmailChangeService(
     prisma as unknown as PrismaService,
     mail as unknown as MailOutboxService,
+    // prometeo:begin mobile
     push as unknown as PushOutboxService,
+    // prometeo:end mobile
   );
-  return { service, prisma, tx, mail, push, calls };
+  return {
+    service,
+    prisma,
+    tx,
+    mail,
+    calls,
+    // prometeo:begin mobile
+    push,
+    // prometeo:end mobile
+  };
 }
 
 beforeEach(() => {
@@ -305,7 +320,7 @@ describe('EmailChangeService.revert', () => {
   const taken = { ...ACCOUNT, email: 'thief@example.test', securityVersion: 7 };
 
   it('puts the previous address back with a new password, whatever happened since, ending every session', async () => {
-    const { service, tx, mail, push, calls } = await setup({
+    const fixture = await setup({
       user: taken,
       tokenRow: revertRow,
       lockedRows: [
@@ -319,6 +334,7 @@ describe('EmailChangeService.revert', () => {
         },
       ],
     });
+    const { service, tx, mail, calls } = fixture;
     await service.revert(TOKEN, GOOD, NOW);
     expect(calls).toEqual([
       'lock account',
@@ -361,8 +377,14 @@ describe('EmailChangeService.revert', () => {
       userId: 'u1',
       payload: { changedAt: new Date(NOW).toISOString(), via: 'reset' },
     });
-    expect(push.enqueue).toHaveBeenCalledWith(tx, { kind: 'password_changed', userId: 'u1' });
-    expect(push.notifyQueued).toHaveBeenCalledOnce();
+    // prometeo:begin mobile
+    // The same notice on every device of the account, in the same transaction.
+    expect(fixture.push.enqueue).toHaveBeenCalledWith(tx, {
+      kind: 'password_changed',
+      userId: 'u1',
+    });
+    expect(fixture.push.notifyQueued).toHaveBeenCalledOnce();
+    // prometeo:end mobile
   });
 
   it('refuses a weak password before taking the link, judged against the restored address', async () => {

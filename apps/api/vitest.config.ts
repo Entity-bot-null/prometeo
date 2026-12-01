@@ -27,16 +27,17 @@ export default defineConfig({
         'src/**/*.controller.ts',
         'src/**/*.module.ts',
         // Process entry points: exercised by the integration and E2E suites
-        // (the mail and push CLIs by hand, docs/manual.md#53-email and #59;
-        // what they call, the outboxes and their stores, by
-        // mail-outbox.int.spec.ts and push-outbox.int.spec.ts).
+        // (the CLIs by hand, docs/manual.md#53-email; what they call, the
+        // outboxes and their stores, by their *.int.spec.ts).
         'src/main.ts',
         'src/server.ts',
         'src/openapi/export.ts',
         'src/seed/run.ts',
         'src/users/create-user.cli.ts',
         'src/infrastructure/mail/mail.cli.ts',
+        // prometeo:begin mobile
         'src/infrastructure/push/push.cli.ts',
+        // prometeo:end mobile
       ],
       reporter: ['text-summary', 'html', 'lcov', 'json-summary'],
       // Ratchet: the unit coverage measured when the template was built,

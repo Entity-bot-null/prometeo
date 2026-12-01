@@ -15,7 +15,9 @@ import {
   fieldErrorSchema,
   schemaComponents,
 } from '../common/openapi/zod-schema.js';
+// prometeo:begin mobile
 import { APP_VERSION_EXEMPT_PREFIXES } from '../common/http/app-version.middleware.js';
+// prometeo:end mobile
 
 const { version } = createRequire(import.meta.url)('../../package.json') as { version: string };
 
@@ -32,6 +34,19 @@ const UUID_PARAM = /^(id|[a-z][A-Za-z]*Id)$/;
 // Routes exempt from rate limiting (@SkipThrottle) never answer 429.
 const UNTHROTTLED_PREFIXES = ['/api/health/'];
 
+// What the document says about the API as a whole, a sentence per client the
+// project keeps: each has its own session routes
+// (docs/adr/0014-one-api-for-browser-and-mobile-sessions.md).
+const DESCRIPTION = [
+  'REST API under /api. Every response body is { data, message }; errors carry data: null, and a 400 that names its fields lists them in errors. Authenticated routes take the access token of a session as a bearer token.',
+  // prometeo:begin web
+  'The web app signs in with POST /api/auth/sign-in and renews with POST /api/auth/refresh, the refresh token an httpOnly cookie that no body carries.',
+  // prometeo:end web
+  // prometeo:begin mobile
+  'The mobile app uses the routes under /api/mobile, which refuse browsers, with the refresh token in the bodies. It sends X-App-Platform (ios, android) and X-App-Version with every request: below the oldest version the API serves, it answers 426.',
+  // prometeo:end mobile
+];
+
 // Builds the document from the running Nest app: routes and parameters from
 // the controllers, bodies and payloads from the Zod schemas through @ZodBody,
 // @ZodQuery and @ApiData. The export script, the drift spec and the dev
@@ -40,9 +55,7 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
   const config = new DocumentBuilder()
     .setTitle('API')
     .setVersion(version)
-    .setDescription(
-      'REST API under /api for the web app and the mobile app. Every response body is { data, message }; errors carry data: null, and a 400 that names its fields lists them in errors. Authenticated routes take the access token of a session as a bearer token. Each client has its own session routes (docs/adr/0014-one-api-for-browser-and-mobile-sessions.md): the web app signs in with POST /api/auth/sign-in and renews with POST /api/auth/refresh, the refresh token an httpOnly cookie that no body carries; the mobile app uses the routes under /api/mobile, which refuse browsers, the refresh token in the bodies. The mobile app sends X-App-Platform (ios, android) and X-App-Version with every request: below the oldest version the API serves, it answers 426.',
-    )
+    .setDescription(DESCRIPTION.join(' '))
     .addBearerAuth()
     .build();
   const document = SwaggerModule.createDocument(app, config);
@@ -88,11 +101,16 @@ function referencedComponents(
 
 const HTTP_METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'] as const;
 
-// Facts no single controller owns: UUID path parameters, the global rate
-// limiter and the minimum app version.
+// Facts no single controller owns: UUID path parameters and the global rate
+// limiter.
+// prometeo:begin mobile
+// Also the mobile app's minimum version (426).
+// prometeo:end mobile
 function annotateOperations(document: OpenAPIObject): void {
   const rateLimited = errorResponse(429);
+  // prometeo:begin mobile
   const upgradeRequired = errorResponse(426);
+  // prometeo:end mobile
   for (const [path, item] of Object.entries(document.paths)) {
     for (const method of HTTP_METHODS) {
       const operation = item[method];
@@ -105,9 +123,11 @@ function annotateOperations(document: OpenAPIObject): void {
       if (!UNTHROTTLED_PREFIXES.some((prefix) => path.startsWith(prefix))) {
         operation.responses[String(rateLimited.status)] = response(rateLimited);
       }
+      // prometeo:begin mobile
       if (!APP_VERSION_EXEMPT_PREFIXES.some((prefix) => path.startsWith(prefix))) {
         operation.responses[String(upgradeRequired.status)] = response(upgradeRequired);
       }
+      // prometeo:end mobile
     }
   }
 }

@@ -3,6 +3,18 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestApp, type TestApp } from '../../test/app.js';
 import { envelopeOf } from '../../test/http.js';
 
+/** What readiness checks on a fresh test app: email and push are off, Redis unset. */
+function checksWith() {
+  return {
+    database: 'ok',
+    redis: 'disabled',
+    mail: 'disabled',
+    // prometeo:begin mobile
+    push: 'disabled',
+    // prometeo:end mobile
+  };
+}
+
 describe('Health probes (integration)', () => {
   let t: TestApp;
 
@@ -26,7 +38,7 @@ describe('Health probes (integration)', () => {
     const res = await request(t.server).get('/api/health/ready').expect(200);
     expect(envelopeOf(res).data).toEqual({
       status: 'ok',
-      checks: { database: 'ok', redis: 'disabled', mail: 'disabled', push: 'disabled' },
+      checks: checksWith(),
     });
   });
 

@@ -1,5 +1,8 @@
-// The product's name on the public site: the one place to rename it, the same
-// as the app's (apps/mobile/app.config.ts, APP.name). REQUIERE CONFIGURACIÓN.
+// The product's name on the public site: the one place to rename it.
+// REQUIERE CONFIGURACIÓN.
+// prometeo:begin mobile
+// The same as the app's (apps/mobile/app.config.ts, APP.name).
+// prometeo:end mobile
 export const SITE_NAME = 'Template App';
 
 // Where people write about their data: deletion requests from the web

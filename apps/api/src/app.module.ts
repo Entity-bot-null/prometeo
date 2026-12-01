@@ -12,7 +12,9 @@ import { HealthModule } from './health/health.module.js';
 import { CacheModule } from './infrastructure/cache/cache.module.js';
 import { CoordinationModule } from './infrastructure/coordination/coordination.module.js';
 import { MailModule } from './infrastructure/mail/mail.module.js';
+// prometeo:begin mobile
 import { PushModule } from './infrastructure/push/push.module.js';
+// prometeo:end mobile
 import { RateLimitModule } from './infrastructure/rate-limit/rate-limit.module.js';
 import {
   RATE_LIMIT_STORE,
@@ -60,9 +62,11 @@ import { UsersModule } from './users/users.module.js';
     // order of these imports, so the mail worker stops (finishing the message
     // it is sending) before the database pool closes.
     MailModule,
+    // prometeo:begin mobile
     // Push notifications (docs/architecture.md#push-notifications); off
     // without PUSH_ENABLED. After PrismaModule for the same reason.
     PushModule,
+    // prometeo:end mobile
     AuthModule,
     AccountModule,
     InvitationsModule,

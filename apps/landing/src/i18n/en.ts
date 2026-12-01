@@ -4,7 +4,7 @@ import type { Messages } from './messages';
 export const en = {
   languageName: 'English',
   skipToContent: 'Skip to content',
-  shareImageAlt: `${SITE_NAME}, beside a phone showing the list of items of the app.`,
+  shareImageAlt: `${SITE_NAME}, beside a phone showing the home screen of the app.`,
   header: {
     navigation: 'Main',
     getApp: 'Get the app',
@@ -17,7 +17,7 @@ export const en = {
     lead: 'A mobile app with accounts, secure sessions and its own API, ready for the App Store and Google Play from the first release.',
     action: 'Get the app',
     phone:
-      'The app on a phone: the list of items, with a search field, a button to add one and the first items.',
+      'The app on a phone: its home screen greets the member who signed in, with a button to the account and its settings.',
   },
   capabilities: {
     heading: 'What it does',
@@ -178,9 +178,10 @@ export const en = {
   },
   deleteAccount: {
     title: 'Delete your account',
-    description: `How to delete your ${SITE_NAME} account and everything in it, from the app or by email.`,
+    description: `How to delete your ${SITE_NAME} account and everything in it, by yourself or by email.`,
     heading: 'Delete your account',
     lead: 'You can delete your account at any time. It is deleted for good, with everything you created in it.',
+    // prometeo:begin mobile
     inApp: {
       heading: 'From the app',
       steps: [
@@ -189,9 +190,20 @@ export const en = {
         'Enter your password and confirm. Your account is deleted at once, and every device signed in to it is signed out.',
       ],
     },
+    // prometeo:end mobile
+    // prometeo:begin web
+    onWeb: {
+      heading: 'On the web',
+      steps: [
+        `Open ${SITE_NAME} on the web and sign in.`,
+        'Go to Account, then Delete your account.',
+        'Enter your password and confirm. Your account is deleted at once, and every device signed in to it is signed out.',
+      ],
+    },
+    // prometeo:end web
     byEmail: {
-      heading: 'Without the app',
-      body: `If you cannot use the app, write to ${PRIVACY_EMAIL} from the address of your account. We reply to confirm that the request is yours, then delete the account.`,
+      heading: 'By email',
+      body: `If you cannot sign in, write to ${PRIVACY_EMAIL} from the address of your account. We reply to confirm that the request is yours, then delete the account.`,
       subject: 'Delete my account',
     },
     deleted: {

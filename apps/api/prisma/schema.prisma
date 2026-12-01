@@ -40,8 +40,10 @@ model User {
   mailMessages    MailMessage[]
   accountTokens   AccountToken[]
   invitationsSent Invitation[]
+  // prometeo:begin mobile
   devices         Device[]
   pushMessages    PushMessage[]
+  // prometeo:end mobile
 
   @@map("users")
 }
@@ -59,29 +61,29 @@ enum SessionClient {
 // every rotation adds the successor to it. Only the token's SHA-256 is stored,
 // so a leaked table cannot be replayed.
 model Session {
-  id              String    @id @default(uuid(7)) @db.Uuid
-  userId          String    @map("user_id") @db.Uuid
+  id              String        @id @default(uuid(7)) @db.Uuid
+  userId          String        @map("user_id") @db.Uuid
   // Set at sign-in, kept by every rotation: a token presented by the other
   // client (a browser's in a body, the app's in a cookie) ends its family.
   client          SessionClient
   // Every token descended from one sign-in. A replayed rotated token (theft)
   // and a logout revoke the whole family.
-  familyId        String    @map("family_id") @db.Uuid
+  familyId        String        @map("family_id") @db.Uuid
   // Absolute end of the family: rotations slide expiresAt, never past this.
-  familyExpiresAt DateTime  @map("family_expires_at") @db.Timestamptz(3)
-  tokenHash       String    @unique @map("token_hash")
-  expiresAt       DateTime  @map("expires_at") @db.Timestamptz(3)
-  revokedAt       DateTime? @map("revoked_at") @db.Timestamptz(3)
+  familyExpiresAt DateTime      @map("family_expires_at") @db.Timestamptz(3)
+  tokenHash       String        @unique @map("token_hash")
+  expiresAt       DateTime      @map("expires_at") @db.Timestamptz(3)
+  revokedAt       DateTime?     @map("revoked_at") @db.Timestamptz(3)
   // True when revokedAt came from a rotation (a successor exists): only those
   // rows get the reuse window; logout and theft revocations do not.
-  rotated         Boolean   @default(false)
+  rotated         Boolean       @default(false)
   // The session this one's rotation started. A renewal retried within the
   // reuse window (its answer was lost) replaces it, since it was never used.
-  replacedById    String?   @unique @map("replaced_by_id") @db.Uuid
+  replacedById    String?       @unique @map("replaced_by_id") @db.Uuid
   // A successor replaced by such a retry: presenting it later means a second
   // holder of the token, and ends the family like any reuse.
-  superseded      Boolean   @default(false)
-  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  superseded      Boolean       @default(false)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
 
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   replacedBy Session? @relation("SessionRotation", fields: [replacedById], references: [id], onDelete: SetNull)
@@ -302,6 +304,7 @@ model Invitation {
   @@map("invitations")
 }
 
+// prometeo:begin mobile
 // The platforms the app runs on (the X-App-Platform header).
 enum DevicePlatform {
   ios
@@ -412,3 +415,5 @@ model PushMessage {
   @@index([deviceId])
   @@map("push_messages")
 }
+
+// prometeo:end mobile

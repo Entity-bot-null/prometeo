@@ -24,6 +24,7 @@ export const AuthUserSchema = z
   .meta({ id: 'SessionUser' });
 export type AuthUser = z.infer<typeof AuthUserSchema>;
 
+// prometeo:begin mobile
 // A session as the mobile app receives it (POST /api/mobile/auth/sign-in...):
 // the access token for the Authorization header, the refresh token it keeps
 // in the device's secure storage (sent back once, at the next renewal: each
@@ -40,6 +41,8 @@ export const MobileSessionSchema = z
   .meta({ id: 'Session' });
 export type MobileSession = z.infer<typeof MobileSessionSchema>;
 
+// prometeo:end mobile
+// prometeo:begin web
 // A session as a browser receives it (POST /api/auth/sign-in...): the refresh
 // token never appears in its body, it travels as an httpOnly cookie
 // (docs/adr/0014-one-api-for-browser-and-mobile-sessions.md).
@@ -58,6 +61,8 @@ export const BrowserSessionSchema = z
   .meta({ id: 'BrowserSession' });
 export type BrowserSession = z.infer<typeof BrowserSessionSchema>;
 
+// prometeo:end web
+// prometeo:begin mobile
 // A refresh token is 32 random bytes in base64url: anything else is refused
 // before any lookup.
 export const REFRESH_TOKEN = z
@@ -72,6 +77,8 @@ export type RefreshDto = z.infer<typeof RefreshSchema>;
 export const LogoutSchema = z.object({ refreshToken: REFRESH_TOKEN });
 export type LogoutDto = z.infer<typeof LogoutSchema>;
 
+// prometeo:end mobile
+// prometeo:begin web
 // A browser's logout, which may name the sessions it ends (one the browser
 // started and discarded after a sign-out it raced, a retried sign-out): the
 // refresh cookie's session ends only when it is one of them, so a session
@@ -83,6 +90,7 @@ export const BrowserLogoutSchema = z.object({
 });
 export type BrowserLogoutDto = z.infer<typeof BrowserLogoutSchema>;
 
+// prometeo:end web
 // The claims of the access token: the signer builds exactly this and the
 // guard accepts exactly this, so a new claim changes both at once. sv is the
 // user's securityVersion when the token was minted: once it moves on (a new

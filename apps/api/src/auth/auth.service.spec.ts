@@ -33,7 +33,10 @@ function setup(found: (typeof USER & { passwordHash: string }) | null) {
   const sessions = {
     create: vi.fn().mockResolvedValue(REFRESH),
     rotate: vi.fn().mockResolvedValue({ user: USER, session: { ...REFRESH, securityVersion: 5 } }),
-    retire: vi.fn().mockResolvedValue({ retired: true }),
+    retire: vi.fn().mockResolvedValue(undefined),
+    // prometeo:begin web
+    retireNamed: vi.fn().mockResolvedValue({ retired: true }),
+    // prometeo:end web
   };
   const prisma = { user: { findUnique } } as unknown as PrismaService;
   const service = new AuthService(prisma, jwt, sessions as unknown as SessionsService);
@@ -53,7 +56,9 @@ describe('AuthService at boot', () => {
 describe('AuthService', () => {
   it('signs in: a session row for the client, an access token carrying id, role, version and client', async () => {
     const { service, sessions } = setup({ ...USER, passwordHash });
-    const { session, refresh } = await service.signIn(USER.email, 'right password', 'mobile');
+    const { session, refresh } = await service.signIn(USER.email, 'right password', {
+      client: 'mobile',
+    });
 
     // With the hash it verified, re-checked under the user lock.
     expect(sessions.create).toHaveBeenCalledWith(USER.id, passwordHash, 'mobile');
@@ -79,22 +84,21 @@ describe('AuthService', () => {
 
   it('starts a family of its own at every sign-in of the app, leaving the others alone', async () => {
     const { service, sessions } = setup({ ...USER, passwordHash });
-    await service.signIn(USER.email, 'right password', 'mobile');
-    await service.signIn(USER.email, 'right password', 'mobile');
+    await service.signIn(USER.email, 'right password', { client: 'mobile' });
+    await service.signIn(USER.email, 'right password', { client: 'mobile' });
     // A device that had a session logs it out itself (the app does, at sign-out).
     expect(sessions.create).toHaveBeenCalledTimes(2);
     expect(sessions.retire).not.toHaveBeenCalled();
   });
 
+  // prometeo:begin web
   it("ends the session a browser's cookie held before the one it starts", async () => {
     const { service, sessions } = setup({ ...USER, passwordHash });
     sessions.create.mockResolvedValueOnce({ ...REFRESH, client: 'browser' });
-    const { session } = await service.signIn(
-      USER.email,
-      'right password',
-      'browser',
-      'previous-token',
-    );
+    const { session } = await service.signIn(USER.email, 'right password', {
+      client: 'browser',
+      previousToken: 'previous-token',
+    });
     expect(sessions.retire).toHaveBeenCalledWith('previous-token', 'browser', 'sign-in');
     expect(sessions.retire.mock.invocationCallOrder[0]).toBeLessThan(
       sessions.create.mock.invocationCallOrder[0] ?? 0,
@@ -102,17 +106,22 @@ describe('AuthService', () => {
     await expect(jwt.verifyAsync(session.accessToken)).resolves.toMatchObject({ cl: 'browser' });
   });
 
+  // prometeo:end web
   it('looks the email up trimmed and lowercased', async () => {
     const { service, findUnique } = setup({ ...USER, passwordHash });
-    await service.signIn('  User@Example.COM ', 'right password', 'mobile');
+    await service.signIn('  User@Example.COM ', 'right password', { client: 'mobile' });
     expect(findUnique).toHaveBeenCalledWith(
       expect.objectContaining({ where: { email: 'user@example.com' } }),
     );
   });
 
   it('gives one answer for a wrong password and an unknown email', async () => {
-    const wrong = setup({ ...USER, passwordHash }).service.signIn(USER.email, 'wrong', 'mobile');
-    const unknown = setup(null).service.signIn('nobody@example.com', 'whatever', 'browser');
+    const wrong = setup({ ...USER, passwordHash }).service.signIn(USER.email, 'wrong', {
+      client: 'mobile',
+    });
+    const unknown = setup(null).service.signIn('nobody@example.com', 'whatever', {
+      client: 'browser',
+    });
     // Both handlers attached at once: either may reject first.
     await Promise.all([
       expect(wrong).rejects.toThrow(new UnauthorizedException('Invalid email or password')),
@@ -122,7 +131,7 @@ describe('AuthService', () => {
 
   it('touches no session when the credentials are wrong', async () => {
     const { service, sessions } = setup({ ...USER, passwordHash });
-    await expect(service.signIn(USER.email, 'wrong', 'browser', 'previous')).rejects.toThrow(
+    await expect(service.signIn(USER.email, 'wrong', { client: 'mobile' })).rejects.toThrow(
       UnauthorizedException,
     );
     expect(sessions.create).not.toHaveBeenCalled();
@@ -144,9 +153,21 @@ describe('AuthService', () => {
 
   it('logs out by retiring the session family', async () => {
     const { service, sessions } = setup(null);
-    await expect(service.logout('a-token', 'mobile')).resolves.toEqual({ retired: true });
-    expect(sessions.retire).toHaveBeenCalledWith('a-token', 'mobile', 'logout', undefined);
-    await service.logout('a-token', 'browser', [FAMILY]);
-    expect(sessions.retire).toHaveBeenLastCalledWith('a-token', 'browser', 'logout', [FAMILY]);
+    await expect(service.logout('a-token', 'mobile')).resolves.toBeUndefined();
+    expect(sessions.retire).toHaveBeenCalledWith('a-token', 'mobile', 'logout');
   });
+  // prometeo:begin web
+
+  it("logs a browser out of the sessions it names only, and touches none when it has no cookie's token", async () => {
+    const { service, sessions } = setup(null);
+    sessions.retireNamed.mockResolvedValueOnce({ retired: false, liveUntil: REFRESH.expiresAt });
+    await expect(service.logoutNamed('a-token', [FAMILY])).resolves.toEqual({
+      retired: false,
+      liveUntil: REFRESH.expiresAt,
+    });
+    expect(sessions.retireNamed).toHaveBeenCalledWith('a-token', [FAMILY]);
+    await service.retirePrevious({ client: 'browser' });
+    expect(sessions.retire).not.toHaveBeenCalled();
+  });
+  // prometeo:end web
 });

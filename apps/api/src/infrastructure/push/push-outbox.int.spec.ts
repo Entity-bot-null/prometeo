@@ -4,7 +4,7 @@ import { Logger } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestApp, resetDatabase, type TestApp } from '../../../test/app.js';
-import { asUser, seedUser, signIn } from '../../../test/auth.js';
+import { asUser, seedUser, signInMobile as signIn } from '../../../test/auth.js';
 import { PUSH_MAX_ATTEMPTS, PUSH_OPTIONS } from './push.constants.js';
 import type { ExpoPushMessage, PushOptions } from './push.types.js';
 import { PushWorker } from './push-worker.service.js';
@@ -124,7 +124,7 @@ describe('Push outbox (integration)', () => {
   async function registerDevice(installationId: string, pushToken: string) {
     await request(t.server)
       .put(`/api/mobile/devices/${installationId}`)
-      .set(asUser(t.app, ada.id))
+      .set(asUser(t.app, ada.id, 'member', 0, 'mobile'))
       .send({ pushToken, platform: 'android' })
       .expect(204);
     return t.prisma.device.findUniqueOrThrow({ where: { installationId } });
@@ -210,7 +210,7 @@ describe('Push outbox (integration)', () => {
     const grace = await seedUser(t.prisma, { email: 'grace@example.com' });
     await request(t.server)
       .put('/api/mobile/devices/0190b6a1-0000-4000-8000-0000000000d1')
-      .set(asUser(t.app, grace.id))
+      .set(asUser(t.app, grace.id, 'member', 0, 'mobile'))
       .send({ pushToken: 'ExponentPushToken[shared-phone]', platform: 'android' })
       .expect(204);
 

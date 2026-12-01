@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestApp, resetDatabase, type TestApp } from '../../test/app.js';
-import { bearer, seedUser, signIn, TEST_PASSWORD } from '../../test/auth.js';
+import { anyClient, bearer, seedUser, signIn, TEST_PASSWORD } from '../../test/auth.js';
 import { envelopeOf } from '../../test/http.js';
 import { clientWithDefaultIsolation } from '../../test/isolation.js';
 import {
@@ -19,7 +19,9 @@ import { MailOutboxService } from '../infrastructure/mail/mail-outbox.service.js
 import { MailWorker } from '../infrastructure/mail/mail-worker.service.js';
 import { MAIL_OPTIONS } from '../infrastructure/mail/mail.constants.js';
 import type { MailOptions } from '../infrastructure/mail/mail.types.js';
+// prometeo:begin mobile
 import { PushOutboxService } from '../infrastructure/push/push-outbox.service.js';
+// prometeo:end mobile
 import { PasswordResetService } from './password-reset.service.js';
 
 // "Forgot your password?" end to end against PostgreSQL and Mailpit: the link
@@ -96,12 +98,9 @@ describe.skipIf(skipWithoutMailpit)('password reset (PostgreSQL + Mailpit)', () 
 
     // The access token issued before is refused at once, not in 15 minutes.
     await request(t.server).get('/api/users/me').set(bearer(before.accessToken)).expect(401);
+    await before.refresh().expect(401);
     await request(t.server)
-      .post('/api/mobile/auth/refresh')
-      .send({ refreshToken: before.refreshToken })
-      .expect(401);
-    await request(t.server)
-      .post('/api/mobile/auth/sign-in')
+      .post(anyClient().paths.signIn)
       .send({ email: ada.email, password: TEST_PASSWORD })
       .expect(401);
     await signIn(t.server, ada.email, NEW_PASSWORD);
@@ -201,8 +200,11 @@ describe.skipIf(skipWithoutMailpit)('password reset (PostgreSQL + Mailpit)', () 
     try {
       const resets = new PasswordResetService(
         strict,
+        // The outboxes of the application's own service.
         t.app.get(MailOutboxService),
+        // prometeo:begin mobile
         t.app.get(PushOutboxService),
+        // prometeo:end mobile
       );
       const counts: number[] = [];
       for (let round = 0; round < 3; round += 1) {

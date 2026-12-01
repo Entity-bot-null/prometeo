@@ -11,7 +11,7 @@ import {
   totpAt,
 } from './support/session.js';
 
-// The development accounts created by the API seed (apps/api/src/seed/seed.ts),
+// The development accounts created by the API seed (apps/audit-api/src/seed/seed.ts),
 // with its second factor; the tests that need no seeded data use their own.
 // The suite runs the API in production mode: the refresh cookie has the
 // __Host- prefix, which sibling subdomains cannot forge.

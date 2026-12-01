@@ -3,13 +3,13 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
 
-// Signing in as a person does (docs/adr/0012): the password, then a code from
+// Signing in as a person does (docs/audit/adr/0012): the password, then a code from
 // the account's authenticator app, computed here from its secret (RFC 6238,
 // written out instead of the API's library: an independent check of it). An
 // account without a second factor sets one up on its first sign-in, reading
 // the key the page shows; the recovery codes are kept by ticking the box.
 
-/** The seed's second factor (apps/api/src/seed/seed.ts): development accounts only. */
+/** The seed's second factor (apps/audit-api/src/seed/seed.ts): development accounts only. */
 export const SEED_TOTP_SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'; // nosemgrep: generic.secrets.security.detected-generic-secret.detected-generic-secret -- the seed's public development key
 
 // The development accounts created by the API seed, with their second factor.

@@ -2,13 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { expect, test } from './support/fixtures.js';
 import { deleteMessagesTo, waitForMessage, withoutMailpit } from './support/mailpit.js';
 // ADMIN: the development administrator created by the API seed.
+import { tokenLink } from './support/servers.js';
 import { ADMIN, setUpSecondFactor, signIn } from './support/session.js';
 
 // Invitations in a real browser, with the real message (Mailpit): an
 // administrator invites, the person accepts with their own name and password.
 
 const PASSWORD = 'quiet orchard compass 42';
-const ACCEPT_LINK = /http:\/\/localhost:4273\/accept-invitation#token=[A-Za-z0-9_-]{43}/;
+const ACCEPT_LINK = tokenLink('/accept-invitation');
 const addresses: string[] = [];
 
 test.afterEach(async () => {

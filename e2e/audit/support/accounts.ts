@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { API_DIR, e2eDatabaseUrl } from '../../apps/api/scripts/e2e-env.mjs';
+import { API_DIR, e2eDatabaseUrl } from '../../../apps/audit-api/scripts/e2e-env.mjs';
 
 export interface Account {
   email: string;
@@ -14,7 +14,7 @@ export interface Account {
  * that changes its password never touches the seeded accounts other tests
  * sign in with, and a retry starts with a new address. An administrator: the
  * one role that signs in without an application assigned
- * (docs/security.md#who-may-sign-in).
+ * (docs/audit/security.md#who-may-sign-in).
  */
 export function createAccount(name: string, password = 'lantern harbour violet 41'): Account {
   const email = `e2e-${randomUUID()}@example.test`;

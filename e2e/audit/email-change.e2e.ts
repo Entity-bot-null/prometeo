@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { createAccount } from './support/accounts.js';
 import { expect, test } from './support/fixtures.js';
 import { deleteMessagesTo, waitForMessage, withoutMailpit } from './support/mailpit.js';
+import { tokenLink } from './support/servers.js';
 import { sameSecondFactor, signIn, submitPassword } from './support/session.js';
 
 // Changing the address of an account in a real browser, with the real
@@ -15,8 +16,8 @@ test.afterEach(async () => {
   for (const email of addresses.splice(0)) await deleteMessagesTo(email);
 });
 
-const CONFIRM_LINK = /http:\/\/localhost:4273\/confirm-email-change#token=[A-Za-z0-9_-]{43}/;
-const REVERT_LINK = /http:\/\/localhost:4273\/revert-email-change#token=[A-Za-z0-9_-]{43}/;
+const CONFIRM_LINK = tokenLink('/confirm-email-change');
+const REVERT_LINK = tokenLink('/revert-email-change');
 
 function linkIn(text: string, link: RegExp): string {
   const found = link.exec(text)?.[0];

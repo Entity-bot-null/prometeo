@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from './support/fixtures.js';
 
-// Audit Hub has no public sign-up (docs/security.md#sign-up): its accounts
+// Audit Hub has no public sign-up (docs/audit/security.md#sign-up): its accounts
 // come from an administrator's invitation or user:create. In a real browser
 // and against the API: no way in is offered, and the API refuses one.
 

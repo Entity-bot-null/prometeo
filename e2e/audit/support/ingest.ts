@@ -1,14 +1,14 @@
 import type { APIRequestContext } from '@playwright/test';
-import { canonicalQuery, uuidv7 } from '../../packages/audit-contract/dist/index.js';
+import { canonicalQuery, uuidv7 } from '../../../packages/audit-contract/dist/index.js';
 import {
   nodeRandomFill,
   secretKey,
   signRequest,
-} from '../../packages/audit-contract/dist/node/index.js';
+} from '../../../packages/audit-contract/dist/node/index.js';
 
 // An application sending its audit log to the suite's Audit Hub, signed with
 // the variables the admin pages showed when it was registered, as a
-// connector does (docs/design/audit-hub/contract.md).
+// connector does (docs/audit/design/contract.md).
 
 export interface Credentials {
   AUDIT_HUB_KEY_ID: string;

@@ -82,7 +82,7 @@ export const UpdateEscalationPolicySchema = EscalationPolicySchema.pick({
   maxEscalations: true,
   channels: true,
 }).refine((value) => new Set(value.channels).size === value.channels.length, {
-  message: 'A channel once',
+  error: 'A channel once',
   path: ['channels'],
 });
 export type UpdateEscalationPolicyDto = z.infer<typeof UpdateEscalationPolicySchema>;

@@ -153,7 +153,7 @@ export const UpdateAlertSchema = z
     (value) =>
       (value.status !== 'resolved' && value.status !== 'false_positive') ||
       value.reason !== undefined,
-    { message: 'Say why, in 10 characters or more', path: ['reason'] },
+    { error: 'Say why, in 10 characters or more', path: ['reason'] },
   );
 export type UpdateAlertDto = z.infer<typeof UpdateAlertSchema>;
 

@@ -75,10 +75,10 @@ export const boundedObject = (maxBytes: number) =>
   z
     .record(z.string().max(128), z.json())
     .refine((value) => canonicalJsonBytes(value) <= maxBytes, {
-      message: `at most ${String(maxBytes)} bytes`,
+      error: `at most ${String(maxBytes)} bytes`,
     })
     .refine((value) => jsonDepth(value) <= LIMITS.jsonDepth, {
-      message: `at most ${String(LIMITS.jsonDepth)} levels deep`,
+      error: `at most ${String(LIMITS.jsonDepth)} levels deep`,
     });
 
 const actorFields = {
@@ -215,7 +215,7 @@ const clientDeclared = z
   .array(z.enum(CLIENT_DECLARED_SECTIONS))
   .max(CLIENT_DECLARED_SECTIONS.length)
   .refine((sections) => new Set(sections).size === sections.length, {
-    message: 'sections must be unique',
+    error: 'sections must be unique',
   });
 
 const eventFields = {

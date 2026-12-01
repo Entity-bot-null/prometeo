@@ -48,7 +48,7 @@ export const CreateLegalHoldSchema = z
     'name what the hold keeps: a subject, an email, a resource or a period',
   )
   .refine((hold) => hold.resourceId === undefined || hold.resourceType !== undefined, {
-    message: 'a resource id needs its type',
+    error: 'a resource id needs its type',
     path: ['resourceType'],
   })
   .refine(
@@ -57,7 +57,7 @@ export const CreateLegalHoldSchema = z
       hold.toAt === undefined ||
       // As instants: the strings may carry a different number of fractional digits.
       Date.parse(hold.fromAt) < Date.parse(hold.toAt),
-    { message: 'must be after fromAt', path: ['toAt'] },
+    { error: 'must be after fromAt', path: ['toAt'] },
   );
 export type CreateLegalHoldDto = z.infer<typeof CreateLegalHoldSchema>;
 

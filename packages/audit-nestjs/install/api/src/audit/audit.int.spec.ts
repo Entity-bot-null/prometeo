@@ -9,8 +9,7 @@ import { envelopeOf } from '../../test/http.js';
 import type { AuditConfig } from './audit-env.js';
 import { AUDIT_CLOCK, AUDIT_CONFIG, AUDIT_PUSH, WEBHOOK_PATH } from './audit.constants.js';
 import { AuditService } from './audit.service.js';
-import { FakePushSender } from './audit.testing.js';
-import { expoPushSender } from './audit.wiring.js';
+import { FakePromptPush } from './audit.testing.js';
 import {
   type AuditEvent,
   bodyDigest,
@@ -172,8 +171,9 @@ class FakeHub {
 
 describe('Audit Hub connector (integration)', () => {
   const hub = new FakeHub();
-  // Expo's push service, in memory: the module's sender is specced on its own below.
-  const pushes = new FakePushSender();
+  // The project's push outbox, for prompts, in memory (with push off, as in
+  // these specs, the connector queues none).
+  const pushes = new FakePromptPush();
   let config: AuditConfig;
   let t: TestApp;
   let audit: AuditService;
@@ -194,7 +194,6 @@ describe('Audit Hub connector (integration)', () => {
       responseActions: ['revoke_sessions'],
       queueAlert: 1000,
       appVersion: 'test',
-      push: { provider: 'expo', accessToken: undefined },
     };
     t = await createTestApp((builder) =>
       builder
@@ -219,7 +218,7 @@ describe('Audit Hub connector (integration)', () => {
   beforeEach(async () => {
     await resetDatabase(t.prisma);
     hub.reset();
-    pushes.sent.length = 0;
+    pushes.queued.length = 0;
     // Past any pause an earlier spec left.
     now = Math.max(now, Date.now()) + 60 * 60_000;
   });
@@ -297,7 +296,7 @@ describe('Audit Hub connector (integration)', () => {
     await failSignIn('ana@example.com').expect(401);
     const session = await signIn(t.server, 'ana@example.com');
     await request(t.server)
-      .post('/api/auth/logout')
+      .post('/api/mobile/auth/logout')
       .send({ refreshToken: session.refreshToken })
       .expect(204);
     await forwarder.tick();
@@ -383,12 +382,6 @@ describe('Audit Hub connector (integration)', () => {
   it('asks "Was it you?" on a suspicious sign-in, and ends the sessions on "not me"', async () => {
     const user = await seedUser(t.prisma, { email: 'ana@example.com' });
     const session = await signIn(t.server, 'ana@example.com');
-    // Her phone, registered by the app after its sign-in.
-    await request(t.server)
-      .put('/api/account/push-token')
-      .set(bearer(session.accessToken))
-      .send({ token: 'ExponentPushToken[phone-of-ana]', platform: 'ios' })
-      .expect(204);
     const delivery = webhook('security.sign_in_suspicious', {
       subject: user.id,
       eventId: uuidv7(nodeRandomFill, now),
@@ -410,14 +403,9 @@ describe('Audit Hub connector (integration)', () => {
       .expect(200);
     const { items } = envelopeOf<{ items: { id: string; signals: string[] }[] }>(open).data;
     expect(items.map((prompt) => prompt.signals)).toEqual([['new_country']]);
-    // Pushed once to her phone, opening the prompt's screen (the second delivery is a duplicate).
-    expect(pushes.sent).toEqual([
-      {
-        tokens: ['ExponentPushToken[phone-of-ana]'],
-        message: expect.objectContaining({
-          url: `/security/prompts/${items[0]?.id ?? ''}`,
-        }) as unknown,
-      },
+    // Its push queued once, for her phones (the second delivery is a duplicate).
+    expect(pushes.queued.map(({ userId, promptId }) => ({ userId, promptId }))).toEqual([
+      { userId: user.id, promptId: items[0]?.id },
     ]);
     await request(t.server)
       .post(`/api/account/security-prompts/${items[0]?.id ?? ''}/answer`)
@@ -426,7 +414,7 @@ describe('Audit Hub connector (integration)', () => {
       .expect(200);
 
     await request(t.server)
-      .post('/api/auth/refresh')
+      .post('/api/mobile/auth/refresh')
       .send({ refreshToken: session.refreshToken })
       .expect(401);
     await forwarder.tick();
@@ -453,7 +441,7 @@ describe('Audit Hub connector (integration)', () => {
     });
 
     await request(t.server)
-      .post('/api/auth/refresh')
+      .post('/api/mobile/auth/refresh')
       .send({ refreshToken: session.refreshToken })
       .expect(401);
     const account = await t.prisma.user.findUniqueOrThrow({ where: { id: user.id } });
@@ -522,34 +510,6 @@ describe('Audit Hub connector (integration)', () => {
     expect(hub.requests).toEqual([`GET /api/connector/subjects/${user.id}/activity`]);
   });
 
-  it("registers a phone's push token, gives it to the next account signed in on it, forgets it", async () => {
-    const ana = await seedUser(t.prisma, { email: 'ana@example.com' });
-    const luis = await seedUser(t.prisma, { email: 'luis@example.com' });
-    const token = 'ExponentPushToken[shared-phone]';
-    const put = (id: string) =>
-      request(t.server).put('/api/account/push-token').set(asUser(t.app, id));
-    const remove = (id: string) =>
-      request(t.server).delete('/api/account/push-token').set(asUser(t.app, id));
-    const owner = async () =>
-      (await t.prisma.auditPushToken.findUnique({ where: { token } }))?.userId ?? null;
-
-    await put(ana.id).send({ token, platform: 'android' }).expect(204);
-    expect(await owner()).toBe(ana.id);
-    await put(luis.id).send({ token, platform: 'android' }).expect(204);
-    expect(await owner()).toBe(luis.id);
-    // Not hers any more: her sign-out leaves it to him.
-    await remove(ana.id).send({ token }).expect(204);
-    expect(await owner()).toBe(luis.id);
-    await remove(luis.id).send({ token }).expect(204);
-    expect(await owner()).toBeNull();
-
-    await put(ana.id).send({ token: 'a-device-token', platform: 'ios' }).expect(400);
-    await request(t.server)
-      .put('/api/account/push-token')
-      .send({ token, platform: 'ios' })
-      .expect(401);
-  });
-
   it('sends a signed heartbeat and sweeps what it keeps', async () => {
     await forwarder.beat();
     expect(hub.requests).toEqual(['POST /api/ingest/heartbeat']);
@@ -573,11 +533,6 @@ describe('Audit Hub connector, off (integration)', () => {
 
     await request(t.server).post(WEBHOOK_PATH).send({}).expect(404);
     await request(t.server)
-      .put('/api/account/push-token')
-      .set(asUser(t.app, user.id))
-      .send({ token: 'ExponentPushToken[phone-of-ana]', platform: 'ios' })
-      .expect(404);
-    await request(t.server)
       .get('/api/account/security-prompts')
       .set(asUser(t.app, user.id))
       .expect(404);
@@ -588,70 +543,5 @@ describe('Audit Hub connector, off (integration)', () => {
     await signIn(t.server, 'ana@example.com');
 
     expect(await t.prisma.auditOutbox.count()).toBe(0);
-  });
-});
-
-describe("Expo's push sender (audit.wiring.ts)", () => {
-  /** Expo's push service, answering one ticket a message, as `tickets` says. */
-  function expo(tickets: unknown) {
-    const calls: { url: string; init: RequestInit | undefined; body: string }[] = [];
-    const fetchImpl = ((input: string | URL | Request, init?: RequestInit) => {
-      const body = typeof init?.body === 'string' ? init.body : '';
-      calls.push({ url: input instanceof Request ? input.url : String(input), init, body });
-      return Promise.resolve(
-        new Response(JSON.stringify(tickets), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        }),
-      );
-    }) as typeof fetch;
-    return { calls, fetchImpl };
-  }
-
-  const message = { title: 'Was it you?', body: 'Open the app.', url: '/security/prompts/1' };
-
-  it('sends a message a token on the security channel, and answers the tokens it no longer knows', async () => {
-    const { calls, fetchImpl } = expo({
-      data: [
-        { status: 'ok', id: 'ticket-a' },
-        { status: 'error', message: 'gone', details: { error: 'DeviceNotRegistered' } },
-        { status: 'error', message: 'slow down', details: { error: 'MessageRateExceeded' } },
-      ],
-    });
-    const tokens = ['ExponentPushToken[a]', 'ExponentPushToken[b]', 'ExponentPushToken[c]'];
-
-    const answer = await expoPushSender('expo-access-token', fetchImpl).send(tokens, message);
-
-    expect(answer).toEqual({ unregistered: ['ExponentPushToken[b]'] });
-    expect(calls.map((call) => [call.url, call.init?.method])).toEqual([
-      ['https://exp.host/--/api/v2/push/send', 'POST'],
-    ]);
-    expect(new Headers(calls[0]?.init?.headers).get('authorization')).toBe(
-      'Bearer expo-access-token',
-    );
-    expect(JSON.parse(calls[0]?.body ?? '')).toEqual(
-      tokens.map((to) => ({
-        to,
-        title: message.title,
-        body: message.body,
-        data: { url: message.url },
-        channelId: 'security',
-        priority: 'high',
-        sound: 'default',
-      })),
-    );
-  });
-
-  it('sends no credentials without an access token, and refuses an answer it cannot read', async () => {
-    const plain = expo({ data: [{ status: 'ok', id: 'ticket-a' }] });
-    await expect(
-      expoPushSender(undefined, plain.fetchImpl).send(['ExponentPushToken[a]'], message),
-    ).resolves.toEqual({ unregistered: [] });
-    expect(new Headers(plain.calls[0]?.init?.headers).has('authorization')).toBe(false);
-
-    const odd = expo({ errors: [{ code: 'PUSH_TOO_MANY_EXPERIENCE_IDS' }] });
-    await expect(
-      expoPushSender(undefined, odd.fetchImpl).send(['ExponentPushToken[a]'], message),
-    ).rejects.toThrow();
   });
 });

@@ -54,9 +54,8 @@ each one into a temporary copy of Prometeo's own product apps (`apps/api`, `apps
   decides, never a header read directly.
 - **Adds routes:** `POST /api/audit/client-events` (the apps' own events, through the API),
   `POST /api/audit/webhooks` (Audit Hub's signed webhooks), `GET /api/account/activity`,
-  `GET /api/account/security-prompts`, `POST /api/account/security-prompts/:id/answer`, and
-  `PUT` and `DELETE /api/account/push-token` with the push module (the account's security, for
-  the signed-in person).
+  `GET /api/account/security-prompts` and `POST /api/account/security-prompts/:id/answer` (the
+  account's security, for the signed-in person).
 - **Reports** its heartbeat when it starts and every minute after (version, catalog, queue, the
   events phones discarded at sign-out), and four metrics.
 
@@ -172,8 +171,6 @@ registered.
 | `AUDIT_HUB_WEBHOOK_SECRET_PREVIOUS` | the previous one, during a rotation                                                                  |
 | `AUDIT_HUB_RESPONSE_ACTIONS`        | the response actions the project runs, comma-separated (`revoke_sessions`); needs the webhook secret |
 | `AUDIT_HUB_QUEUE_ALERT`             | queued events above which the log says the queue backed up (default 10000)                           |
-| `AUDIT_HUB_PUSH`                    | `expo`: push "Was it you?" to the user's phones (see below); needs the webhook secret                |
-| `AUDIT_HUB_EXPO_ACCESS_TOKEN`       | Expo's push access token, when the Expo project requires one; needs `AUDIT_HUB_PUSH`                 |
 
 The connector reports `APP_RELEASE` as its application's version in the heartbeat. Changing
 `AUDIT_HUB_PSEUDONYM_KEY` breaks the link between an address's old and new events: never rotate
@@ -376,27 +373,28 @@ const handlers: AuditHandlers = {
 
 ## Push notifications
 
-With `AUDIT_HUB_PUSH=expo`, a "Was it you?" prompt reaches the user's phones as a push
-notification, through Expo's push service
-([ADR 0013](adr/0013-deliver-webhooks-and-response-actions-through-an-outbox.md)). Without it,
-the prompt still appears in the app the next time it is opened.
+A "Was it you?" prompt reaches the user's phones as a push notification through the project's own
+devices and push outbox (Prometeo's `src/infrastructure/push`, which sends through Expo's push
+service), queued in the transaction that stores the prompt
+([ADR 0013](adr/0013-deliver-webhooks-and-response-actions-through-an-outbox.md)). It is on when
+the project's push is (`PUSH_ENABLED`); without it, the prompt still appears in the app the next
+time it is opened.
 
-- **The app registers each phone.** After a sign-in, the mobile app sends its Expo push token
-  to `PUT /api/account/push-token` (`{ token, platform }`, `ios` or `android`); at sign-out it
-  removes it with `DELETE /api/account/push-token`, so the next person to sign in on that phone
-  receives nothing of the previous one. A token belongs to one account at a time: registering it
-  for another moves it. Both routes answer 204, and 404 while the module is off.
-- **The push carries only the screen it opens.** Its data is `{ url: "/security/prompts/<id>" }`,
-  on the Android channel `security`; the user answers in the app, signed in, never from the
-  notification. Its text is English by default; `handlers.promptPush(prompt)` in
-  `audit.wiring.ts` says it in the project's words (`{ title, body }`).
-- **Forgotten tokens.** A token Expo's service answers `DeviceNotRegistered` for (the app was
-  uninstalled) is deleted. A push that fails is logged and never fails the webhook: the prompt
-  is stored either way. `handlers.onSecurityPrompt` runs after both.
-- **Tokens are personal data of the account:** table `audit_push_tokens`, deleted with the user.
+- **The app's own devices.** The phones are the ones the app registers for its own
+  notifications (`/api/mobile/devices/{installationId}`); the connector keeps no tokens of its
+  own (connector 0.4.0 dropped `audit_push_tokens`).
+- **The push carries only the screen it opens.** Its data is `{ url: "/security/prompts/<id>" }`;
+  the user answers in the app, signed in, never from the notification. Its text is the
+  template's, `src/audit/audit.push.ts` (created by `add`, the project's own: its words are yours),
+  registered as the push kind `security_prompt` (added to `PushKind` in the Prisma schema, the line
+  marked `// audit-connector`) in `src/infrastructure/push/push.templates.ts`.
+- **What the outbox does.** Dead tokens, retries, expiry (seven days, the prompt's) and the
+  notices' logs are the project's push outbox's. `handlers.onSecurityPrompt` runs after the
+  commit.
 
-The sender is in `audit.wiring.ts` (`expoPushSender`, the project's `createExternalHttpClient`
-with a timeout), so the project's egress rules apply to `exp.host`.
+In a project created from Prometeo, `add` registers the template and the push kind; elsewhere,
+implement `AUDIT_PUSH` in `audit.wiring.ts` with the project's own push (`AuditPromptPush`), or
+leave it `null`.
 
 ## Observability
 
@@ -489,8 +487,9 @@ connector (`packages/audit-expo`, installed into `src/lib/audit/`) gives the app
   so a sign-in from an installation the account never used is "new device".
 - **The account's security**, for the app's screens: `useAccountActivity`, `useSecurityPrompts`,
   `useSecurityPrompt` and `useAnswerSecurityPrompt` (TanStack Query, no UI of their own).
-- **"Was it you?" as a push**, with the API's push module (`AUDIT_HUB_PUSH=expo`): the app sends
-  its Expo push token after each sign-in and removes it at sign-out.
+- **"Was it you?" as a push**, through the API's push outbox to the phones the app registers for
+  its own notifications ([Push notifications](#push-notifications)): nothing of its own to
+  register.
 
 ### Install it
 
@@ -577,8 +576,7 @@ inventory and the store forms say which one the app asks for.
 - The catalog: the base catalog declares the three client actions; the API refuses any other
   device action (`action_not_allowed`) unless the project declares it with `source: 'client'` or
   `'both'`.
-- Push: `AUDIT_HUB_PUSH=expo` (and `AUDIT_HUB_EXPO_ACCESS_TOKEN` when the Expo project requires
-  one), see [Push notifications](#push-notifications).
+- Push: the project's own (`PUSH_ENABLED`), see [Push notifications](#push-notifications).
 - One application in Audit Hub for the API and every client of it
   ([Which applications to register](#which-applications-to-register)).
 

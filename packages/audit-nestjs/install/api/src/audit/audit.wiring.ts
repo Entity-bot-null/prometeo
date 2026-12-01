@@ -1,9 +1,9 @@
 import type { ModuleMetadata, Provider } from '@nestjs/common';
-import { z } from 'zod';
 import { AuthModule } from '../auth/auth.module.js';
 import { lockUser } from '../auth/sessions.service.js';
 import { createExternalHttpClient, ExternalServiceError } from '../common/http/external-http.js';
 import { LockService } from '../infrastructure/coordination/coordination.service.js';
+import { PushOutboxService } from '../infrastructure/push/push-outbox.service.js';
 import type { Prisma, PrismaClient } from '../prisma/generated/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { AuditConfig } from './audit-env.js';
@@ -18,7 +18,7 @@ import {
 import {
   type AuditHandlers,
   type AuditLock,
-  type AuditPushSender,
+  type AuditPromptPush,
   type AuditStore,
   type AuditTransport,
   AuditTransportError,
@@ -26,8 +26,6 @@ import {
   type HubResponse,
   type NewSecurityPrompt,
   type PromptAnswer,
-  type PushMessage,
-  type PushPlatform,
   type QueuedEvent,
   type QueueStats,
   type SecurityPrompt,
@@ -44,18 +42,11 @@ import type { AuditTx } from './host.js';
 
 /** Audit Hub's answers wait at most this long. */
 const HUB_TIMEOUT_MS = 10_000;
-/** Expo's push service, as long. */
-const PUSH_TIMEOUT_MS = 10_000;
 
 /** What the store uses of Prisma: the API's PrismaService, or a CLI's own client. */
 type AuditDb = Pick<
   PrismaClient,
-  | '$transaction'
-  | '$queryRaw'
-  | 'auditOutbox'
-  | 'auditWebhookReceipt'
-  | 'auditSecurityPrompt'
-  | 'auditPushToken'
+  '$transaction' | '$queryRaw' | 'auditOutbox' | 'auditWebhookReceipt' | 'auditSecurityPrompt'
 >;
 
 export class PrismaAuditStore implements AuditStore {
@@ -219,36 +210,6 @@ export class PrismaAuditStore implements AuditStore {
     });
     return count;
   }
-
-  async savePushToken(userId: string, token: string, platform: PushPlatform): Promise<void> {
-    // The token is unique: the account signed in on the phone last takes it.
-    await this.prisma.auditPushToken.upsert({
-      where: { token },
-      create: { userId, token, platform },
-      update: { userId, platform },
-    });
-  }
-
-  async deletePushToken(userId: string, token: string): Promise<boolean> {
-    const { count } = await this.prisma.auditPushToken.deleteMany({ where: { userId, token } });
-    return count > 0;
-  }
-
-  async pushTokensOf(userId: string): Promise<string[]> {
-    const rows = await this.prisma.auditPushToken.findMany({
-      where: { userId },
-      select: { token: true },
-      orderBy: { createdAt: 'asc' },
-    });
-    return rows.map((row) => row.token);
-  }
-
-  async forgetPushTokens(tokens: readonly string[]): Promise<number> {
-    const { count } = await this.prisma.auditPushToken.deleteMany({
-      where: { token: { in: [...tokens] } },
-    });
-    return count;
-  }
 }
 
 function rowOf(draft: AuditEventDraft): Prisma.AuditOutboxCreateManyInput {
@@ -333,59 +294,6 @@ function hubTransport(config: AuditConfig | null): AuditTransport {
   };
 }
 
-/** Expo's answer to a push: one ticket per message, in their order. */
-const ExpoTickets = z.object({
-  data: z.array(
-    z.object({
-      status: z.enum(['ok', 'error']),
-      details: z.object({ error: z.string().optional() }).optional(),
-    }),
-  ),
-});
-
-/**
- * "Was it you?" through Expo's push service (docs/audit/adr/0013), with the
- * project's HTTP client: high priority on Android's `security` channel,
- * carrying only the screen it opens. Tokens Expo reports as no longer
- * registered (`DeviceNotRegistered`) are answered, to be forgotten.
- */
-export function expoPushSender(
-  accessToken: string | undefined,
-  fetchImpl?: typeof fetch,
-): AuditPushSender {
-  const client = createExternalHttpClient({
-    name: 'expo-push',
-    baseUrl: 'https://exp.host/--/api/v2',
-    timeoutMs: PUSH_TIMEOUT_MS,
-    headers: (): Record<string, string> =>
-      accessToken === undefined ? {} : { Authorization: `Bearer ${accessToken}` },
-    ...(fetchImpl === undefined ? {} : { fetch: fetchImpl }),
-  });
-  return {
-    async send(tokens: readonly string[], message: PushMessage) {
-      const response = await client.request({
-        method: 'POST',
-        path: ['push', 'send'],
-        body: tokens.map((to) => ({
-          to,
-          title: message.title,
-          body: message.body,
-          data: { url: message.url },
-          channelId: 'security',
-          priority: 'high',
-          sound: 'default',
-        })),
-      });
-      const tickets = ExpoTickets.parse(response.body).data;
-      return {
-        unregistered: tokens.filter(
-          (_, index) => tickets[index]?.details?.error === 'DeviceNotRegistered',
-        ),
-      };
-    },
-  };
-}
-
 /** One forwarder at a time across instances (with Redis; the numbering also locks the database). */
 function lockOf(locks: LockService): AuditLock {
   return {
@@ -439,12 +347,23 @@ export const auditWiring: {
     { provide: AUDIT_TRANSPORT, useFactory: hubTransport, inject: [AUDIT_CONFIG] },
     { provide: AUDIT_LOCK, useFactory: lockOf, inject: [LockService] },
     { provide: AUDIT_HANDLERS, useValue: handlers },
-    // The push module: off unless AUDIT_HUB_PUSH=expo.
+    // "Was it you?" on the user's phones: the project's devices and push
+    // outbox (src/infrastructure/push, kind security_prompt, its template in
+    // audit.push.ts), queued with the prompt; off while the project's push is.
     {
       provide: AUDIT_PUSH,
-      useFactory: (config: AuditConfig | null) =>
-        config?.push == null ? null : expoPushSender(config.push.accessToken),
-      inject: [AUDIT_CONFIG],
+      useFactory: (outbox: PushOutboxService): AuditPromptPush | null =>
+        outbox.enabled
+          ? {
+              enqueue: (tx, prompt) =>
+                outbox.enqueue(tx, {
+                  kind: 'security_prompt',
+                  userId: prompt.userId,
+                  payload: { promptId: prompt.id },
+                }),
+            }
+          : null,
+      inject: [PushOutboxService],
     },
   ],
 };

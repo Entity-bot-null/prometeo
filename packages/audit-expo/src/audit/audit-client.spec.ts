@@ -24,11 +24,6 @@ import { ClientEventBatchSchema, DEVICE_ID_PATTERN, isUuidv7, LIMITS } from './c
 const ANA = 'user-ana';
 const LUIS = 'user-luis';
 const LINK = { action: 'client.link.rejected' };
-const PHONE = {
-  kind: 'expo',
-  value: 'ExponentPushToken[phone-of-ana-1]',
-  platform: 'ios',
-} as const;
 
 type Harness = ReturnType<typeof testClient>;
 
@@ -125,15 +120,7 @@ describe('the audit client', () => {
     const t = testClient();
     t.clock.now = Number.NaN; // a clock that says nothing: no event id can carry it
     await t.client.bindUser(ANA);
-    expect(t.logger.messages('warn')).toEqual(['Audit: recording the session failed']);
-  });
-
-  it('takes the user at once: a push token registered right after a sign-in is theirs', async () => {
-    const t = testClient();
-    const binding = t.client.bindUser(ANA);
-    await t.client.registerPushToken(PHONE);
-    await binding;
-    expect([...t.transport.pushTokens.keys()]).toEqual([PHONE.value]);
+    expect(t.logger.messages()).toEqual(['Audit: recording the session failed']);
   });
 
   it('binds the same user twice without dropping anything', async () => {
@@ -228,9 +215,7 @@ describe('the audit client', () => {
     }
     expect(t.transport.batches.length).toBe(MAX_ATTEMPTS);
     expect(await queued(t)).toEqual([]);
-    expect(t.logger.messages('warn')).toEqual([
-      'Audit events the API kept failing on were dropped',
-    ]);
+    expect(t.logger.messages()).toEqual(['Audit events the API kept failing on were dropped']);
 
     // Answered again: the next failure waits from the start.
     t.transport.answer = new FakeTransport().answer;
@@ -276,14 +261,12 @@ describe('the audit client', () => {
 
     expect(t.transport.batches.slice(-2).map((batch) => batch.events.length)).toEqual([50, 5]);
     expect(await queued(t)).toEqual([]);
-    expect(t.logger.lines.filter((line) => line.level === 'warn')).toEqual([
+    expect(t.logger.lines).toEqual([
       {
-        level: 'warn',
         message: 'The API refused a batch of audit events: dropped',
         data: { status: 404, count: 50 },
       },
       {
-        level: 'warn',
         message: 'The API refused a batch of audit events: dropped',
         data: { status: 404, count: 5 },
       },
@@ -331,12 +314,10 @@ describe('the audit client', () => {
     await t.client.flush();
     expect(t.logger.lines).toEqual([
       {
-        level: 'warn',
         message: 'The API refused an audit event',
         data: { action: 'client.link.rejected', reason: 'action_not_allowed' },
       },
       {
-        level: 'warn',
         message: 'The API refused an audit event',
         data: { action: 'client.link.rejected', reason: 'none' },
       },
@@ -386,10 +367,9 @@ describe('the audit client', () => {
     expect(t.transport.batches[1]?.discardedAtSignOut).toBeUndefined();
   });
 
-  it('at sign-out, sends the queue and forgets the push token, then nothing more', async () => {
+  it('at sign-out, sends the queue, then nothing more', async () => {
     const t = testClient();
     await signIn(t);
-    await t.client.registerPushToken(PHONE);
     await recordMany(t, 2);
     t.transport.batches.length = 0;
     t.transport.answer = (batch) =>
@@ -401,7 +381,6 @@ describe('the audit client', () => {
 
     await t.client.beforeSignOut();
     expect(t.transport.actions()).toEqual(['client.link.rejected', 'client.link.rejected']);
-    expect(t.transport.unregistered).toEqual([PHONE.value]);
     expect(await t.queue.meta('user')).toBeNull();
 
     await t.client.record(LINK);
@@ -510,7 +489,7 @@ describe('the audit client', () => {
     }
     const failing = testClient({ position: new Error('location services off') });
     await failing.client.bindUser(ANA);
-    expect(failing.logger.messages('warn')).toEqual(['Audit: reading the location failed']);
+    expect(failing.logger.messages()).toEqual(['Audit: reading the location failed']);
   });
 
   it('takes a fresh, precise position at the session start when the person allowed it', async () => {
@@ -598,7 +577,6 @@ describe('the audit client', () => {
     expect((await queued(t)).length).toBe(LIMITS.clientQueueEvents);
     expect(t.logger.lines).toEqual([
       {
-        level: 'warn',
         message: 'Audit queue full: its oldest events were dropped',
         data: { dropped: 1 },
       },
@@ -632,7 +610,7 @@ describe('the audit client', () => {
     await t.client.flush();
     expect(t.transport.actions()).toEqual(['client.link.rejected']);
     expect(await queued(t)).toEqual([]);
-    expect(t.logger.messages('warn')).toEqual(['Audit queue: unreadable events dropped']);
+    expect(t.logger.messages()).toEqual(['Audit queue: unreadable events dropped']);
   });
 
   it('gives this installation one random id, and every request its headers', async () => {
@@ -659,38 +637,10 @@ describe('the audit client', () => {
       },
     });
     expect(DEVICE_ID_PATTERN.test(await broken.client.deviceId())).toBe(true);
-    expect(broken.logger.messages('warn')).toEqual([
+    expect(broken.logger.messages()).toEqual([
       'Audit: reading the installation id failed',
       'Audit: saving the installation id failed',
     ]);
-  });
-
-  it("registers the phone's Expo push token for the signed-in user only", async () => {
-    const t = testClient();
-    await t.client.registerPushToken(PHONE); // signed out
-    expect(t.transport.pushTokens.size).toBe(0);
-
-    await signIn(t);
-    await t.client.registerPushToken({ ...PHONE, kind: 'device', value: 'a1b2c3' });
-    await t.client.registerPushToken(PHONE);
-    expect([...t.transport.pushTokens]).toEqual([[PHONE.value, 'ios']]);
-    expect(await t.queue.meta('push_token')).toBe(PHONE.value);
-    expect(t.logger.messages('info')).toEqual([
-      'Push token not registered: the API takes Expo push tokens only',
-    ]);
-
-    const off = testClient();
-    off.transport.pushModule = false;
-    await signIn(off);
-    await off.client.registerPushToken(PHONE);
-    await off.client.beforeSignOut();
-    expect(off.transport.unregistered).toEqual([]);
-
-    const failing = testClient();
-    failing.transport.registerPushToken = () => Promise.reject(new Error('offline'));
-    await signIn(failing);
-    await failing.client.registerPushToken(PHONE);
-    expect(failing.logger.messages('warn')).toEqual(['Audit: registering the push token failed']);
   });
 
   it('sends one request at a time', async () => {
@@ -711,12 +661,10 @@ describe('the audit client', () => {
     // A restart: whose queue it is cannot be read.
     const restarted = testClient({ database: broken });
     await restarted.client.flush();
-    await restarted.client.registerPushToken(PHONE);
     await restarted.client.beforeSignOut();
     await restarted.client.sessionEnded('expired');
-    expect(restarted.logger.messages('warn')).toEqual([
+    expect(restarted.logger.messages()).toEqual([
       'Audit: reading the queue failed',
-      'Audit: registering the push token failed',
       'Audit: reading the queue failed',
       'Audit: ending the queue failed',
     ]);
@@ -725,25 +673,34 @@ describe('the audit client', () => {
     await t.client.bindUser(ANA);
     await t.client.record(LINK);
     await t.client.flush();
-    await t.client.registerPushToken(PHONE);
     await t.client.beforeSignOut();
     expect(t.transport.batches).toEqual([]);
-    expect(new Set(t.logger.messages('warn'))).toEqual(
+    expect(new Set(t.logger.messages())).toEqual(
       new Set([
         'Audit: binding the queue failed',
         'Audit: queuing an event failed',
         'Audit: sending the queue failed',
-        'Audit: registering the push token failed',
-        'Audit: sending the queue at sign-out failed',
         'Audit: emptying the queue at sign-out failed',
       ]),
     );
+
+    // A session check that fails while the queue is sent at sign-out: the
+    // sign-out goes on.
+    const signingOut = testClient();
+    await signIn(signingOut);
+    Object.defineProperty(signingOut.clock, 'signedIn', {
+      get: () => {
+        throw new Error('session store unavailable');
+      },
+    });
+    await signingOut.client.beforeSignOut();
+    expect(signingOut.logger.messages()).toEqual(['Audit: sending the queue at sign-out failed']);
 
     const flaky = testClient();
     await signIn(flaky);
     flaky.transport.answer = () => Promise.reject(new Error('bug'));
     await flaky.client.record(LINK);
     await flaky.client.flush();
-    expect(flaky.logger.messages('warn')).toEqual(['Audit: sending the queue failed']);
+    expect(flaky.logger.messages()).toEqual(['Audit: sending the queue failed']);
   });
 });

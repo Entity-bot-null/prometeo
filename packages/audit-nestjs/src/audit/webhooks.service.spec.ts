@@ -13,14 +13,7 @@ import type { AuditConfig } from './audit-env.js';
 import { CONTRACT_VERSION, PROMPT_TTL_MS, WEBHOOK_PATH } from './audit.constants.js';
 import type { AuditHandlers, ResponseActionResult, SecurityPrompt } from './audit.ports.js';
 import { AuditService } from './audit.service.js';
-import {
-  FakePushSender,
-  MemoryStore,
-  TEST_CONFIG,
-  TEST_PUSH_CONFIG,
-  TEST_TX,
-} from './audit.testing.js';
-import { PushService } from './push.service.js';
+import { FakePromptPush, MemoryStore, TEST_CONFIG, TEST_TX } from './audit.testing.js';
 import {
   nodeRandomFill,
   secretKey,
@@ -115,12 +108,11 @@ function delivery(body: unknown, options: DeliveryOptions = {}): Request {
 function setup(
   handlers: AuditHandlers = {},
   config: AuditConfig | null = TEST_CONFIG,
-  sender: FakePushSender | null = null,
+  push: FakePromptPush | null = null,
 ) {
   const store = new MemoryStore();
   store.now = clock;
   const audit = new AuditService(config, store, clock);
-  const push = new PushService(config, store, sender, handlers);
   const service = new WebhooksService(config, store, handlers, clock, audit, push);
   return { store, audit, service };
 }
@@ -345,39 +337,25 @@ describe('WebhooksService', () => {
       expect(prompted).toEqual([store.prompts[0]]);
     });
 
-    it("pushes the stored prompt to the user's phones, with the screen it opens", async () => {
-      const sender = new FakePushSender();
-      const { store, service } = setup({}, TEST_PUSH_CONFIG, sender);
-      store.pushTokens.set('ExponentPushToken[phone-1]', { userId: 'user-1', platform: 'ios' });
-      store.pushTokens.set('ExponentPushToken[other]', { userId: 'user-2', platform: 'ios' });
+    it("queues the prompt's push to the user's phones in the prompt's own transaction", async () => {
+      const push = new FakePromptPush();
+      const { store, service } = setup({}, TEST_CONFIG, push);
 
       await service.receive(delivery(envelope('security.sign_in_suspicious', suspiciousData())));
 
       const [prompt] = store.prompts;
-      expect(sender.sent).toEqual([
-        {
-          tokens: ['ExponentPushToken[phone-1]'],
-          message: {
-            title: 'Was it you?',
-            body: 'Someone signed in to your account. Open the app to answer.',
-            url: `/security/prompts/${prompt?.id ?? ''}`,
-          },
-        },
-      ]);
+      expect(push.queued).toEqual([{ tx: TEST_TX, userId: 'user-1', promptId: prompt?.id }]);
     });
 
-    it('keeps the prompt and accepts the delivery when the push fails', async () => {
-      const sender = new FakePushSender(() => {
-        throw new Error('push service down');
-      });
-      const { store, service } = setup({}, TEST_PUSH_CONFIG, sender);
-      store.pushTokens.set('ExponentPushToken[phone-1]', { userId: 'user-1', platform: 'ios' });
+    it('queues no push for a prompt it did not store', async () => {
+      const push = new FakePromptPush();
+      const { service } = setup({}, TEST_CONFIG, push);
 
-      await expect(
-        service.receive(delivery(envelope('security.sign_in_suspicious', suspiciousData()))),
-      ).resolves.toBe('accepted');
-      expect(store.prompts).toHaveLength(1);
-      expect(sender.sent).toHaveLength(1);
+      await service.receive(
+        delivery(envelope('security.sign_in_suspicious', suspiciousData('ghost'))),
+      );
+
+      expect(push.queued).toEqual([]);
     });
 
     it('stores a prompt without onSecurityPrompt', async () => {

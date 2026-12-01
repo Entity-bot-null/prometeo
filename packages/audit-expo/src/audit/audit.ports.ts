@@ -4,7 +4,6 @@ import type {
   ClientEventBatch,
   ClientEventResult,
   PromptAnswer,
-  PushPlatform,
   RandomFill,
   SecurityPrompt,
 } from './contract';
@@ -47,8 +46,6 @@ export interface AuditTransport {
   securityPrompts(signal?: AbortSignal): Promise<SecurityPrompt[]>;
   answerPrompt(id: string, answer: PromptAnswer): Promise<AnsweredSecurityPrompt>;
   /** False when the API has no push module (404): nothing to do. */
-  registerPushToken(token: string, platform: PushPlatform): Promise<boolean>;
-  unregisterPushToken(token: string): Promise<void>;
 }
 
 /** The installation's random id, in storage an uninstall wipes (persistentStorage). */
@@ -104,7 +101,6 @@ export interface LocationProvider {
 
 /** The app's logger (src/lib/observability): never an event's contents, a token or a position. */
 export interface AuditLogger {
-  info(message: string, data?: Record<string, string | number | boolean>): void;
   warn(message: string, data?: Record<string, string | number | boolean>): void;
 }
 
@@ -170,4 +166,4 @@ export interface AuditQueue {
 }
 
 /** What the queue remembers besides rows: whose it is, what it dropped, the push token sent. */
-export type MetaKey = 'user' | 'discarded' | 'push_token';
+export type MetaKey = 'user' | 'discarded';

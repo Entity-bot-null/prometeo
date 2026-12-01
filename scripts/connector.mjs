@@ -330,19 +330,55 @@ export function addModels(
 }
 
 /** The fields Prisma needs on the template's User for the connector's relations. */
-const BACK_RELATIONS = [
-  'auditSecurityPrompts AuditSecurityPrompt[]',
-  'auditPushTokens AuditPushToken[]',
-];
+const BACK_RELATIONS = ['auditSecurityPrompts AuditSecurityPrompt[]'];
+/**
+ * Values the connector adds to the project's enums, each line marked: the
+ * push kind of "Was it you?" in the product's push outbox (PushKind, when the
+ * project has one: a project without push notifications gets none).
+ */
+const ENUM_VALUES = [{ name: 'PushKind', value: 'security_prompt' }];
 const LINE_MARK = '// audit-connector';
 
-/** The schema with the back-relation fields added to model User, each line marked. */
+/**
+ * The schema with the back-relation fields added to model User and the
+ * connector's values to the project's enums, each line marked.
+ */
 export function withBackRelations(/** @type {string} */ schema) {
   const match = /^model User \{\n([\s\S]*?)^\}/m.exec(schema);
   if (match === null) throw new Error('No model User in the Prisma schema');
   const fields = BACK_RELATIONS.map((field) => `  ${field} ${LINE_MARK}`).join('\n');
   const end = match.index + match[0].length - 1;
-  return `${schema.slice(0, end)}${fields}\n${schema.slice(end)}`;
+  let next = `${schema.slice(0, end)}${fields}\n${schema.slice(end)}`;
+  for (const { name, value } of ENUM_VALUES) {
+    const found = new RegExp(`^enum ${name} \\{\\n[\\s\\S]*?^\\}`, 'm').exec(next);
+    if (found === null) continue;
+    const close = found.index + found[0].length - 1;
+    next = `${next.slice(0, close)}  ${value} ${LINE_MARK}\n${next.slice(close)}`;
+  }
+  return next;
+}
+
+/**
+ * What the expand-and-contract rule of a project's migrations
+ * (scripts/check-migrations.mjs) wants of Prisma's SQL for the connector: an
+ * enum value added only if it is not there yet (PostgreSQL cannot drop one),
+ * and the reason right above each contract step the connector's updates take.
+ */
+const CONTRACT_REASONS = {
+  'DROP TABLE "audit_push_tokens";':
+    'connector 0.4.0 pushes "Was it you?" through the project\'s own devices and push outbox and reads audit_push_tokens no more; the release before it, until replaced, fails to register a phone there (logged; the app registers again at its next sign-in)',
+};
+
+/** Prisma's SQL for the connector's tables, as the project's migration rules want it. */
+export function forMigrationRules(/** @type {string} */ sql) {
+  return sql
+    .replace(/^(ALTER TYPE "[^"]+" ADD VALUE) (?!IF NOT EXISTS)/gm, '$1 IF NOT EXISTS ')
+    .split('\n')
+    .flatMap((line) => {
+      const reason = /** @type {Record<string, string>} */ (CONTRACT_REASONS)[line.trim()];
+      return reason === undefined ? [line] : [`-- contract: ${reason}`, line];
+    })
+    .join('\n');
 }
 
 /** The schema without the connector: its models and its marked lines. */
@@ -466,7 +502,10 @@ export function writeMigration(
     const stamp = now.toISOString().replace(/\D/g, '').slice(0, 14);
     const name = from === undefined ? 'add_audit_connector' : 'update_audit_connector';
     const path = join(api, 'prisma/migrations', `${stamp}_${name}`, 'migration.sql');
-    write(path, `${[sql.trimEnd(), ...extrasOf(kind, hub, from)].join('\n\n')}\n`);
+    write(
+      path,
+      `${[forMigrationRules(sql).trimEnd(), ...extrasOf(kind, hub, from)].join('\n\n')}\n`,
+    );
     return path;
   } finally {
     rmSync(scratch, { recursive: true, force: true });
@@ -517,7 +556,8 @@ export function insertAt({ text, file, anchor, insertion, before = false, from }
 /**
  * The API connector's mechanical integration points (`pnpm connector add`
  * prints them): its variables in the environment schema, its module after
- * MailModule, its webhook route among the public ones of the contract spec.
+ * MailModule, its webhook route among the public ones of the contract spec,
+ * and the push template of its "Was it you?" in the product's push outbox.
  * Answers the edited files: path → content.
  * @param {(path: string) => string} read  A file of the repository, by its path.
  * @returns {Map<string, string>}
@@ -586,6 +626,24 @@ export function wireApi(read) {
         "    // Audit Hub's webhooks: signed with Audit Hub's key instead (src/audit).\n    'POST /api/audit/webhooks',\n",
     }),
   );
+  // "Was it you?" through the product's push outbox: its template for the
+  // connector's push kind (security_prompt, added to PushKind with the models).
+  const templatesPath = `${PRODUCT.api}/src/infrastructure/push/push.templates.ts`;
+  let templates = insertAt({
+    text: read(templatesPath),
+    file: templatesPath,
+    anchor: "import type { PushKind } from '../../prisma/generated/client.js';\n",
+    insertion: "import { securityPromptPush } from '../../audit/audit.push.js';\n",
+    before: true,
+  });
+  templates = insertAt({
+    text: templates,
+    file: templatesPath,
+    anchor: 'export const PUSH_TEMPLATE_REGISTRY: PushTemplates = {\n',
+    insertion:
+      '  // Audit Hub\'s connector: "Was it you?" (src/audit/audit.push.ts).\n  security_prompt: securityPromptPush,\n',
+  });
+  files.set(templatesPath, templates);
   return files;
 }
 
@@ -698,10 +756,128 @@ ${returnText
   return files;
 }
 
+/** In the Expo app's api/client.ts once the Expo connector is wired. */
+export const MOBILE_WIRING_MARK = 'export function setRequestHeaders(';
+
+/**
+ * The Expo connector's integration points in the Expo app of a project
+ * created from Prometeo (`read` reads the app's files): expo-crypto (its
+ * device id's randomness; a native module of the app's SDK, at the newest
+ * version within it that the supply-chain settings accept), the
+ * installation's id among the storage keys, a hook that adds the
+ * connector's headers to every request the app's API client makes (its
+ * own headers win), and the test setup's doubles of its native modules (the
+ * queue on Node's SQLite, the transport faked for the other specs). Answers
+ * the edited files: path → content.
+ * @param {(path: string) => string} read
+ * @returns {Map<string, string>}
+ */
+export function wireMobile(read) {
+  /** @type {Map<string, string>} */
+  const files = new Map();
+  const pkg = JSON.parse(read('package.json'));
+  if (pkg.dependencies?.['expo-crypto'] === undefined) {
+    const major = /(\d+)\./.exec(String(pkg.dependencies?.expo ?? ''))?.[1];
+    if (major === undefined) throw new Error('package.json: no expo dependency to match.');
+    const dependencies = Object.fromEntries(
+      Object.entries({ ...pkg.dependencies, 'expo-crypto': `~${major}.0.0` }).sort(([a], [b]) =>
+        a.localeCompare(b),
+      ),
+    );
+    files.set('package.json', `${JSON.stringify({ ...pkg, dependencies }, null, 2)}\n`);
+  }
+  const storagePath = 'src/lib/storage/index.ts';
+  files.set(
+    storagePath,
+    insertAt({
+      text: read(storagePath),
+      file: storagePath,
+      anchor: 'export const STORAGE_KEYS = {\n',
+      insertion:
+        "  /** persistentStorage: this installation's random id for Audit Hub (X-Device-Id). */\n  auditInstallation: 'audit.installation',\n",
+    }),
+  );
+  const httpPath = 'src/api/http.ts';
+  let http = insertAt({
+    text: read(httpPath),
+    file: httpPath,
+    anchor: '  /** Defaults to the global fetch, looked up per call so tests can stub it. */\n',
+    insertion:
+      "  /** More headers for every request (Audit Hub's connector); the ones above win. */\n  extraHeaders?: () => Promise<Record<string, string>>;\n",
+    before: true,
+  });
+  http = insertAt({
+    text: http,
+    file: httpPath,
+    anchor: '    const requestId = headers.get(REQUEST_ID_HEADER) ?? undefined;\n',
+    insertion: `    if (options.extraHeaders !== undefined) {
+      for (const [name, value] of Object.entries(await options.extraHeaders())) {
+        if (!headers.has(name)) headers.set(name, value);
+      }
+    }
+`,
+    before: true,
+  });
+  files.set(httpPath, http);
+  const clientPath = 'src/api/client.ts';
+  let client = insertAt({
+    text: read(clientPath),
+    file: clientPath,
+    anchor: 'const common = {\n',
+    insertion: `let requestHeaders: (() => Promise<Record<string, string>>) | undefined;
+
+/** Registered by Audit Hub's connector (src/lib/audit/audit.wiring.ts): its headers on every request. */
+${MOBILE_WIRING_MARK}provider: () => Promise<Record<string, string>>): void {
+  requestHeaders = provider;
+}
+
+`,
+    before: true,
+  });
+  client = insertAt({
+    text: client,
+    file: clientPath,
+    anchor: 'const common = {\n  client: clientInfo,\n',
+    insertion: '  extraHeaders: () => requestHeaders?.() ?? Promise.resolve({}),\n',
+  });
+  files.set(clientPath, client);
+  const setupPath = 'src/test/setup.ts';
+  files.set(
+    setupPath,
+    `${read(setupPath).trimEnd()}
+
+// Audit Hub's connector (src/lib/audit): its queue (src/lib/storage/auditQueue.ts)
+// on Node's SQLite, in memory, its real SQL; its device id's randomness from
+// the platform; and, for the specs that do not test it, its transport faked:
+// src/lib/audit/audit.int.spec.ts tests the real one against the stubbed fetch.
+jest.mock('expo-sqlite', () => ({
+  openDatabaseAsync: jest.fn(() =>
+    Promise.resolve(
+      jest
+        .requireActual<{ memoryDatabase: () => unknown }>('@/lib/audit/audit.testing')
+        .memoryDatabase(),
+    ),
+  ),
+}));
+jest.mock('expo-crypto', () => ({
+  getRandomValues: (bytes: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> =>
+    globalThis.crypto.getRandomValues(bytes),
+}));
+jest.mock('@/api/audit', () => {
+  const { FakeTransport } = jest.requireActual<{ FakeTransport: new () => object }>(
+    '@/lib/audit/audit.testing',
+  );
+  return { auditTransport: new FakeTransport() };
+});
+`,
+  );
+  return files;
+}
+
 /**
  * Wires a connector into its app in a project created from Prometeo, at the
  * integration points that are mechanical (wireApi for the API's, wireWeb for
- * the SPA's): all or nothing. Answers the files edited, or why nothing was
+ * the SPA's, wireMobile for the Expo app's): all or nothing. Answers the files edited, or why nothing was
  * (an app whose files are not where Prometeo has them: the next steps say
  * what to do by hand), or nothing when they were wired already.
  * @returns {{ wired: string[]; skipped?: string }}
@@ -723,6 +899,9 @@ export function wireProject(
     } else if (kindName === 'spa') {
       if (read('src/main.tsx').includes(WEB_WIRING_MARK)) return { wired: [] };
       files = wireWeb(read, hub);
+    } else if (kindName === 'expo') {
+      if (read('src/api/client.ts').includes(MOBILE_WIRING_MARK)) return { wired: [] };
+      files = wireMobile(read);
     } else {
       return { wired: [] };
     }
@@ -1047,12 +1226,20 @@ export function nextSteps(
   if (result.manifest.kind === 'expo') {
     return [
       ...installed,
-      '1. `pnpm expo install expo-crypto` in the app (a native module: the next store build carries it).',
-      "2. Your API's contract (openapi/api.json in a project from Prometeo, openapi/openapi.json in one from the former templates), with the routes its connector adds; then `pnpm contract`.",
-      '3. src/lib/storage/index.ts: auditInstallation in STORAGE_KEYS. src/api/client.ts and http.ts: the request headers (setRequestHeaders).',
-      '4. src/app/_layout.tsx: audit.start(), bindUser on sign-in, sessionEnded on sign-out; beforeSignOut() before session.signOut().',
-      '5. src/test/setup.ts: expo-sqlite and expo-crypto for the specs.',
-      '6. Links, notifications and screens: docs/audit/connection-guide.md#the-mobile-app.',
+      ...[
+        ...((result.wiring?.wired.length ?? 0) > 0
+          ? [
+              `Wired: ${(result.wiring?.wired ?? []).join(', ')}. Then \`pnpm install\` (expo-crypto, a native module: the next store build carries it).`,
+            ]
+          : [
+              '`pnpm expo install expo-crypto` in the app (a native module: the next store build carries it).',
+              'src/lib/storage/index.ts: auditInstallation in STORAGE_KEYS. src/api/client.ts and http.ts: the request headers (setRequestHeaders).',
+              'src/test/setup.ts: expo-sqlite, expo-crypto and the transport for the specs.',
+            ]),
+        "Your API's contract (openapi/api.json in a project from Prometeo, openapi/openapi.json in one from the former templates), with the routes its connector adds; then `pnpm contract`.",
+        'src/app/_layout.tsx: audit.start(), bindUser on sign-in, sessionEnded on sign-out; beforeSignOut() before session.signOut().',
+        'Links and screens ("Was it you?" arrives as a push through the API\'s push outbox, to the app\'s own devices): docs/audit/connection-guide.md#the-mobile-app.',
+      ].map((step, index) => `${String(index + 1)}. ${step}`),
     ].join('\n');
   }
   return [

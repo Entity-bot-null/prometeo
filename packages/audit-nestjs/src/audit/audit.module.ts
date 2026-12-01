@@ -15,7 +15,6 @@ import { AuditErasureService } from './erasure.service.js';
 import { ForwarderService } from './forwarder.service.js';
 import { HubClient } from './hub-client.js';
 import { AuditScopeInterceptor } from './request-scope.js';
-import { PushService } from './push.service.js';
 import { SecurityPromptsService } from './security-prompts.service.js';
 import { WebhooksService } from './webhooks.service.js';
 
@@ -48,7 +47,6 @@ export class AuditModule {
         AuditErasureService,
         WebhooksService,
         SecurityPromptsService,
-        PushService,
         { provide: APP_INTERCEPTOR, useClass: AuditScopeInterceptor },
       ],
       exports: [AuditService, AuditErasureService],

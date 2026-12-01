@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { copyRepository, kindsToCheck, sdkRange } from './connector-check.mjs';
+import { copyRepository, kindsToCheck } from './connector-check.mjs';
 import { PRODUCT } from './connector.mjs';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
@@ -70,12 +70,5 @@ describe('copyRepository', () => {
     for (const path of ['gone.txt', 'node_modules', '.env']) {
       assert.equal(existsSync(join(to, path)), false, path);
     }
-  });
-});
-
-describe('sdkRange', () => {
-  test("an Expo module's range from the app's SDK", () => {
-    assert.equal(sdkRange(JSON.stringify({ dependencies: { expo: '~58.0.23' } })), '~58.0.0');
-    assert.throws(() => sdkRange(JSON.stringify({ dependencies: {} })), /declares no expo version/);
   });
 });

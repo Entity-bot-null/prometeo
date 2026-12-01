@@ -8,7 +8,6 @@ import { AppState, Platform } from 'react-native';
 import { auditTransport } from '@/api/audit';
 import { setRequestHeaders } from '@/api/client';
 import { session, useSessionStore } from '@/auth/session';
-import { getPushToken, notificationPermission, type PushTokenRegistrar } from '@/lib/notifications';
 import { logger } from '@/lib/observability';
 import { isOnline } from '@/lib/query/network';
 import { auditInstallation, auditQueue } from '@/lib/storage/auditQueue';
@@ -76,9 +75,6 @@ export const auditDependencies: AuditDependencies = {
   },
   triggers: auditTriggers,
   logger: {
-    info: (message, data) => {
-      logger.info('app', message, data);
-    },
     warn: (message, data) => {
       logger.warn('app', message, data);
     },
@@ -103,32 +99,15 @@ export const {
 } = createAuditHooks(auditTransport);
 
 /**
- * Sign out, the Audit Hub way: the queue is sent and the phone's push token
- * forgotten while the session is still valid (three seconds at most), then
- * the session ends (session.signOut() clears the token before its listeners).
+ * Sign out, the Audit Hub way: the queue is sent while the session is still
+ * valid (three seconds at most), then the session ends (session.signOut()
+ * clears the token before its listeners). The phone's push token is the
+ * app's (src/lib/notifications, its devices): "Was it you?" reaches it
+ * through the API's push outbox.
  */
 export async function signOut(): Promise<void> {
   await audit.beforeSignOut();
   await session.signOut();
-}
-
-/** Where the phone's push token goes (src/lib/notifications): the API's push-token route. */
-export const pushTokenRegistrar: PushTokenRegistrar = {
-  register: (token) => audit.registerPushToken(token),
-};
-
-/**
- * After each sign-in and on a restored session: this phone's token, when the
- * user already allowed notifications. Never asks for the permission.
- */
-export async function registerPushToken(): Promise<void> {
-  try {
-    if (!(await notificationPermission.get()).granted) return;
-    const token = await getPushToken();
-    if (token !== null) await pushTokenRegistrar.register(token);
-  } catch (error) {
-    logger.warn('app', 'Push token not registered', { error: String(error) });
-  }
 }
 
 /** A link the app refused to open (src/lib/links.ts): probing or phishing shows in Audit Hub. */

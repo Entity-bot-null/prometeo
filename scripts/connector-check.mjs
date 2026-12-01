@@ -113,18 +113,6 @@ function isLink(/** @type {string} */ path) {
 }
 
 /**
- * The range of an Expo SDK module for the app's SDK: `~<major>.0.0` from its
- * `expo` dependency (the modules share the SDK's major version).
- * @param {string} appPackage  The Expo app's package.json, its text.
- */
-export function sdkRange(appPackage) {
-  const expo = JSON.parse(appPackage).dependencies?.expo;
-  const major = typeof expo === 'string' ? /(\d+)\./.exec(expo)?.[1] : undefined;
-  if (major === undefined) throw new Error("The Expo app's package.json declares no expo version");
-  return `~${major}.0.0`;
-}
-
-/**
  * @typedef {object} Step
  * @property {string} kind
  * @property {string} name
@@ -207,24 +195,14 @@ function main() {
       kinds.map((kind) => [kind, connector(kind, kind === 'api' ? '.' : APPS[kind])]),
     );
     // The dependencies the device connectors bring (their next steps).
-    // What `add` declared in the web app (zod, for the contract's types and specs).
-    if (added.spa === true) {
-      run('spa', 'install what add declared', 'pnpm', [
+    // What `add` declared in the apps: the web app's zod, the Expo app's
+    // expo-crypto (at the newest version within its SDK that the
+    // supply-chain settings accept: minimumReleaseAge is never bypassed).
+    if (added.spa === true || added.expo === true) {
+      run('all', 'install what add declared', 'pnpm', [
         'install',
         '--prefer-offline',
         '--no-frozen-lockfile',
-      ]);
-    }
-    if (added.expo === true) {
-      // A native module of the app's Expo SDK (needs the registry). Its
-      // newest version within the SDK that the supply-chain settings accept
-      // (`expo install` asks for the newest one, which may be too recent for
-      // minimumReleaseAge: never bypassed).
-      run('expo', 'add expo-crypto', 'pnpm', [
-        '--filter',
-        PACKAGES.expo,
-        'add',
-        `expo-crypto@${sdkRange(read(`${APPS.expo}/package.json`))}`,
       ]);
     }
 

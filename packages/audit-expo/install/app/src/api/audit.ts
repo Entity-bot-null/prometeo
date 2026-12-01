@@ -8,7 +8,7 @@ import {
 import { toAppError } from '@/lib/errors';
 
 import { api } from './client';
-import { errorFromResponse, unwrapWith } from './unwrap';
+import { unwrapWith } from './unwrap';
 
 // The routes the API's Audit Hub connector adds (Audit Hub's
 // docs/audit/connection-guide.md), through the app's one client: the
@@ -82,19 +82,4 @@ export const auditTransport: AuditTransport = {
       }),
       AnsweredSecurityPromptSchema,
     ),
-
-  async registerPushToken(token, platform) {
-    const { error, response } = await api.PUT('/api/account/push-token', {
-      body: { token, platform },
-    });
-    // 404: the API has no push module (AUDIT_HUB_PUSH): nothing to register.
-    if (response.status === 404) return false;
-    if (!response.ok) throw errorFromResponse(response, error);
-    return true;
-  },
-
-  async unregisterPushToken(token) {
-    const { error, response } = await api.DELETE('/api/account/push-token', { body: { token } });
-    if (!response.ok && response.status !== 404) throw errorFromResponse(response, error);
-  },
 };

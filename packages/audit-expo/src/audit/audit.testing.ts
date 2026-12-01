@@ -16,7 +16,6 @@ import type {
   AnsweredSecurityPrompt,
   ClientEventBatch,
   PromptAnswer,
-  PushPlatform,
   RandomFill,
   SecurityPrompt,
 } from './contract';
@@ -92,13 +91,10 @@ export function memoryInstallation(id: string | null = null): InstallationIdStor
 /** The app's API, scripted: every batch is accepted unless `answer` says otherwise. */
 export class FakeTransport implements AuditTransport {
   readonly batches: ClientEventBatch[] = [];
-  readonly pushTokens = new Map<string, PushPlatform>();
-  readonly unregistered: string[] = [];
   readonly answers: { id: string; answer: PromptAnswer }[] = [];
   readonly activityQueries: { cursor?: string; limit: number }[] = [];
   prompts: SecurityPrompt[] = [];
   pages: ActivityPage[] = [{ items: [] }];
-  pushModule = true;
   answer: (batch: ClientEventBatch) => SendResult | Promise<SendResult> = (batch) => ({
     kind: 'answered',
     results: batch.events.map((event) => ({ eventId: event.eventId, status: 'accepted' })),
@@ -127,17 +123,6 @@ export class FakeTransport implements AuditTransport {
     this.answers.push({ id, answer });
     this.prompts = this.prompts.filter((candidate) => candidate.id !== id);
     return Promise.resolve({ ...prompt, answer });
-  }
-
-  registerPushToken(token: string, platform: PushPlatform): Promise<boolean> {
-    if (this.pushModule) this.pushTokens.set(token, platform);
-    return Promise.resolve(this.pushModule);
-  }
-
-  unregisterPushToken(token: string): Promise<void> {
-    this.unregistered.push(token);
-    this.pushTokens.delete(token);
-    return Promise.resolve();
   }
 
   /** The events sent, by action, in order. */
@@ -179,16 +164,14 @@ export class ManualTriggers implements AuditTriggers {
   }
 }
 
+/** The warnings the client logged, in order. */
 export class RecordingLogger implements AuditLogger {
-  readonly lines: { level: 'info' | 'warn'; message: string; data?: object }[] = [];
-  info(message: string, data?: Record<string, string | number | boolean>): void {
-    this.lines.push({ level: 'info', message, data });
-  }
+  readonly lines: { message: string; data?: object }[] = [];
   warn(message: string, data?: Record<string, string | number | boolean>): void {
-    this.lines.push({ level: 'warn', message, data });
+    this.lines.push({ message, data });
   }
-  messages(level: 'info' | 'warn'): string[] {
-    return this.lines.filter((line) => line.level === level).map((line) => line.message);
+  messages(): string[] {
+    return this.lines.map((line) => line.message);
   }
 }
 

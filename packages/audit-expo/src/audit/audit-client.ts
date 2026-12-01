@@ -13,7 +13,6 @@ import {
   type ClientEventBatch,
   ClientEventSchema,
   DEVICE_ID_PATTERN,
-  EXPO_PUSH_TOKEN_PATTERN,
   LIMITS,
   type Outcome,
   type Resource,
@@ -50,13 +49,6 @@ export class AuditEventError extends Error {
   override readonly name = 'AuditEventError';
 }
 
-/** The token expo-notifications gives (src/lib/notifications: PushToken). */
-export interface PushTokenInput {
-  kind: 'expo' | 'device';
-  value: string;
-  platform: 'ios' | 'android';
-}
-
 export interface AuditClient {
   /**
    * Queues one of the device's events for the signed-in user. Signed out, it
@@ -68,8 +60,10 @@ export interface AuditClient {
   bindUser(userId: string): Promise<void>;
   /**
    * Before session.signOut(), while the token is still valid: sends the queue
-   * and forgets the phone's push token for at most three seconds, then
-   * discards what is left (reported in a later batch as discardedAtSignOut).
+   * for at most three seconds, then discards what is left (reported in a
+   * later batch as discardedAtSignOut). The phone's push token is the app's
+   * own (its devices, src/lib/notifications): "Was it you?" reaches it
+   * through the API's push outbox.
    */
   beforeSignOut(): Promise<void>;
   /** From session.onSignOut: an expiry is recorded, for the user's next session; nothing more is sent. */
@@ -82,8 +76,6 @@ export interface AuditClient {
   deviceId(): Promise<string>;
   /** X-App-Version, X-App-Build, X-App-Platform and X-Device-Id, for every request to the API. */
   requestHeaders(): Promise<Record<string, string>>;
-  /** The PushTokenRegistrar of src/lib/notifications: the phone's Expo push token, for the signed-in user. */
-  registerPushToken(token: PushTokenInput): Promise<void>;
 }
 
 interface Pending {
@@ -383,13 +375,6 @@ export function createAuditClient(deps: AuditDependencies): AuditClient {
     await record({ action: 'client.session.started', withLocation: true });
   }
 
-  async function forgetPushToken(): Promise<void> {
-    const token = await queue.meta('push_token');
-    if (token === null) return;
-    await transport.unregisterPushToken(token);
-    await queue.setMeta('push_token', null);
-  }
-
   const client: AuditClient = {
     record,
 
@@ -426,10 +411,7 @@ export function createAuditClient(deps: AuditDependencies): AuditClient {
       }
       if (ref === null) return;
       const deadline = wait(SIGN_OUT_FLUSH_MS);
-      const work = (async () => {
-        await flushNow(true);
-        await forgetPushToken();
-      })().catch((error: unknown) => {
+      const work = flushNow(true).catch((error: unknown) => {
         failed('sending the queue at sign-out', error);
       });
       await Promise.race([work.finally(deadline.cancel), deadline.done]);
@@ -439,7 +421,6 @@ export function createAuditClient(deps: AuditDependencies): AuditClient {
         const removed = await queue.removeUser(ref);
         if (removed > 0) await addDiscarded(removed);
         await queue.setMeta('user', null);
-        await queue.setMeta('push_token', null);
       } catch (error) {
         failed('emptying the queue at sign-out', error);
       }
@@ -478,21 +459,6 @@ export function createAuditClient(deps: AuditDependencies): AuditClient {
 
     async requestHeaders() {
       return requestHeadersOf(deps.device.facts(), await installationId());
-    },
-
-    async registerPushToken(token) {
-      if (token.kind !== 'expo' || !EXPO_PUSH_TOKEN_PATTERN.test(token.value)) {
-        logger.info('Push token not registered: the API takes Expo push tokens only');
-        return;
-      }
-      try {
-        if (!deps.signedIn() || (await currentUser()) === null) return;
-        if (await transport.registerPushToken(token.value, token.platform)) {
-          await queue.setMeta('push_token', token.value);
-        }
-      } catch (error) {
-        failed('registering the push token', error);
-      }
     },
   };
   return client;

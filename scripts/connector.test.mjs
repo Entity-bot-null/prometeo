@@ -32,6 +32,7 @@ import {
   EXPO_CONTRACT_FILES,
   extrasOf,
   forBundler,
+  forMigrationRules,
   HUB_ONLY_CONTRACT_FILES,
   KINDS,
   MANIFEST,
@@ -48,8 +49,10 @@ import {
   walk,
   wireApi,
   wireProject,
+  wireMobile,
   wireWeb,
   WEB_WIRING_MARK,
+  MOBILE_WIRING_MARK,
   withBackRelations,
   withoutConnector,
   writeMigration,
@@ -69,8 +72,7 @@ const SCHEMA = `${PRODUCT.api}/prisma/schema.prisma`;
 const PACKAGE = 'packages/audit-nestjs';
 const BEGIN = '// audit-connector:begin';
 const END = '// audit-connector:end';
-const BACK_RELATION =
-  '  auditSecurityPrompts AuditSecurityPrompt[] // audit-connector\n  auditPushTokens AuditPushToken[] // audit-connector';
+const BACK_RELATION = '  auditSecurityPrompts AuditSecurityPrompt[] // audit-connector';
 const NOW = new Date('2026-10-15T12:34:56.789Z');
 
 /** A project's schema: a model named like User before it, a relation to it after. */
@@ -507,6 +509,16 @@ describe('resolveTarget', () => {
 });
 
 describe('withBackRelations and withoutConnector', () => {
+  test("adds the connector's push kind to the project's PushKind, marked, and takes it back", () => {
+    const schema = `${PROJECT_SCHEMA}\nenum PushKind {\n  password_changed\n}\n`;
+    const added = withBackRelations(schema);
+    assert.match(
+      added,
+      /^enum PushKind \{\n {2}password_changed\n {2}security_prompt \/\/ audit-connector\n\}$/m,
+    );
+    assert.equal(withoutConnector(added), schema);
+  });
+
   test("adds the marked back-relation as model User's last field, and nowhere else", () => {
     const schema = withBackRelations(PROJECT_SCHEMA);
     assert.equal(
@@ -1049,6 +1061,7 @@ describe('wireProject, as add runs it', () => {
     `${PRODUCT.api}/src/env/env.schema.ts`,
     `${PRODUCT.api}/src/app.module.ts`,
     `${PRODUCT.api}/src/openapi/openapi.spec.ts`,
+    `${PRODUCT.api}/src/infrastructure/push/push.templates.ts`,
   ];
 
   /** A project with this repository's API files where the wiring goes. */
@@ -1157,6 +1170,87 @@ describe('wireWeb, as add --kind spa runs it', () => {
       assert.match(nextSteps(skipped), /^1\. `pnpm add -D zod` in the web app/m);
     },
   );
+});
+
+describe('wireMobile, as add --kind expo runs it', () => {
+  const hasMobile = existsSync(join(REPO, PRODUCT.mobile, 'package.json'));
+  const WIRED = [
+    'src/lib/storage/index.ts',
+    'src/api/http.ts',
+    'src/api/client.ts',
+    'src/test/setup.ts',
+  ];
+
+  /** This repository's Expo app, as far as the wiring reads it. */
+  function prometeoMobile() {
+    const dir = join(TMP, `mobile-app-${String((counter += 1))}`);
+    for (const file of ['package.json', ...WIRED]) {
+      write(dir, file, read(REPO, `${PRODUCT.mobile}/${file}`));
+    }
+    return dir;
+  }
+
+  test(
+    "this repository's Expo app: expo-crypto, the storage key, the request headers, the test doubles",
+    { skip: !hasMobile },
+    () => {
+      const files = wireMobile((path) => read(prometeoMobile(), path));
+      const pkg = JSON.parse(files.get('package.json') ?? '{}');
+      const expo = JSON.parse(read(REPO, `${PRODUCT.mobile}/package.json`)).dependencies.expo;
+      assert.equal(pkg.dependencies['expo-crypto'], `~${String(/(\d+)\./.exec(expo)?.[1])}.0.0`);
+      assert.match(
+        files.get('src/lib/storage/index.ts') ?? '',
+        /^ {2}auditInstallation: 'audit\.installation',$/m,
+      );
+      assert.match(
+        files.get('src/api/http.ts') ?? '',
+        /if \(!headers\.has\(name\)\) headers\.set\(name, value\);/,
+      );
+      assert.ok((files.get('src/api/client.ts') ?? '').includes(MOBILE_WIRING_MARK));
+      assert.match(files.get('src/test/setup.ts') ?? '', /jest\.mock\('expo-sqlite'/);
+    },
+  );
+
+  test(
+    'add --kind expo wires the app once; an app whose client moved is left alone',
+    { skip: !hasMobile },
+    () => {
+      const app = prometeoMobile();
+      const result = add(app, 'expo');
+      assert.deepEqual(result.wiring.wired, ['package.json', ...WIRED]);
+      assert.match(nextSteps(result), /^1\. Wired: package\.json, src\/lib\/storage\/index\.ts, /m);
+      assert.deepEqual(wireProject(app, 'expo'), { wired: [] });
+
+      const moved = prometeoMobile();
+      write(moved, 'src/api/client.ts', 'export const api = {};\n');
+      const storage = read(moved, 'src/lib/storage/index.ts');
+      const skipped = add(moved, 'expo');
+      assert.deepEqual(skipped.wiring.wired, []);
+      assert.match(skipped.wiring.skipped ?? '', /client\.ts: no "const common = \{\\n"/);
+      assert.equal(read(moved, 'src/lib/storage/index.ts'), storage);
+      assert.match(nextSteps(skipped), /^1\. `pnpm expo install expo-crypto` in the app/m);
+    },
+  );
+});
+
+describe('forMigrationRules', () => {
+  test("an enum value added only if missing, a contract step's reason right above it", () => {
+    const sql = forMigrationRules(
+      [
+        'ALTER TYPE "PushKind" ADD VALUE \'security_prompt\';',
+        'ALTER TYPE "Other" ADD VALUE IF NOT EXISTS \'x\';',
+        '-- DropTable',
+        'DROP TABLE "audit_push_tokens";',
+        'DROP TABLE "something_else";',
+      ].join('\n'),
+    ).split('\n');
+    assert.equal(sql[0], 'ALTER TYPE "PushKind" ADD VALUE IF NOT EXISTS \'security_prompt\';');
+    assert.equal(sql[1], 'ALTER TYPE "Other" ADD VALUE IF NOT EXISTS \'x\';');
+    assert.match(sql[3] ?? '', /^-- contract: connector 0\.4\.0 pushes "Was it you\?" through/);
+    assert.equal(sql[4], 'DROP TABLE "audit_push_tokens";');
+    // Nothing the connector does not know about gets a reason from it.
+    assert.equal(sql[5], 'DROP TABLE "something_else";');
+  });
 });
 
 describe('nextSteps', () => {

@@ -77,7 +77,7 @@ export function retryDelay(attempts: number, random: () => number = Math.random)
 }
 
 /**
- * Sends the queue to Audit Hub (docs/design/audit-hub/contract.md#ingestion-api):
+ * Sends the queue to Audit Hub (docs/audit/design/contract.md#ingestion-api):
  * every two seconds, one instance at a time (the project's LockService, and
  * the database lock of the numbering), it numbers the committed rows in
  * order, sends them in signed batches, and deletes what Audit Hub answered

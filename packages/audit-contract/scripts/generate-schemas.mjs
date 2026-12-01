@@ -1,5 +1,5 @@
 // Writes the contract's JSON Schema files (schema/v1/*.json) from the compiled
-// Zod schemas. Run through `pnpm --filter audit-contract schemas`, which
+// Zod schemas. Run through `pnpm --filter @prometeo/audit-contract schemas`, which
 // compiles first; src/json-schemas.spec.ts fails when the files drift.
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

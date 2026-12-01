@@ -25,7 +25,7 @@ import { WebhookReplySchema, WebhookSchema } from './webhook.js';
 // The published, language-neutral form of the contract: JSON Schema (draft
 // 2020-12) generated from the Zod schemas, committed under schema/v1/ and
 // drift-checked by json-schemas.spec.ts. Regenerate with
-// `pnpm --filter audit-contract schemas` (part of `pnpm contract`).
+// `pnpm --filter @prometeo/audit-contract schemas` (part of `pnpm contract`).
 
 const BASE_ID = 'https://audit-hub.invalid/schema/v1/';
 

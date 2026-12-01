@@ -41,7 +41,7 @@ type ActionRequest = z.infer<typeof ResponseActionRequestedDataSchema>;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Audit Hub's webhooks (docs/design/audit-hub/contract.md#webhooks): verified
+ * Audit Hub's webhooks (docs/audit/design/contract.md#webhooks): verified
  * (the signature over the canonical body, within five minutes), handled once
  * per delivery id, each in one transaction with its outcome. An unknown
  * type is answered `unsupported`, so a newer Audit Hub breaks nothing.

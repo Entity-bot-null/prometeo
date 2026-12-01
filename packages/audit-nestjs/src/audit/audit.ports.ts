@@ -3,7 +3,7 @@ import type { AuditTx } from './host.js';
 import type { z } from 'zod';
 
 // What the connector needs from the project, implemented once in
-// audit.wiring.ts with the project's own services (docs/adr/0009): its
+// audit.wiring.ts with the project's own services (docs/audit/adr/0009): its
 // database (Prisma), its lock (LockService), its HTTP client
 // (createExternalHttpClient) and what it does when Audit Hub asks.
 

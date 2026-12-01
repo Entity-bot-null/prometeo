@@ -19,7 +19,7 @@ import {
 } from './contract/index.js';
 
 /**
- * Audit Hub's API for applications (docs/design/audit-hub/contract.md):
+ * Audit Hub's API for applications (docs/audit/design/contract.md):
  * every request signed with the application's key, over the project's
  * transport (createExternalHttpClient: timeouts, metrics, logs).
  */

@@ -5,7 +5,7 @@ import { generateJsonSchemas, schemaFileText } from './json-schemas.js';
 
 // Contract drift guard, like the API's openapi.spec.ts: the committed
 // schema/v1/*.json must be what the Zod schemas produce. When it fails, run
-// `pnpm --filter audit-contract schemas` (or `pnpm contract`).
+// `pnpm --filter @prometeo/audit-contract schemas` (or `pnpm contract`).
 const directory = fileURLToPath(new URL('../schema/v1/', import.meta.url));
 
 describe('published JSON Schema', () => {

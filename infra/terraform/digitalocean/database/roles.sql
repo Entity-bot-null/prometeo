@@ -35,7 +35,7 @@ WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = :'database_name') \gex
 -- as app_migrator: tables and sequences the migrator creates later get them
 -- too. Never the migration history: run again after the migrations, the
 -- grant on every table would give it back, so it is taken back here (a
--- migration does so at the first deployment, apps/api/prisma/migrations).
+-- migration of each API does so at the first deployment).
 \connect :database_name
 SET ROLE app_migrator;
 GRANT CONNECT ON DATABASE :"database_name" TO app_runtime;

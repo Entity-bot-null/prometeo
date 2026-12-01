@@ -5,8 +5,8 @@ name: Release
 # keeps one release pull request open: the next semantic version, one for the
 # whole repository, and the CHANGELOG.md entry. The version is written to the
 # root package.json and, as extra-files of .github/release-please-config.json,
-# to each app's package.json (apps/mobile's is the app's user-visible version
-# that apps/mobile/app.config.ts reads) and to each API contract's
+# to each app's package.json (the mobile app's is its user-visible version,
+# which its app.config.ts reads) and to each API contract's
 # info.version (openapi/api.json, openapi/audit-api.json); a file of an app the
 # project does not hold is skipped. Merging it, after review and CI like any
 # pull request, tags vX.Y.Z (immutable, .github/rulesets/tags.json), publishes

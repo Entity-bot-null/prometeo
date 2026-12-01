@@ -47,9 +47,9 @@ function makeRepo() {
   const files = {
     '.gitignore': 'node_modules/\ndist/\n.env\ncoverage/\n',
     '.semgrepignore': 'generated/\n',
-    'apps/api/src/main.ts': 'export {};\n',
-    'apps/api/Dockerfile': 'FROM node:24\n',
-    'apps/web/nginx/default.conf': 'server {}\n',
+    'apps/server/src/main.ts': 'export {};\n',
+    'apps/server/Dockerfile': 'FROM node:24\n',
+    'apps/site/nginx/default.conf': 'server {}\n',
     '.github/workflows/ci.yml': 'on: push\n',
     'generated/schema.ts': 'export {};\n',
     'docs/ñandú y espacios.md': '# special name\n',
@@ -87,9 +87,9 @@ describe('file selection', () => {
       '.github/workflows/ci.yml',
       '.gitignore',
       '.semgrepignore',
-      'apps/api/Dockerfile',
-      'apps/api/src/main.ts',
-      'apps/web/nginx/default.conf',
+      'apps/server/Dockerfile',
+      'apps/server/src/main.ts',
+      'apps/site/nginx/default.conf',
       'docs/ñandú y espacios.md',
       'generated/schema.ts',
     ]);
@@ -111,22 +111,22 @@ describe('file selection', () => {
     // Semgrep's nginx rules only select *.conf files: under its own name, the
     // configuration the web image actually runs would never be checked.
     const dir = makeRepo();
-    writeFileSync(join(dir, 'apps/web/nginx/site.conf.template'), 'server { listen 8080; }\n');
+    writeFileSync(join(dir, 'apps/site/nginx/site.conf.template'), 'server { listen 8080; }\n');
     // A template next to a file of the name it renders to keeps its own name.
-    writeFileSync(join(dir, 'apps/web/nginx/default.conf.template'), 'server {}\n');
-    git(dir, ['add', 'apps/web/nginx']);
+    writeFileSync(join(dir, 'apps/site/nginx/default.conf.template'), 'server {}\n');
+    git(dir, ['add', 'apps/site/nginx']);
     const { files } = selectFiles(dir);
     const copy = copyToTemp(files, dir);
     try {
       const tree = listTree(copy);
-      assert.equal(tree.includes('apps/web/nginx/site.conf'), true);
-      assert.equal(tree.includes('apps/web/nginx/site.conf.template'), false);
+      assert.equal(tree.includes('apps/site/nginx/site.conf'), true);
+      assert.equal(tree.includes('apps/site/nginx/site.conf.template'), false);
       assert.equal(
-        readFileSync(join(copy, 'apps/web/nginx/site.conf'), 'utf8'),
+        readFileSync(join(copy, 'apps/site/nginx/site.conf'), 'utf8'),
         'server { listen 8080; }\n',
       );
-      assert.equal(tree.includes('apps/web/nginx/default.conf'), true);
-      assert.equal(tree.includes('apps/web/nginx/default.conf.template'), true);
+      assert.equal(tree.includes('apps/site/nginx/default.conf'), true);
+      assert.equal(tree.includes('apps/site/nginx/default.conf.template'), true);
       assert.equal(tree.length, files.length);
     } finally {
       rmSync(copy, { recursive: true, force: true });
@@ -135,8 +135,8 @@ describe('file selection', () => {
 
   test('a deleted tracked file is left out', () => {
     const dir = makeRepo();
-    rmSync(join(dir, 'apps/api/Dockerfile'));
-    assert.equal(selectFiles(dir).files.includes('apps/api/Dockerfile'), false);
+    rmSync(join(dir, 'apps/server/Dockerfile'));
+    assert.equal(selectFiles(dir).files.includes('apps/server/Dockerfile'), false);
   });
 
   test('a symbolic link is reported and not followed', (t) => {

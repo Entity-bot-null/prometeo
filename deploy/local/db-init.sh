@@ -4,9 +4,13 @@
 # (/docker-entrypoint-initdb.d), after it created POSTGRES_DB (`app`, the
 # product API's). One server hosts every database of the repository, each
 # owned by the development user:
-#   app_test     the product API's integration suite (apps/api)
-#   audit        Audit Hub's API (apps/audit-api)
+# prometeo:begin api
+#   app_test     the product API's integration suite
+# prometeo:end api
+# prometeo:begin audit
+#   audit        Audit Hub's API
 #   audit_test   Audit Hub's integration suite
+# prometeo:end audit
 # The suites create their database themselves when it is missing (their
 # global setup) and the end-to-end suites reseed `<db>_e2e` on every run;
 # creating them here only spares the first run. A volume created before a

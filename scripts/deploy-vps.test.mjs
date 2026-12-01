@@ -33,7 +33,9 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { after, beforeEach, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+// prometeo:begin api
 import { hasApp } from './lib/workspace.mjs';
+// prometeo:end api
 
 /**
  * A server deployment: its folder, its images (in deploy.sh's order: the

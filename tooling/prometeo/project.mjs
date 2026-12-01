@@ -3,7 +3,18 @@
 // that nothing left refers to them. Every function takes the project's root,
 // so the tests run them on throwaway copies.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 
 import { hasMarkers, isMarkdown, scanMarkers, stripMarkers } from './markers.mjs';
@@ -12,7 +23,9 @@ import {
   isTargetName,
   JSON_EDITS,
   PROFILES,
+  REFERENCE_EXEMPT,
   TARGET_NAMES,
+  TEMPLATE_ONLY,
   TARGETS,
   unmetRequirements,
 } from './targets.mjs';
@@ -26,11 +39,6 @@ export const MANIFEST = 'prometeo.json';
  * pnpm-lock.yaml is rewritten by `pnpm install` after an init.
  */
 const UNSEARCHED = new Set(['pnpm-lock.yaml', 'CHANGELOG.md']);
-/**
- * The CLI names every target by design: its own files are never searched for
- * references (their markers, if any, are still checked).
- */
-const SELF = 'tooling/prometeo/';
 /** Folders never walked when the project is not a git repository. */
 const SKIPPED_DIRS = new Set([
   '.git',
@@ -278,8 +286,10 @@ export function planInit(root, kept) {
     ).length;
     if (count > 0) markedFiles.push({ file, blocks: count });
   }
-  const scripts = readRootScripts(root).filter((script) =>
-    dropped.some((name) => TARGETS[name].scripts.includes(script)),
+  const scripts = readRootScripts(root).filter(
+    (script) =>
+      dropped.some((name) => TARGETS[name].scripts.includes(script)) ||
+      (dropped.length > 0 && TEMPLATE_ONLY.scripts.includes(script)),
   );
   return { kept: [...kept], dropped, paths, markedFiles, scripts };
 }
@@ -326,7 +336,9 @@ export function applyPlan(root, plan, options) {
   }
   const pkgPath = join(root, 'package.json');
   const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
-  for (const script of plan.scripts) delete pkg.scripts[script];
+  pkg.scripts = Object.fromEntries(
+    Object.entries(pkg.scripts ?? {}).filter(([script]) => !plan.scripts.includes(script)),
+  );
   if (options.name) pkg.name = options.name;
   writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
   const manifest = readManifest(root);
@@ -418,7 +430,7 @@ export function checkProject(root) {
         }
       }
     }
-    if (references.length === 0 || file.startsWith(SELF)) continue;
+    if (references.length === 0 || REFERENCE_EXEMPT.some((path) => file.startsWith(path))) continue;
     const lines = text.split('\n');
     lines.forEach((content, index) => {
       for (const token of references) {
@@ -433,4 +445,27 @@ export function checkProject(root) {
     });
   }
   return findings;
+}
+
+/**
+ * What a project shaped to `kept` would still refer to: the project's files
+ * copied to a throwaway folder, shaped there, and checked. The project itself
+ * is left alone.
+ * @param {string} root
+ * @param {readonly TargetName[]} kept
+ * @param {string} profile
+ * @returns {Finding[]}
+ */
+export function previewProfile(root, kept, profile) {
+  const copy = mkdtempSync(join(tmpdir(), `prometeo-${profile}-`));
+  try {
+    for (const file of projectFiles(root)) {
+      mkdirSync(dirname(join(copy, file)), { recursive: true });
+      cpSync(join(root, file), join(copy, file));
+    }
+    applyPlan(copy, planInit(copy, kept), { profile });
+    return checkProject(copy);
+  } finally {
+    rmSync(copy, { recursive: true, force: true });
+  }
 }

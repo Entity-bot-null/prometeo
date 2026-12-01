@@ -21,11 +21,19 @@ import {
   matchesWildcard,
   mentions,
   planInit,
+  previewProfile,
   projectFiles,
   readManifest,
   resolveTargets,
 } from './project.mjs';
-import { OWNERSHIP, PROFILES, TARGET_NAMES, TARGETS } from './targets.mjs';
+import {
+  droppedPaths,
+  OWNERSHIP,
+  PROFILES,
+  TARGET_NAMES,
+  TARGETS,
+  TEMPLATE_ONLY,
+} from './targets.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const scratch = mkdtempSync(join(tmpdir(), 'prometeo-test-'));
@@ -158,6 +166,20 @@ describe('planInit and applyPlan', () => {
   });
 });
 
+describe('previewProfile', () => {
+  it('reports what a shaped copy would refer to, leaving the project alone', () => {
+    const root = fixture();
+    writeFileSync(join(root, 'notes.md'), 'Built with apps/mobile in mind.\n');
+    const findings = previewProfile(root, ['api', 'web', 'landing'], 'web');
+    assert.deepEqual(
+      findings.map(({ file, message }) => `${file}: ${message}`),
+      ['notes.md: refers to apps/mobile, which was dropped'],
+    );
+    assert.equal(existsSync(join(root, 'apps/mobile/package.json')), true);
+    assert.equal(readManifest(root).profile, 'full');
+  });
+});
+
 describe('checkProject', () => {
   it('finds references, blocks and apps a dropped target left behind', () => {
     const root = fixture();
@@ -190,9 +212,10 @@ describe('the registry', () => {
     }
   });
 
-  it('points at paths, apps and root scripts that exist in the template', () => {
+  it('points at paths, apps and root scripts that exist, for the targets this project keeps', () => {
     const pkg = JSON.parse(readFileSync(join(REPO, 'package.json'), 'utf8'));
-    for (const name of TARGET_NAMES) {
+    const kept = new Set(readManifest(REPO).targets);
+    for (const name of kept) {
       for (const app of TARGETS[name].apps) {
         assert.ok(existsSync(join(REPO, 'apps', app, 'package.json')), `apps/${app}`);
       }
@@ -200,8 +223,17 @@ describe('the registry', () => {
         assert.ok(Object.hasOwn(pkg.scripts, script), `root script ${script} (${name})`);
       }
     }
+    const dropped = new Set(droppedPaths(kept));
+    if (kept.size === TARGET_NAMES.length) {
+      for (const path of TEMPLATE_ONLY.paths) assert.ok(existsSync(join(REPO, path)), path);
+      for (const script of TEMPLATE_ONLY.scripts) {
+        assert.ok(Object.hasOwn(pkg.scripts, script), `root script ${script} (template)`);
+      }
+    }
     for (const entry of OWNERSHIP) {
-      for (const path of entry.paths) assert.ok(expandPath(REPO, path).length > 0, path);
+      for (const path of entry.paths) {
+        if (!dropped.has(path)) assert.ok(expandPath(REPO, path).length > 0, path);
+      }
     }
   });
 });
@@ -230,8 +262,15 @@ describe('every profile of the template', () => {
     }
   })();
 
+  const keeps = readManifest(REPO).targets;
   for (const profile of Object.keys(PROFILES)) {
-    it(`${profile}: leaves nothing that refers to a dropped target`, { skip: !inGit }, () => {
+    // A project shaped to a profile can only be shaped further to the
+    // profiles within it.
+    const reachable = (PROFILES[profile] ?? []).every((name) => keeps.includes(name));
+    const skip = !inGit
+      ? 'not a git checkout'
+      : !reachable && `this project dropped part of ${profile}`;
+    it(`${profile}: leaves nothing that refers to a dropped target`, { skip }, () => {
       const root = copyTemplate();
       const { kept } = resolveTargets({ profile });
       applyPlan(root, planInit(root, kept), { profile });

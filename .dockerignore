@@ -40,8 +40,11 @@
 **/*.dump
 # The mobile app's generated native projects and local state: never part of
 # a server image.
+# prometeo:begin mobile
 apps/mobile/android
 apps/mobile/ios
-**/.expo
 apps/mobile/.maestro/results
-apps/api/src/prisma/generated
+# prometeo:end mobile
+**/.expo
+# The Prisma clients: each image generates its own.
+apps/*/src/prisma/generated

@@ -1,0 +1,46 @@
+name: Profiles
+
+# The template's own promise: a project created with any profile works as if
+# it had been made for that profile alone (docs/monorepo.md#profiles). For each
+# profile, scripts/ci/profiles.mjs shapes a throwaway copy of the repository
+# with `pnpm prometeo init`, installs it and runs the gates that need no
+# services there: the consistency check, lint, type checking, the unit suites
+# and the script tests. A marker in the wrong place, an import of a dropped
+# app or a test that assumed every app was there fails here. The full profile
+# is this repository itself, checked by CI. `pnpm prometeo init` deletes this
+# workflow: a project created from the template has chosen its profile.
+# Nothing here holds a secret or can publish anything.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    # Weekly: a dependency or the registry can break a profile with no change
+    # here.
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: profiles-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  profile:
+    name: Profile ${{ matrix.profile }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [web, app, platform, audit]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - env:
+          PROFILE: ${{ matrix.profile }}
+        run: pnpm profiles:check --profile "$PROFILE"

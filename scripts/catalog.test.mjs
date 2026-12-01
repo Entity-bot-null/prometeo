@@ -12,9 +12,12 @@ import {
   writeCatalogBlock,
 } from './catalog.mjs';
 
-const MOBILE = ['apps', 'mobile'].join('/');
-const WEB = ['apps', 'web'].join('/');
-const API = ['apps', 'api'].join('/');
+// Fixture packages: an Expo app (it depends on expo) and two that are not.
+const EXPO_APP = 'apps/phone';
+const SITE = 'apps/site';
+const SERVER = 'apps/server';
+const EXPO = { dependencies: { expo: '~58.0.0' } };
+const PLAIN = { dependencies: {} };
 
 /**
  * @param {string} dir
@@ -57,28 +60,32 @@ describe('chooseVersion', () => {
 });
 
 describe('keptOut', () => {
-  test("the mobile app's Expo-managed dependencies, in the mobile app only", () => {
+  test('the Expo-managed dependencies, in an Expo app only', () => {
     for (const name of ['react', 'expo', 'expo-router', 'react-native-screens', 'typescript']) {
-      assert.equal(keptOut(name, MOBILE), true, name);
+      assert.equal(keptOut(name, EXPO), true, name);
     }
-    assert.equal(keptOut('react', WEB), false);
-    assert.equal(keptOut('zod', MOBILE), false);
+    assert.equal(keptOut('zod', EXPO), false);
+    assert.equal(keptOut('react', PLAIN), false);
   });
 
   test('the OpenTelemetry packages everywhere, until both APIs share a major', () => {
-    assert.equal(keptOut('@opentelemetry/api', API), true);
+    assert.equal(keptOut('@opentelemetry/api', PLAIN), true);
   });
 });
 
 describe('planCatalog and catalogProblems', () => {
   const importers = [
     importer('', { typescript: '~6.0.3' }),
-    importer(WEB, { typescript: '~6.0.3', vitest: '^5.1.1' }, { react: '^19.3.1' }),
-    importer(API, { typescript: '~6.0.3', vitest: '^5.0.4' }, { zod: '^4.6.7' }),
-    importer(MOBILE, { typescript: '~6.0.3' }, { react: '19.3.0', zod: '^4.6.7' }),
+    importer(SITE, { typescript: '~6.0.3', vitest: '^5.1.1' }, { react: '^19.3.1' }),
+    importer(SERVER, { typescript: '~6.0.3', vitest: '^5.0.4' }, { zod: '^4.6.7' }),
+    importer(
+      EXPO_APP,
+      { typescript: '~6.0.3' },
+      { expo: '~58.0.0', react: '19.3.0', zod: '^4.6.7' },
+    ),
   ];
 
-  test("what two packages or more share, at its newest version, the mobile app's Expo-managed ones aside", () => {
+  test("what two packages or more share, at its newest version, an Expo app's Expo-managed ones aside", () => {
     assert.deepEqual(planCatalog(importers, {}), {
       catalog: { typescript: '~6.0.3', vitest: '^5.1.1', zod: '^4.6.7' },
       problems: [],
@@ -89,12 +96,12 @@ describe('planCatalog and catalogProblems', () => {
     const problems = catalogProblems(
       [
         importer('', { typescript: 'catalog:' }),
-        importer(WEB, { typescript: '~6.0.3', vitest: 'catalog:' }),
+        importer(SITE, { typescript: '~6.0.3', vitest: 'catalog:' }),
       ],
       { typescript: '~6.0.3', zod: '^4.6.7' },
     );
     assert.equal(problems.length, 3);
-    assert.match(problems[0] ?? '', /typescript: used by the root, apps\/web, but apps\/web/);
+    assert.match(problems[0] ?? '', /typescript: used by the root, apps\/site, but apps\/site/);
     assert.match(problems.join('\n'), /vitest is "catalog:", but the catalog has no vitest/);
     assert.match(problems.join('\n'), /the catalog's zod is used by no package/);
   });
@@ -104,8 +111,8 @@ describe('planCatalog and catalogProblems', () => {
       catalogProblems(
         [
           importer('', { typescript: 'catalog:' }),
-          importer(WEB, { typescript: 'catalog:' }),
-          importer(MOBILE, { typescript: '~6.0.3' }),
+          importer(SITE, { typescript: 'catalog:' }),
+          importer(EXPO_APP, { typescript: '~6.0.3' }, { expo: '~58.0.0' }),
         ],
         { typescript: '~6.0.3' },
       ),

@@ -192,12 +192,28 @@ export const OWNERSHIP = Object.freeze([
       'observability/prometheus/tests/audit-*.test.yaml',
       'scripts/connector.mjs',
       'scripts/connector.test.mjs',
+      'scripts/connector-check.mjs',
+      'scripts/connector-check.test.mjs',
       'scripts/dev-demo.mjs',
       'scripts/dev-demo.test.mjs',
       'scripts/client-hints.test.mjs',
     ],
   },
 ]);
+
+/**
+ * What only the template itself uses: the check that every profile works
+ * (.github/workflows/profiles.yml). A project that drops any target has
+ * chosen its profile, and loses it.
+ */
+export const TEMPLATE_ONLY = Object.freeze({
+  paths: Object.freeze([
+    '.github/workflows/profiles.yml',
+    'scripts/ci/profiles.mjs',
+    'scripts/ci/profiles.test.mjs',
+  ]),
+  scripts: Object.freeze(['profiles:check']),
+});
 
 /**
  * JSON files that list per-app paths (JSON holds no markers): each entry
@@ -235,6 +251,19 @@ export const JSON_EDITS = Object.freeze([
       }
     },
   },
+]);
+
+/**
+ * Files that name every target by design, never searched for references to
+ * a dropped one (their markers are still checked): the CLI itself, and the CI
+ * planner, which maps every app the template knows to its jobs and plans only
+ * those a project holds (scripts/ci/plan.mjs), with its tests.
+ * @type {readonly string[]}
+ */
+export const REFERENCE_EXEMPT = Object.freeze([
+  'tooling/prometeo/',
+  'scripts/ci/plan.mjs',
+  'scripts/ci/plan.test.mjs',
 ]);
 
 /** @type {Readonly<Record<string, readonly TargetName[]>>} */
@@ -282,6 +311,7 @@ export function droppedPaths(kept) {
       : entry.targets.some((name) => kept.has(name));
     if (!keep) paths.push(...entry.paths);
   }
+  if (TARGET_NAMES.some((name) => !kept.has(name))) paths.push(...TEMPLATE_ONLY.paths);
   return paths;
 }
 

@@ -4,12 +4,18 @@
 # files a route below declares. The routes of each app the repository holds
 # are in routes/, staged by stage.sh when the image is built and included at
 # the end of the server block:
+# prometeo:begin landing
 #   landing (apps/landing)   the static pages at /, both languages
+# prometeo:end landing
+# prometeo:begin web
 #   web (apps/web)           the single-page app at /app/
+# prometeo:end web
+# prometeo:begin mobile
 #   app-links (apps/mobile)  the files that let the phones open /app/* in the app
-#   open-in-app (apps/mobile, without apps/web)
+#   open-in-app (the mobile app without the web app)
 #                            /app/* answered with the landing's open-in-app page
-#   no-landing (without apps/landing)
+# prometeo:end mobile
+#   no-landing (without the landing)
 #                            / sends to the app; anything else answers 404
 # ${API_UPSTREAM} and the other ${...} are substituted when the container
 # starts (templates of the official nginx image), after

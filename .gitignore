@@ -6,7 +6,7 @@ node_modules/
 dist-dev/
 
 # Generated at install/build time (prisma generate, astro sync)
-apps/api/src/prisma/generated/
+apps/*/src/prisma/generated/
 .astro/
 
 # Expo
@@ -99,3 +99,6 @@ Thumbs.db
 /playwright-report/
 /test-results/
 /blob-report/
+
+# Turborepo: local task cache and logs.
+.turbo/

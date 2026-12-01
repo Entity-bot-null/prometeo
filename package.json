@@ -1,8 +1,8 @@
 {
-  "name": "project-template-app",
-  "version": "1.0.0",
+  "name": "prometeo",
+  "version": "0.1.0",
   "private": true,
-  "description": "Mobile app template with its own backend: an Expo app (apps/mobile) and its NestJS API (apps/api), with architecture, quality, security, testing and delivery wired in from day 0. A pnpm workspace.",
+  "description": "Prometeo: one monorepo for web, mobile and audit projects. A NestJS API with its React SPA (apps/web), its Expo app (apps/mobile) and its public site (apps/landing), plus Audit Hub (apps/audit-api, apps/audit-panel, packages/audit-*), with architecture, quality, security, testing and delivery wired in from day 0. Each project keeps only the apps of its profile (pnpm prometeo init).",
   "packageManager": "pnpm@12.5.1",
   "engines": {
     "node": "^24.15.0 || >=26.0.0"
@@ -15,15 +15,15 @@
     "android": "pnpm --filter mobile android",
     "ios": "pnpm --filter mobile ios",
     "prebuild": "pnpm --filter mobile prebuild",
-    "build": "pnpm --recursive build",
+    "build": "turbo run build",
     "lint": "pnpm --filter api exec prisma generate && pnpm --filter mobile types:generate && eslint . --max-warnings=0",
     "lint:fix": "pnpm --filter api exec prisma generate && pnpm --filter mobile types:generate && eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "pnpm --recursive typecheck && tsc --noEmit -p tsconfig.json",
-    "test": "pnpm --recursive test",
-    "test:coverage": "pnpm --recursive test:coverage",
-    "test:integration": "pnpm --filter api test:integration",
+    "typecheck": "turbo run typecheck && tsc --noEmit -p tsconfig.json",
+    "test": "turbo run test",
+    "test:coverage": "turbo run test:coverage",
+    "test:integration": "turbo run test:integration --concurrency=1",
     "test:e2e": "playwright test --config e2e/playwright.config.ts",
     "test:e2e:mobile": "pnpm --filter mobile test:e2e",
     "test:e2e:mobile:stack": "pnpm --filter mobile test:e2e:stack",
@@ -69,8 +69,10 @@
     "prettier": "^3.9.10",
     "prettier-plugin-astro": "^1.1.2",
     "secretlint": "^13.1.0",
+    "turbo": "^2.11.0",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.72.0",
     "yaml": "^2.9.1"
-  }
+  },
+  "type": "module"
 }

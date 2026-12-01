@@ -1,11 +1,15 @@
-# pnpm settings of this repository: a workspace with one package per app in
-# apps/ (apps/mobile, the Expo app; docs/adr/0002-pnpm-monorepo.md). Isolated
-# installs (pnpm's default) are supported by Expo since SDK 54: every import
-# must be a declared dependency of the package that makes it, nothing works
-# by accident through hoisting. (Native Android builds on Windows need a
-# hoisted node_modules on that machine only: docs/testing.md#end-to-end.)
+# pnpm settings of Prometeo: one workspace for every deployable in apps/ and
+# every shared library and configuration in packages/
+# (docs/adr/0026-one-monorepo-for-every-profile.md). A project keeps the apps
+# of its profile only (`pnpm prometeo init`); every setting below applies to
+# whichever remain. Isolated installs (pnpm's default) are supported by Expo
+# since SDK 54: every import must be a declared dependency of the package that
+# makes it, nothing works by accident through hoisting. (Native Android builds
+# on Windows need a hoisted node_modules on that machine only:
+# docs/testing.md#end-to-end.)
 packages:
   - apps/*
+  - packages/*
 
 # Fail the install on a Node.js version outside package.json "engines".
 engineStrict: true
@@ -19,6 +23,8 @@ engineStrict: true
 # deps:check` fails from that date until both entries are deleted
 # (SECURITY.md#dependency-policy).
 minimumReleaseAge: 10080
+# Drops an exemption once an update moves the lockfile past its version.
+minimumReleaseAgeExcludePrune: true
 
 # Supply chain: a new version published with weaker evidence than its earlier
 # ones (for example without the provenance or trusted publisher they had) is
@@ -120,3 +126,10 @@ audit:
     # ^3.25.76, and no 3.x is fixed), a development tool validating its own
     # configuration. The app and the API use zod 4.6.7.
     - GHSA-mrhx-c7xc-m3w5
+
+# Reviewed peer exceptions: each entry says why the mismatch is safe.
+peerDependencyRules:
+  allowedVersions:
+    # Declares TypeScript 5 but generates the same output under TypeScript 6
+    # (each client's typecheck verifies the generated file on every run).
+    openapi-typescript>typescript: '6'

@@ -1,5 +1,5 @@
 {
-  "name": "web",
+  "name": "audit-panel",
   "version": "0.3.0",
   "private": true,
   "description": "Single-page app: React, React Router, typed API client generated from the OpenAPI contract.",

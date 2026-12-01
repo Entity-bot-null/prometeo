@@ -599,10 +599,10 @@ the page sees, through the app's own API:
 - `client.session.expired`: the server ended the page's session; sent if the same person signs in
   again on that page.
 
-It costs nothing until the API's connector is on: a buffer of at most 20 events in the initial
+It costs little while the API's connector is off: a buffer of at most 20 events in the initial
 bundle (`src/audit/report.ts`, a few hundred bytes), and the reporter in a lazy chunk that
-`src/main.tsx` loads after the first render only when `GET /api/auth/capabilities` says
-`auditClientEvents`. The reporter keeps the events in memory, per user, and sends them every
+`src/main.tsx` loads after the first render; the API's connector refuses its events (404) while
+it is off, and they are dropped. The reporter keeps the events in memory, per user, and sends them every
 30 seconds and when the page is hidden (`keepalive`, it may be closing): never one person's
 events with another's session. The account page lists the person's own activity.
 
@@ -613,20 +613,21 @@ pnpm connector add --kind spa --target ../my-project/apps/web
 It installs into the web app's own directory, with a manifest of its own (the project's root has
 the API's): the reporter in `src/audit/` with its specs, the part of the contract it uses in
 `src/audit/contract/`, and the adapter `src/audit/audit.wiring.ts` (the app's `api` client and
-session) with its spec. Then:
+session) with its spec. In a project created from Prometeo, `add` makes edits 1 to 3 itself, all or none,
+and lists the files it edited (then `pnpm install`); elsewhere, by hand:
 
-1. `pnpm add -D zod` in the web app (`pnpm --filter web add -D zod` in a project created from
-   Prometeo): the contract's types and specs. The bundle gets none of it:
-   the reporter imports only types and the UUIDv7 module (`connector.test.mjs` checks it).
-2. The API: `auditClientEvents: this.audit.enabled` in its capabilities (`AuthCapabilitiesSchema`
-   and `AuthController`); `pnpm contract`.
-3. `src/auth/capabilities.ts`: the new field, and `loadCapabilities()` exported for
-   `src/main.tsx`, which imports `./audit/audit.wiring` and calls `startAudit()`.
-4. `reportAudit()` in `src/auth/return-path.ts` (a refused path, once for each navigation: the
+1. `zod` among the web app's development dependencies: the contract's types and specs. The bundle
+   gets none of it: the reporter imports only types and the UUIDv7 module (`connector.test.mjs`
+   checks it).
+2. `src/main.tsx`: after the first render, import `./audit/audit.wiring` and call `startAudit()`.
+3. `reportAudit()` in `src/auth/return-path.ts` (a refused path, once for each navigation: the
    guard reads it on every render) and `src/auth/session.ts` (a refresh the server refused, with
    the user's id, before the session is cleared).
-5. `src/pages/AccountPage.tsx`: "Recent activity" from `GET /api/account/activity`, with the
+
+Then, by hand in every project:
+
+4. `src/pages/AccountPage.tsx`: "Recent activity" from `GET /api/account/activity`, with the
    geolocation database's attribution when the answer has one.
-6. `performance-budget.json`: the connector adds 1.7 kB to the total and nothing to the initial
+5. `performance-budget.json`: the connector adds 1.7 kB to the total and nothing to the initial
    JavaScript (the reporter's chunk 1.3 kB, the activity 0.4 kB): give the reporter a budget of its
    own and raise the total by 1 kB, with the reason.

@@ -2,15 +2,16 @@
 // product apps (docs/audit/adr/0017, which replaced the pinned example
 // projects of docs/audit/adr/0010). In a throwaway copy of the repository, as
 // it is on disk, each connector is installed the way `pnpm connector add`
-// installs it in a project created from Prometeo (which wires the API's
-// environment schema, module and public route), the integration points left
-// that are mechanical are done (the contract exported again and the
-// clients' types generated from it; the web app's zod, the Expo app's
-// expo-crypto), and every app a connector went into must then pass its own
-// gates there, with its own thresholds: its lint (when it has a lint
-// script), its typecheck and its tests with coverage. With --integration,
-// the API's integration suite too (a PostgreSQL server: DATABASE_URL, as for
-// `pnpm test:integration`).
+// installs it in a project created from Prometeo, which wires it into its
+// app too (the API's environment schema, module and public route; the web
+// app's zod, reporter and reported events; the Expo app's storage key,
+// request headers, test mocks and links). What is left is done here: the
+// dependencies `add` declared installed, the Expo app's expo-crypto added,
+// the contract exported again and the clients' types generated from it.
+// Every app a connector went into must then pass its own gates there, with
+// its own thresholds: its lint (when it has a lint script), its typecheck and
+// its tests with coverage. With --integration, the API's integration suite
+// too (a PostgreSQL server: DATABASE_URL, as for `pnpm test:integration`).
 //
 //   node scripts/connector-check.mjs [--kind api,spa,expo] [--integration] [--keep]
 //
@@ -33,7 +34,6 @@ import {
   readlinkSync,
   rmSync,
   symlinkSync,
-  writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -110,26 +110,6 @@ function isLink(/** @type {string} */ path) {
   } catch {
     return false;
   }
-}
-
-/**
- * The web app's package.json with zod among its development dependencies (the
- * contract's types and specs; the bundle gets none of it), at the range the
- * contract declares. Undefined when it has zod already.
- * @param {string} webPackage  The web app's package.json, its text.
- * @param {string} contractPackage  packages/audit-contract/package.json's text.
- */
-export function withZod(webPackage, contractPackage) {
-  const web = JSON.parse(webPackage);
-  if (web.dependencies?.zod !== undefined || web.devDependencies?.zod !== undefined) {
-    return undefined;
-  }
-  const range = JSON.parse(contractPackage).dependencies?.zod;
-  if (typeof range !== 'string') throw new Error('packages/audit-contract declares no zod');
-  const devDependencies = Object.fromEntries(
-    Object.entries({ ...web.devDependencies, zod: range }).sort(([a], [b]) => a.localeCompare(b)),
-  );
-  return `${JSON.stringify({ ...web, devDependencies }, null, 2)}\n`;
 }
 
 /**
@@ -227,19 +207,14 @@ function main() {
       kinds.map((kind) => [kind, connector(kind, kind === 'api' ? '.' : APPS[kind])]),
     );
     // The dependencies the device connectors bring (their next steps).
-    let reinstall = false;
+    // What `add` declared in the web app (zod, for the contract's types and specs).
     if (added.spa === true) {
-      const next = withZod(
-        read(`${APPS.spa}/package.json`),
-        read('packages/audit-contract/package.json'),
-      );
-      if (next !== undefined) {
-        writeFileSync(join(work, APPS.spa, 'package.json'), next);
-        reinstall = true;
-      }
+      run('spa', 'install what add declared', 'pnpm', [
+        'install',
+        '--prefer-offline',
+        '--no-frozen-lockfile',
+      ]);
     }
-    if (reinstall)
-      run('spa', 'install zod', 'pnpm', ['install', '--prefer-offline', '--no-frozen-lockfile']);
     if (added.expo === true) {
       // A native module of the app's Expo SDK (needs the registry). Its
       // newest version within the SDK that the supply-chain settings accept

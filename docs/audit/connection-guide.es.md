@@ -618,10 +618,10 @@ ve la página, a través de la propia API de la app:
 - `client.session.expired`: el servidor terminó la sesión de la página; se envía si la misma persona
   vuelve a iniciar sesión en esa página.
 
-No cuesta nada hasta que el conector de la API está encendido: un búfer de como máximo 20 eventos en
-el bundle inicial (`src/audit/report.ts`, unos cientos de bytes), y el reporter en un chunk lazy que
-`src/main.tsx` carga después del primer render solo cuando `GET /api/auth/capabilities` dice
-`auditClientEvents`. El reporter guarda los eventos en memoria, por usuario, y los envía cada 30
+Cuesta poco mientras el conector de la API está apagado: un búfer de como máximo 20 eventos en el
+bundle inicial (`src/audit/report.ts`, unos cientos de bytes), y el reporter en un chunk lazy que
+`src/main.tsx` carga después del primer render; el conector de la API rechaza sus eventos (404)
+mientras está apagado, y se descartan. El reporter guarda los eventos en memoria, por usuario, y los envía cada 30
 segundos y cuando la página se oculta (`keepalive`, puede estar cerrándose): nunca los eventos de una
 persona con la sesión de otra. La página de la cuenta lista la actividad propia de la persona.
 
@@ -632,20 +632,22 @@ pnpm connector add --kind spa --target ../my-project/apps/web
 Se instala en el propio directorio de la app web, con un manifiesto propio (la raíz del proyecto
 tiene el de la API): el reporter en `src/audit/` con sus specs, la parte del contrato que usa en
 `src/audit/contract/`, y el adaptador `src/audit/audit.wiring.ts` (el cliente `api` y la sesión de
-la app) con su spec. Después:
+la app) con su spec. En un proyecto creado desde Prometeo, `add` hace las ediciones 1 a 3 por sí
+mismo, todas o ninguna, y lista los archivos que editó (después, `pnpm install`); en otro, a mano:
 
-1. `pnpm add -D zod` en la app web (`pnpm --filter web add -D zod` en un proyecto creado desde
-   Prometeo): los tipos y los specs del contrato. El bundle no recibe nada de
-   eso: el reporter solo importa tipos y el módulo UUIDv7 (`connector.test.mjs` lo comprueba).
-2. La API: `auditClientEvents: this.audit.enabled` en sus capabilities (`AuthCapabilitiesSchema` y
-   `AuthController`); `pnpm contract`.
-3. `src/auth/capabilities.ts`: el campo nuevo, y `loadCapabilities()` exportado para
-   `src/main.tsx`, que importa `./audit/audit.wiring` y llama a `startAudit()`.
-4. `reportAudit()` en `src/auth/return-path.ts` (una ruta rechazada, una vez por cada navegación: el
+1. `zod` entre las dependencias de desarrollo de la app web: los tipos y los specs del contrato. El
+   bundle no recibe nada de eso: el reporter solo importa tipos y el módulo UUIDv7
+   (`connector.test.mjs` lo comprueba).
+2. `src/main.tsx`: después del primer render, importa `./audit/audit.wiring` y llama a
+   `startAudit()`.
+3. `reportAudit()` en `src/auth/return-path.ts` (una ruta rechazada, una vez por cada navegación: el
    guard la lee en cada render) y en `src/auth/session.ts` (una renovación de la sesión que el
    servidor rechazó, con el id del usuario, antes de que se borre la sesión).
-5. `src/pages/AccountPage.tsx`: "Recent activity" a partir de `GET /api/account/activity`, con la
+
+Después, a mano en todos los proyectos:
+
+4. `src/pages/AccountPage.tsx`: "Recent activity" a partir de `GET /api/account/activity`, con la
    atribución de la base de datos de geolocalización cuando la respuesta trae una.
-6. `performance-budget.json`: el conector agrega 1.7 kB al total y nada al JavaScript inicial (el
+5. `performance-budget.json`: el conector agrega 1.7 kB al total y nada al JavaScript inicial (el
    chunk del reporter 1.3 kB, la actividad 0.4 kB): dale al reporter un presupuesto propio y sube
    el total 1 kB, con el motivo.

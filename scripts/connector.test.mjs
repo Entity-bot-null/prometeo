@@ -48,6 +48,8 @@ import {
   walk,
   wireApi,
   wireProject,
+  wireWeb,
+  WEB_WIRING_MARK,
   withBackRelations,
   withoutConnector,
   writeMigration,
@@ -464,7 +466,7 @@ describe('the SPA kind', () => {
     for (const [file, content] of payload) assert.equal(read(target, file), content, file);
     const steps = nextSteps(result);
     assert.match(steps, /^Installed @prometeo\/audit-web /);
-    assert.match(steps, /auditClientEvents/);
+    assert.match(steps, /import\("\.\/audit\/audit\.wiring"\) and startAudit\(\)/);
     assert.match(steps, /connection-guide\.md#the-web-app/);
   });
 });
@@ -1093,6 +1095,68 @@ describe('wireProject, as add runs it', () => {
     assert.deepEqual(result.wiring, { wired: [] });
     assert.doesNotMatch(read(target, WIRED[0] ?? ''), /AUDIT_ENV_SHAPE/);
   });
+});
+
+describe('wireWeb, as add --kind spa runs it', () => {
+  const hasWeb = existsSync(join(REPO, PRODUCT.web, 'package.json'));
+  const WIRED = ['src/main.tsx', 'src/auth/return-path.ts', 'src/auth/session.ts'];
+
+  /** This repository's web app, as far as the wiring reads it. */
+  function prometeoWeb() {
+    const dir = join(TMP, `web-app-${String((counter += 1))}`);
+    for (const file of ['package.json', ...WIRED]) {
+      write(dir, file, read(REPO, `${PRODUCT.web}/${file}`));
+    }
+    return dir;
+  }
+
+  test(
+    "this repository's web app: zod, the reporter after the first render, the page's events",
+    { skip: !hasWeb },
+    () => {
+      const files = wireWeb((path) => read(prometeoWeb(), path));
+      assert.match(
+        files.get('src/main.tsx') ?? '',
+        /import\('\.\/audit\/audit\.wiring'\)\n {2}\.then\(\(audit\) => audit\.startAudit\(\)\)/,
+      );
+      assert.match(
+        files.get('src/auth/return-path.ts') ?? '',
+        /reportAudit\('client\.navigation\.return_path_rejected'\);/,
+      );
+      assert.match(
+        files.get('src/auth/session.ts') ?? '',
+        /if \(ended && state\.status === 'authenticated'\) \{\n {4}reportAudit\('client\.session\.expired', undefined, state\.user\.id\);/,
+      );
+      const pkg = JSON.parse(files.get('package.json') ?? '{}');
+      const contract = JSON.parse(read(REPO, 'packages/audit-contract/package.json'));
+      assert.equal(pkg.devDependencies.zod, contract.dependencies.zod);
+    },
+  );
+
+  test(
+    'add --kind spa wires the web app once; a moved return path wires nothing',
+    { skip: !hasWeb },
+    () => {
+      const app = prometeoWeb();
+      const result = add(app, 'spa');
+      assert.deepEqual(result.wiring.wired, ['package.json', ...WIRED]);
+      assert.ok(read(app, 'src/main.tsx').includes(WEB_WIRING_MARK));
+      assert.match(nextSteps(result), /^1\. Wired: package\.json, src\/main\.tsx, /m);
+      assert.deepEqual(wireProject(app, 'spa'), { wired: [] });
+
+      const moved = prometeoWeb();
+      write(moved, 'src/auth/return-path.ts', 'export const returnPath = () => "/";\n');
+      const main = read(moved, 'src/main.tsx');
+      const skipped = add(moved, 'spa');
+      assert.deepEqual(skipped.wiring.wired, []);
+      assert.match(
+        skipped.wiring.skipped ?? '',
+        /return-path\.ts: no returnPath as Prometeo has it/,
+      );
+      assert.equal(read(moved, 'src/main.tsx'), main);
+      assert.match(nextSteps(skipped), /^1\. `pnpm add -D zod` in the web app/m);
+    },
+  );
 });
 
 describe('nextSteps', () => {

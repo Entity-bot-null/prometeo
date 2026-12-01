@@ -5,8 +5,8 @@ import { type SendOutcome, startAuditReporter } from './reporter';
 
 // The web app's side of Audit Hub, wired once (Audit Hub's
 // docs/audit/connection-guide.md#the-web-app): a lazy chunk src/main.tsx
-// loads after the first render, only when the API's capabilities say its
-// connector takes the browser's events (auditClientEvents). Created once by
+// loads after the first render; the API's connector refuses the browser's
+// events (404) while it is off, and they are dropped. Created once by
 // `pnpm connector add --kind spa`; the project's own code from then on.
 
 /** What a failed batch means: no answer, a session renewing, busy or failing (later); else refused. */

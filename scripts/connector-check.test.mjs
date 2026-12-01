@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { copyRepository, kindsToCheck, sdkRange, withZod } from './connector-check.mjs';
+import { copyRepository, kindsToCheck, sdkRange } from './connector-check.mjs';
 import { PRODUCT } from './connector.mjs';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
@@ -70,28 +70,6 @@ describe('copyRepository', () => {
     for (const path of ['gone.txt', 'node_modules', '.env']) {
       assert.equal(existsSync(join(to, path)), false, path);
     }
-  });
-});
-
-describe('withZod', () => {
-  const contract = JSON.stringify({ dependencies: { zod: '^4.6.7' } });
-
-  test('adds the range the contract declares, the development dependencies kept in order', () => {
-    const web = JSON.stringify({
-      name: 'web',
-      devDependencies: { vite: '^8', '@types/node': '^24' },
-    });
-    const next = JSON.parse(withZod(web, contract) ?? '{}');
-    assert.deepEqual(Object.entries(next.devDependencies), [
-      ['@types/node', '^24'],
-      ['vite', '^8'],
-      ['zod', '^4.6.7'],
-    ]);
-  });
-
-  test('nothing when the app has zod already', () => {
-    assert.equal(withZod(JSON.stringify({ dependencies: { zod: '^4' } }), contract), undefined);
-    assert.equal(withZod(JSON.stringify({ devDependencies: { zod: '^4' } }), contract), undefined);
   });
 });
 

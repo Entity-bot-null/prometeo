@@ -592,21 +592,140 @@ export function wireApi(read) {
 /** In the environment schema once the API's integration points are wired. */
 export const API_WIRING_MARK = 'AUDIT_ENV_SHAPE';
 
+/** In the web app's main.tsx once the SPA connector is wired. */
+export const WEB_WIRING_MARK = "import('./audit/audit.wiring')";
+
 /**
- * Wires the API connector into a project created from Prometeo, at the
- * integration points that are mechanical (wireApi): all or nothing. Answers
- * the files edited, or why nothing was (a project whose files are not where
- * Prometeo has them: its next steps say what to do by hand), or nothing when
- * they were wired already.
+ * The SPA connector's integration points in the web app of a project created
+ * from Prometeo (`read` reads the web app's files): zod for the contract's
+ * types and specs (a development dependency: the bundle gets none of it, at
+ * the contract's range), the reporter started after the first render, and
+ * the page's own events reported where only the page learns of them (a
+ * refused return path, a session the server ended). Answers the edited
+ * files: path → content.
+ * @param {(path: string) => string} read
+ * @param {string} hub Audit Hub's root, for the contract's zod range.
+ * @returns {Map<string, string>}
+ */
+export function wireWeb(read, hub = ROOT) {
+  /** @type {Map<string, string>} */
+  const files = new Map();
+  const pkg = JSON.parse(read('package.json'));
+  if (pkg.dependencies?.zod === undefined && pkg.devDependencies?.zod === undefined) {
+    const contract = JSON.parse(
+      readFileSync(join(hub, 'packages/audit-contract/package.json'), 'utf8'),
+    );
+    const devDependencies = Object.fromEntries(
+      Object.entries({ ...pkg.devDependencies, zod: contract.dependencies.zod }).sort(([a], [b]) =>
+        a.localeCompare(b),
+      ),
+    );
+    files.set('package.json', `${JSON.stringify({ ...pkg, devDependencies }, null, 2)}\n`);
+  }
+  const mainPath = 'src/main.tsx';
+  files.set(
+    mainPath,
+    `${read(mainPath).trimEnd()}
+
+// Audit Hub's reporter (src/audit), a lazy chunk of its own, after the first
+// render: the page's own events go to the API's connector, which refuses
+// them (404) while it is off (docs/audit/connection-guide.md#the-web-app).
+${WEB_WIRING_MARK}
+  .then((audit) => audit.startAudit())
+  .catch((error: unknown) => {
+    console.error('The audit reporter could not start', error);
+  });
+`,
+  );
+  const returnPath = 'src/auth/return-path.ts';
+  const returnText = read(returnPath);
+  const body = `export function returnPath(state: unknown): string {
+  const from =
+    typeof state === 'object' && state !== null && 'from' in state ? state.from : undefined;
+  return typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') ? from : '/';
+}`;
+  if (!returnText.includes(body)) {
+    throw new Error(
+      `${returnPath}: no returnPath as Prometeo has it. The integration point moved: update scripts/connector.mjs and docs/audit/connection-guide.md.`,
+    );
+  }
+  files.set(
+    returnPath,
+    `import { reportAudit } from '../audit/report';
+
+// The guard reads the state on every render: one refused navigation, one report.
+const refused = new WeakSet<object>();
+
+${returnText
+  .replace(
+    'and is checked anyway, so sign-in cannot become an open redirect.',
+    'and is checked anyway, so sign-in cannot become an open redirect: one that\n * is refused is reported to Audit Hub (never the value itself).',
+  )
+  .replace(
+    body,
+    `export function returnPath(state: unknown): string {
+  if (typeof state !== 'object' || state === null || !('from' in state)) return '/';
+  const { from } = state;
+  if (typeof from === 'string' && from.startsWith('/') && !from.startsWith('//')) return from;
+  if (from !== undefined && !refused.has(state)) {
+    refused.add(state);
+    reportAudit('client.navigation.return_path_rejected');
+  }
+  return '/';
+}`,
+  )}`,
+  );
+  const sessionPath = 'src/auth/session.ts';
+  let session = insertAt({
+    text: read(sessionPath),
+    file: sessionPath,
+    anchor: "import { type ApiResult, call } from '../api/errors';\n",
+    insertion: "import { reportAudit } from '../audit/report';\n",
+  });
+  session = insertAt({
+    text: session,
+    file: sessionPath,
+    anchor: "  if (ended || state.status === 'loading') clearSession();\n",
+    insertion: `  // The server ended a session this page had: Audit Hub hears of it, for
+  // the person who had it (the token is gone now).
+  if (ended && state.status === 'authenticated') {
+    reportAudit('client.session.expired', undefined, state.user.id);
+  }
+`,
+    before: true,
+  });
+  files.set(sessionPath, session);
+  return files;
+}
+
+/**
+ * Wires a connector into its app in a project created from Prometeo, at the
+ * integration points that are mechanical (wireApi for the API's, wireWeb for
+ * the SPA's): all or nothing. Answers the files edited, or why nothing was
+ * (an app whose files are not where Prometeo has them: the next steps say
+ * what to do by hand), or nothing when they were wired already.
  * @returns {{ wired: string[]; skipped?: string }}
  */
-export function wireProject(/** @type {string} */ target) {
+export function wireProject(
+  /** @type {string} */ target,
+  /** @type {string} */ kindName = 'api',
+  /** @type {string} */ hub = ROOT,
+) {
   const read = (/** @type {string} */ path) => readFileSync(join(target, path), 'utf8');
   try {
-    if (read(`${PRODUCT.api}/src/env/env.schema.ts`).includes(API_WIRING_MARK)) {
+    /** @type {Map<string, string>} */
+    let files;
+    if (kindName === 'api') {
+      if (read(`${PRODUCT.api}/src/env/env.schema.ts`).includes(API_WIRING_MARK)) {
+        return { wired: [] };
+      }
+      files = wireApi(read);
+    } else if (kindName === 'spa') {
+      if (read('src/main.tsx').includes(WEB_WIRING_MARK)) return { wired: [] };
+      files = wireWeb(read, hub);
+    } else {
       return { wired: [] };
     }
-    const files = wireApi(read);
     for (const [path, content] of files) writeFileSync(join(target, path), content);
     return { wired: [...files.keys()] };
   } catch (error) {
@@ -658,7 +777,7 @@ export function add(
       : undefined;
   // The API's mechanical integration points, in a project created from
   // Prometeo; elsewhere the next steps say them.
-  const wiring = kindName === 'api' && options.wire !== false ? wireProject(target) : { wired: [] };
+  const wiring = options.wire === false ? { wired: [] } : wireProject(target, kindName, hub);
   writeManifest(target, manifest);
   return { manifest, kept, schemaChanged: before !== undefined, migration, wiring };
 }
@@ -911,11 +1030,18 @@ export function nextSteps(
   if (result.manifest.kind === 'spa') {
     return [
       ...installed,
-      "1. `pnpm add -D zod` in the web app's folder: the contract's types and specs (the bundle gets none of it).",
-      '2. The API: auditClientEvents in GET /api/auth/capabilities (its connector on); then `pnpm contract`.',
-      '3. src/main.tsx: after the first render, import("./audit/audit.wiring") and startAudit() when the capabilities say auditClientEvents.',
-      '4. reportAudit() where the page learns what the server cannot see: src/auth/return-path.ts, src/auth/session.ts.',
-      "5. The account's activity: docs/audit/connection-guide.md#the-web-app.",
+      ...[
+        ...((result.wiring?.wired.length ?? 0) > 0
+          ? [
+              `Wired: ${(result.wiring?.wired ?? []).join(', ')}. Then \`pnpm install\` (zod, for the contract's types and specs).`,
+            ]
+          : [
+              "`pnpm add -D zod` in the web app: the contract's types and specs (the bundle gets none of it).",
+              'src/main.tsx: after the first render, import("./audit/audit.wiring") and startAudit(): the API\'s connector refuses the events (404) while it is off.',
+              'reportAudit() where the page learns what the server cannot see: src/auth/return-path.ts (a refused return path), src/auth/session.ts (a session the server ended).',
+            ]),
+        "The account's activity: docs/audit/connection-guide.md#the-web-app.",
+      ].map((step, index) => `${String(index + 1)}. ${step}`),
     ].join('\n');
   }
   if (result.manifest.kind === 'expo') {

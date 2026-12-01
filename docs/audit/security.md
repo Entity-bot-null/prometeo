@@ -249,7 +249,7 @@ What Audit Hub promises about the records it keeps, and how each promise is enfo
   checkpoint digests outside Audit Hub (`audit checkpoint` prints them): with the key and the
   database together, someone could rebuild the chain, but not one that matches a digest kept
   elsewhere. Failures page (`AuditHubIntegrityCheckFailed`,
-  [runbook 20](../incident-response.md#20-audit-log-integrity-verification-failed)).
+  [runbook 20](incident-response.md#20-audit-log-integrity-verification-failed)).
 - **Nobody deletes a record but retention, an erasure of scope events, or the end of an
   application's service.** See [Audit Hub's audit tables](#audit-hubs-audit-tables): the triggers
   and the API's rights; each deletion runs inside a database function, the only way past the

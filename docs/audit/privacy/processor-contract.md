@@ -230,13 +230,13 @@ blocking (fr. III). Also:
    once; recommendations the titulares can follow; and a contact for more information
    (following Reglamento art. 65, status not confirmed; GDPR arts. 33–34).
 4. The Processor follows its incident procedure: the runbooks of
-   [incident-response.md](../../incident-response.md#roles-and-contacts), in particular
-   [11, attack](../../incident-response.md#11-authentication-or-security-attack),
-   [14, data loss](../../incident-response.md#14-data-corruption-or-suspected-data-loss),
-   [20, integrity check failed](../../incident-response.md#20-audit-log-integrity-verification-failed)
-   and [23, database rights](../../incident-response.md#23-database-role-can-change-audit-records).
+   [incident-response.md](../incident-response.md#roles-and-contacts), in particular
+   [11, attack](../incident-response.md#11-authentication-or-security-attack),
+   [14, data loss](../incident-response.md#14-data-corruption-or-suspected-data-loss),
+   [20, integrity check failed](../incident-response.md#20-audit-log-integrity-verification-failed)
+   and [23, database rights](../incident-response.md#23-database-role-can-change-audit-records).
    It keeps the evidence and analyses the causes (Reglamento art. 66), and shares the
-   [postmortem](../../incident-response.md#after-the-incident) with the Controller.
+   [postmortem](../incident-response.md#after-the-incident) with the Controller.
 5. The Processor does not notify titulares or authorities on its own, unless the law requires it
    or the Controller asks it to.
 
@@ -268,7 +268,7 @@ blocking (fr. III). Also:
    its SHA-256 digest; [security.md](../security.md#audit-hubs-own-log-exports-and-the-query-api)),
    or as an export of each Application's log by period that the Processor produces with
    `audit export` and the Controller can check offline with `audit verify-export`
-   ([runbook 20](../../incident-response.md#20-audit-log-integrity-verification-failed)).
+   ([runbook 20](../incident-response.md#20-audit-log-integrity-verification-failed)).
    That export holds, for each event, its own columns as they are hashed (ids, times, action,
    outcome, actor and resource ids, the email pseudonyms, details, the change, request and client
    metadata, the digests of its personal data but never those data), its content hash, and the
@@ -379,7 +379,7 @@ One row per Application and environment
 | Staff with server or database access                     | [Roles, how access is granted and reviewed, second factor]                                                                      |
 | Where the checkpoint digests are kept, outside Audit Hub | [Place]                                                                                                                         |
 | Log retention and access                                 | [Period, who can read them] (logs hold client IPs and user ids: [security.md](../../security.md#secrets))                       |
-| Incident roles and contacts                              | [Table filled in] ([incident-response.md](../../incident-response.md#roles-and-contacts))                                       |
+| Incident roles and contacts                              | [Table filled in] ([incident-response.md](../incident-response.md#roles-and-contacts))                                          |
 | Training and confidentiality agreements                  | [Description]                                                                                                                   |
 | Vulnerability management                                 | Dependency and image scanning in CI ([security.md](../../security.md#controls-by-owasp-top-10-2021-category)); [external tests] |
 

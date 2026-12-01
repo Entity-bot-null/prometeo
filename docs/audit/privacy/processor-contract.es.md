@@ -237,13 +237,13 @@ transferencia (fr. XX) y bloqueo (fr. III). Además:
    más información (según el Reglamento art. 65, cuya vigencia no está confirmada; RGPD arts.
    33–34).
 4. El Encargado sigue su procedimiento de incidentes: los de
-   [incident-response.md](../../incident-response.md#roles-and-contacts), en particular
-   [11, ataque](../../incident-response.md#11-authentication-or-security-attack),
-   [14, pérdida de datos](../../incident-response.md#14-data-corruption-or-suspected-data-loss),
-   [20, falla de integridad](../../incident-response.md#20-audit-log-integrity-verification-failed)
-   y [23, permisos en la base de datos](../../incident-response.md#23-database-role-can-change-audit-records).
+   [incident-response.md](../incident-response.md#roles-and-contacts), en particular
+   [11, ataque](../incident-response.md#11-authentication-or-security-attack),
+   [14, pérdida de datos](../incident-response.md#14-data-corruption-or-suspected-data-loss),
+   [20, falla de integridad](../incident-response.md#20-audit-log-integrity-verification-failed)
+   y [23, permisos en la base de datos](../incident-response.md#23-database-role-can-change-audit-records).
    Conserva la evidencia, analiza las causas (Reglamento art. 66) y comparte el
-   [análisis posterior](../../incident-response.md#after-the-incident) con el Responsable.
+   [análisis posterior](../incident-response.md#after-the-incident) con el Responsable.
 5. El Encargado no avisa por su cuenta a titulares ni a autoridades, salvo que la ley lo exija o
    el Responsable se lo pida.
 
@@ -277,7 +277,7 @@ transferencia (fr. XX) y bloqueo (fr. III). Además:
    [security.md](../security.md#audit-hubs-own-log-exports-and-the-query-api)), o en una
    exportación de la bitácora de cada Aplicación por periodo que el Encargado genera con
    `audit export` y el Responsable puede verificar sin conexión con `audit verify-export`
-   ([procedimiento 20](../../incident-response.md#20-audit-log-integrity-verification-failed)).
+   ([procedimiento 20](../incident-response.md#20-audit-log-integrity-verification-failed)).
    Esa exportación contiene, de cada evento, sus propias columnas tal como se calcula su huella
    (identificadores, fechas, acción, resultado, identificadores del actor y del recurso, los
    seudónimos del correo, los detalles, el cambio, los metadatos de la solicitud y del cliente, las
@@ -393,7 +393,7 @@ Una fila por Aplicación y entorno
 | Personal con acceso a servidores o a la base de datos                     | [Puestos, cómo se otorga y revisa el acceso, segundo factor]                                                                            |
 | Dónde se guardan las huellas de los puntos de control, fuera de Audit Hub | [Lugar]                                                                                                                                 |
 | Conservación y acceso a las bitácoras técnicas                            | [Plazo, quién puede leerlas] (contienen IPs de clientes e ids de usuarios: [security.md](../../security.md#secrets))                    |
-| Funciones y contactos ante incidentes                                     | [Tabla completada] ([incident-response.md](../../incident-response.md#roles-and-contacts))                                              |
+| Funciones y contactos ante incidentes                                     | [Tabla completada] ([incident-response.md](../incident-response.md#roles-and-contacts))                                                 |
 | Capacitación y convenios de confidencialidad                              | [Descripción]                                                                                                                           |
 | Gestión de vulnerabilidades                                               | Análisis de dependencias e imágenes en CI ([security.md](../../security.md#controls-by-owasp-top-10-2021-category)); [pruebas externas] |
 

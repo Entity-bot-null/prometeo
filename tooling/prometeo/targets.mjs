@@ -13,7 +13,7 @@
  *   apps: string[],
  *   scripts: string[],
  * }} Target
- * @typedef {{ paths: string[], targets: TargetName[] }} Ownership
+ * @typedef {{ paths: string[], targets: TargetName[], all?: boolean }} Ownership
  */
 
 /** @type {Readonly<Record<TargetName, Target>>} */
@@ -65,7 +65,8 @@ export const TARGET_NAMES = /** @type {TargetName[]} */ (Object.keys(TARGETS));
 
 /**
  * Who owns each path outside the apps' own folders. A path goes when every
- * target listed is dropped. A `*` in a path's last segment matches any run of
+ * target listed is dropped, or, with `all: true`, when any of them is (a test
+ * of how two targets work together, for example). A `*` in a path's last segment matches any run of
  * characters in that folder's entry names.
  * @type {readonly Ownership[]}
  */
@@ -230,7 +231,10 @@ export function droppedPaths(kept) {
     for (const app of TARGETS[name].apps) paths.push(`apps/${app}`);
   }
   for (const entry of OWNERSHIP) {
-    if (!entry.targets.some((name) => kept.has(name))) paths.push(...entry.paths);
+    const keep = entry.all
+      ? entry.targets.every((name) => kept.has(name))
+      : entry.targets.some((name) => kept.has(name));
+    if (!keep) paths.push(...entry.paths);
   }
   return paths;
 }

@@ -94,6 +94,17 @@ describe('path helpers', () => {
   });
 });
 
+describe('droppedPaths', () => {
+  it('keeps a shared path while one owner stays, an all-owners path only with all', async () => {
+    const { droppedPaths: dropped } = await import('./targets.mjs');
+    const web = new Set(/** @type {const} */ (['api', 'web', 'landing']));
+    const paths = dropped(web);
+    assert.ok(!paths.includes('deploy/web-image'), 'landing or web keeps the web image');
+    assert.ok(paths.includes('deploy/web-image/nginx/19-app-links.sh'), 'mobile only');
+    assert.ok(paths.includes('deploy/audit-vps'));
+  });
+});
+
 describe('resolveTargets', () => {
   it('expands a profile and recognizes an explicit list as one', () => {
     assert.deepEqual(resolveTargets({ profile: 'web' }).kept, ['api', 'web', 'landing']);

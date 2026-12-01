@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { LANDING_URL } from './support/landing.js';
+import { LANDING_URL } from '../support/landing.js';
 
 // The public site, as built: both languages, what visitors and search engines
 // follow, and the way to the app's download. The landing is static pages; how

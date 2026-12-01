@@ -4,17 +4,27 @@
   "editor.codeActionsOnSave": {
     "source.fixAll.eslint": "explicit"
   },
+  "[prisma]": {
+    "editor.defaultFormatter": "Prisma.prisma"
+  },
+  "eslint.workingDirectories": [{ "mode": "auto" }],
+  "eslint.validate": ["javascript", "javascriptreact", "typescript", "typescriptreact", "astro"],
   "typescript.tsdk": "node_modules/typescript/lib",
   "typescript.enablePromptUseWorkspaceTsdk": true,
   "files.eol": "\n",
   "files.insertFinalNewline": true,
   "files.trimTrailingWhitespace": true,
   "files.readonlyInclude": {
-    "apps/mobile/src/api/schema.d.ts": true
+    "apps/*/src/api/schema.d.ts": true,
+    "apps/*/src/prisma/generated/**": true,
+    "openapi/*.json": true
   },
   "search.exclude": {
     "**/dist": true,
     "**/coverage": true,
+    "**/.turbo": true,
+    "**/.astro": true,
+    "**/src/prisma/generated": true,
     "android": true,
     "ios": true,
     "apps/mobile/android": true,

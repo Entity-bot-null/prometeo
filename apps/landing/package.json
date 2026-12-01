@@ -9,6 +9,8 @@
     "build": "node scripts/astro.mjs check --minimumFailingSeverity warning && node scripts/astro.mjs build",
     "preview": "node scripts/astro.mjs preview",
     "typecheck": "node scripts/astro.mjs check --minimumFailingSeverity warning",
+    "lint": "eslint . --max-warnings=0",
+    "lint:fix": "eslint . --fix",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage"
@@ -19,10 +21,13 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@astrojs/sitemap": "^3.7.4",
+    "@prometeo/eslint-config": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^24.19.2",
     "@vitest/coverage-v8": "^5.1.0",
     "astro": "^7.4.7",
+    "eslint": "^10.15.0",
+    "eslint-plugin-jsx-a11y-x": "^0.2.0",
     "typescript": "~6.0.3",
     "vitest": "^5.1.0"
   }

@@ -19,7 +19,7 @@
 /** @type {Readonly<Record<TargetName, Target>>} */
 export const TARGETS = Object.freeze({
   api: {
-    description: 'the product API (NestJS, PostgreSQL): identity, push, openapi/api.json',
+    description: 'the product API (NestJS, PostgreSQL): identity, openapi/api.json',
     requires: [],
     apps: ['api'],
     scripts: [],
@@ -33,7 +33,7 @@ export const TARGETS = Object.freeze({
   mobile: {
     // The landing serves what the stores require of a published app (the
     // privacy policy, the account deletion page) and the app's link files.
-    description: 'the Expo app for Android and iOS',
+    description: 'the Expo app for Android and iOS, and its devices and push notices in the API',
     requires: ['api', 'landing'],
     apps: ['mobile'],
     scripts: [
@@ -214,9 +214,13 @@ export const JSON_EDITS = Object.freeze([
         'e2e:server': 'apps/api/scripts/e2e-server.mjs',
         push: 'apps/api/src/infrastructure/push',
       };
-      for (const [script, path] of Object.entries(runs)) {
-        if (isDropped(path) && json.scripts) delete json.scripts[script];
-      }
+      if (!json.scripts) return;
+      json.scripts = Object.fromEntries(
+        Object.entries(json.scripts).filter(([script]) => {
+          const path = runs[script];
+          return path === undefined || !isDropped(path);
+        }),
+      );
     },
   },
   {

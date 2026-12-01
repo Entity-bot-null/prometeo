@@ -117,6 +117,8 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm format:check
+      # Every relative link and anchor of the Markdown resolves.
+      - run: pnpm docs:check
       - run: pnpm lint
       # Includes the contract checks: each client's generated types match its
       # API's contract in openapi/ (each API's side is its drift spec, in the

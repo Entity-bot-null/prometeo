@@ -39,6 +39,7 @@
     "security": "pnpm audit --audit-level=high && pnpm deps:check && pnpm secrets:scan",
     "sbom:generate": "pnpm sbom --sbom-format cyclonedx --sbom-type application --prod --out dist/sbom/sbom.cdx.json",
     "deps:check": "node scripts/check-dependencies.mjs",
+    "docs:check": "node scripts/check-docs.mjs",
     "secrets:scan": "node scripts/scan-secrets.mjs",
     "sast": "node scripts/sast.mjs",
     "lint:workflows": "node scripts/lint-workflows.mjs",

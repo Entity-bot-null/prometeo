@@ -1,7 +1,7 @@
 import { PrismaPg } from '@prisma/adapter-pg';
 import { env } from '../env/env.js';
 import { PrismaClient } from '../prisma/generated/client.js';
-import { SEED_ITEM_COUNT, SEED_USERS, seed } from './seed.js';
+import { SEED_USERS, seed } from './seed.js';
 
 // `pnpm db:seed`: development data for a local database. The accounts it
 // creates have public passwords, so it refuses production, and any database
@@ -37,7 +37,6 @@ try {
     [
       'Seeded:',
       ...SEED_USERS.map((u) => `  ${u.role.padEnd(7)} ${u.email}`),
-      `  ${String(SEED_ITEM_COUNT)} example items for member@example.com`,
       'Their passwords: docs/manual.md#51-first-time.',
     ].join('\n'),
   );

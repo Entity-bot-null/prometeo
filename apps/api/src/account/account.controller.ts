@@ -1,31 +1,25 @@
 import { Body, Controller, HttpCode, Post } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import {
-  ACCOUNT_DELETION_RATE_LIMIT,
-  EMAIL_CHANGE_RATE_LIMIT,
-  PASSWORD_CHANGE_RATE_LIMIT,
-} from '../auth/auth.constants.js';
+import { ACCOUNT_DELETION_RATE_LIMIT, EMAIL_CHANGE_RATE_LIMIT } from '../auth/auth.constants.js';
 import { Auth } from '../auth/auth.decorator.js';
 import {
-  type AuthSession,
-  AuthSessionSchema,
   type ChangeEmailDto,
   ChangeEmailSchema,
-  type ChangePasswordDto,
-  ChangePasswordSchema,
   type DeleteAccountDto,
   DeleteAccountSchema,
 } from '../auth/dto/auth.schemas.js';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 import { RouteRateLimit } from '../common/guards/rate-limit.guard.js';
-import type { ApiEnvelope } from '../common/interceptors/transform.interceptor.js';
-import { ApiData, ApiErrors, ZodBody } from '../common/openapi/index.js';
+import { ApiErrors, ZodBody } from '../common/openapi/index.js';
 import type { RequestUser } from '../common/types/request-user.js';
 import { AccountService } from './account.service.js';
 import { EmailChangeService } from './email-change.service.js';
 
-// The signed-in person's own account. Under /api/account, not /api/auth: the
-// app sends the access token to every route outside /api/auth/.
+// The signed-in person's own account, for every client. Under /api/account,
+// not /api/auth: the web app and the mobile app send the access token to every
+// route outside /api/auth/. Changing the password starts a new session, so
+// each client has its own route for it (browser-sessions.controller.ts,
+// mobile-sessions.controller.ts).
 @ApiTags('account')
 @Controller('account')
 @Auth()
@@ -34,29 +28,6 @@ export class AccountController {
     private readonly account: AccountService,
     private readonly emailChange: EmailChangeService,
   ) {}
-
-  @Post('password')
-  @HttpCode(200)
-  @RouteRateLimit(PASSWORD_CHANGE_RATE_LIMIT)
-  @ApiOperation({
-    summary: 'Change the password, confirming the current one',
-    description:
-      'Every session ends, this one included; this device carries on with the new session returned (access token, refresh token, user), which the app adopts. 400: the new password is refused (too short, too common, too easy to guess, or containing the email or name). 403: the current password is wrong. 409: the password changed meanwhile.',
-  })
-  @ZodBody(ChangePasswordSchema)
-  @ApiData(AuthSessionSchema)
-  @ApiErrors(400, 403, 409)
-  async changePassword(
-    @CurrentUser() user: RequestUser,
-    @Body() body: ChangePasswordDto,
-  ): Promise<ApiEnvelope<AuthSession>> {
-    const session = await this.account.changePassword(
-      user.id,
-      body.currentPassword,
-      body.newPassword,
-    );
-    return { data: session, message: 'Password changed' };
-  }
 
   // The same answer whether the new address has an account or not
   // (docs/security.md#change-of-email); nothing changes until the link sent

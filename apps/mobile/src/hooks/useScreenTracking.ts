@@ -5,7 +5,7 @@ import { analytics } from '@/lib/analytics';
 import { addBreadcrumb } from '@/lib/observability';
 
 /**
- * The route pattern (/items/[id], not /items/42: no ids, no personal data)
+ * The route pattern (/admin/users/[id], not /admin/users/42: no ids, no personal data)
  * of the screen being shown, for analytics and as a navigation breadcrumb.
  */
 export function routePattern(segments: readonly string[]): string {

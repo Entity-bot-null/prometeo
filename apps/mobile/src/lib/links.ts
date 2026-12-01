@@ -1,5 +1,5 @@
-// Links from outside the app: the custom scheme (templateapp://items/42),
-// universal links / App Links (https://<domain>/app/items/42) and
+// Links from outside the app: the custom scheme (templateapp://settings),
+// universal links / App Links (https://<domain>/app/settings) and
 // notification payloads (docs/mobile-architecture.md#deep-links). They are
 // untrusted input: anyone can craft one. Only the paths below are accepted,
 // with their parameters validated; query strings are dropped (no arbitrary
@@ -46,8 +46,6 @@ interface LinkRoute {
   tokenScreen?: LinkTokenScreen;
 }
 
-const ID = '([A-Za-z0-9_-]{1,64})';
-
 /** A link token as the API mints it: 32 random bytes in base64url. */
 const TOKEN_FRAGMENT = /^token=([A-Za-z0-9_-]{43})$/;
 
@@ -59,14 +57,11 @@ const TOKEN_SCREEN_PATTERNS: Record<LinkTokenScreen, RegExp> = {
   'revert-email-change': /^\/revert-email-change$/,
 };
 
+// A route with a parameter checks it in its pattern (an id: one segment of
+// ([A-Za-z0-9_-]{1,64}), nothing after it) and is declared to Android by
+// its prefix (appLink: { pathPrefix }).
 const ROUTES: readonly LinkRoute[] = [
   { pattern: /^\/$/, toPath: () => '/', appLink: { path: '/' } },
-  { pattern: /^\/items$/, toPath: () => '/', appLink: { path: '/items' } },
-  {
-    pattern: new RegExp(`^/items/${ID}$`),
-    toPath: (match) => `/items/${match[1] ?? ''}`,
-    appLink: { pathPrefix: '/items/' },
-  },
   { pattern: /^\/settings$/, toPath: () => '/settings', appLink: { path: '/settings' } },
   { pattern: /^\/sign-in$/, toPath: () => '/sign-in', appLink: { path: '/sign-in' } },
   {

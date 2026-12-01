@@ -19,11 +19,16 @@ import {
   type RateLimitStore,
 } from './infrastructure/rate-limit/rate-limit.store.js';
 import { RedisModule } from './infrastructure/redis/redis.module.js';
+import { ClientSessionsModule } from './auth/client-sessions.module.js';
 import { InvitationsModule } from './invitations/invitations.module.js';
+// prometeo:begin mobile
 import { DevicesModule } from './devices/devices.module.js';
-import { ItemsModule } from './items/items.module.js';
+// prometeo:end mobile
 import { GracefulShutdown, ShutdownStateModule } from './lifecycle/shutdown.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+// prometeo:begin web
+import { TelemetryModule } from './telemetry/telemetry.module.js';
+// prometeo:end web
 import { UsersModule } from './users/users.module.js';
 
 @Module({
@@ -61,10 +66,18 @@ import { UsersModule } from './users/users.module.js';
     AuthModule,
     AccountModule,
     InvitationsModule,
-    ItemsModule,
+    // Sign-in, renewal and sign-out, one controller per client
+    // (docs/adr/0014-one-api-for-browser-and-mobile-sessions.md).
+    ClientSessionsModule,
+    // prometeo:begin mobile
     DevicesModule,
+    // prometeo:end mobile
     UsersModule,
     HealthModule,
+    // prometeo:begin web
+    // What the web app reports about its page loads (Web Vitals).
+    TelemetryModule,
+    // prometeo:end web
   ],
   providers: [
     // In the root module so its destroy hook runs first: requests in flight

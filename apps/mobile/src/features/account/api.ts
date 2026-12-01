@@ -26,8 +26,10 @@ export function useMe() {
 export function useChangePassword() {
   return useMutation({
     mutationKey: ['account', 'password'],
-    mutationFn: async (body: PostBody<'/api/account/password'>) =>
-      session.adopt(await unwrapWith(api.POST('/api/account/password', { body }), SessionSchema)),
+    mutationFn: async (body: PostBody<'/api/mobile/account/password'>) =>
+      session.adopt(
+        await unwrapWith(api.POST('/api/mobile/account/password', { body }), SessionSchema),
+      ),
   });
 }
 

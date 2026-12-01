@@ -1,8 +1,18 @@
+import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestApp, resetDatabase, type TestApp } from '../../test/app.js';
-import { bearer, seedUser, sessionOf, signIn, TEST_PASSWORD } from '../../test/auth.js';
+import {
+  bearer,
+  cookiesOf,
+  seedUser,
+  sessionOf,
+  signIn,
+  signInBrowser,
+  TEST_PASSWORD,
+} from '../../test/auth.js';
+import { envelopeOf } from '../../test/http.js';
 import {
   deleteMessagesTo,
   mailTestOptions,
@@ -33,7 +43,7 @@ describe.skipIf(skipWithoutMailpit)('password change (PostgreSQL + Mailpit)', ()
 
   const change = (accessToken: string, currentPassword: string, newPassword = NEW_PASSWORD) =>
     request(t.server)
-      .post('/api/account/password')
+      .post('/api/mobile/account/password')
       .set(bearer(accessToken))
       .send({ currentPassword, newPassword });
 
@@ -65,24 +75,24 @@ describe.skipIf(skipWithoutMailpit)('password change (PostgreSQL + Mailpit)', ()
     // The other device: its access token and its refresh token, both refused now.
     await request(t.server).get('/api/users/me').set(bearer(elsewhere.accessToken)).expect(401);
     await request(t.server)
-      .post('/api/auth/refresh')
+      .post('/api/mobile/auth/refresh')
       .send({ refreshToken: elsewhere.refreshToken })
       .expect(401);
     // This device: the old tokens ended too; the new session works.
     await request(t.server).get('/api/users/me').set(bearer(here.accessToken)).expect(401);
     await request(t.server)
-      .post('/api/auth/refresh')
+      .post('/api/mobile/auth/refresh')
       .send({ refreshToken: here.refreshToken })
       .expect(401);
     await request(t.server).get('/api/users/me').set(bearer(fresh.accessToken)).expect(200);
     await request(t.server)
-      .post('/api/auth/refresh')
+      .post('/api/mobile/auth/refresh')
       .send({ refreshToken: fresh.refreshToken })
       .expect(200);
 
     await signIn(t.server, grace.email, NEW_PASSWORD);
     await request(t.server)
-      .post('/api/auth/sign-in')
+      .post('/api/mobile/auth/sign-in')
       .send({ email: grace.email, password: TEST_PASSWORD })
       .expect(401);
     await worker.runOnce();
@@ -130,18 +140,102 @@ describe.skipIf(skipWithoutMailpit)('password change (PostgreSQL + Mailpit)', ()
 
   it('needs a session, and refuses a request another site made a browser send', async () => {
     await request(t.server)
-      .post('/api/account/password')
+      .post('/api/mobile/account/password')
       .send({ currentPassword: TEST_PASSWORD, newPassword: NEW_PASSWORD })
       .expect(401);
     const grace = await account();
     const session = await signIn(t.server, grace.email);
     await request(t.server)
-      .post('/api/account/password')
+      .post('/api/mobile/account/password')
       .set(bearer(session.accessToken))
       .set('Sec-Fetch-Site', 'cross-site')
       .set('Origin', 'https://evil.example')
       .send({ currentPassword: TEST_PASSWORD, newPassword: NEW_PASSWORD })
       .expect(403);
+  });
+});
+
+// The web app's route (docs/adr/0014-one-api-for-browser-and-mobile-sessions.md):
+// the browser that changes the password carries on with a new refresh cookie,
+// every other session ends, phones included; each client changes it through
+// its own route only.
+describe.skipIf(skipWithoutMailpit)('password change in a browser (PostgreSQL + Mailpit)', () => {
+  let t: TestApp;
+  const addresses: string[] = [];
+
+  async function account() {
+    const email = testAddress();
+    addresses.push(email);
+    return seedUser(t.prisma, { email, name: 'Grace Hopper' });
+  }
+
+  const change = (
+    path: '/api/account/password' | '/api/mobile/account/password',
+    accessToken: string,
+  ) =>
+    request(t.server)
+      .post(path)
+      .set(bearer(accessToken))
+      .send({ currentPassword: TEST_PASSWORD, newPassword: NEW_PASSWORD });
+
+  beforeEach(async () => {
+    t = await createTestApp((builder) =>
+      builder.overrideProvider(MAIL_OPTIONS).useValue(mailTestOptions()),
+    );
+    vi.spyOn(t.app.get(MailWorker), 'wake').mockImplementation(() => undefined);
+    await resetDatabase(t.prisma);
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+  });
+  afterEach(async () => {
+    await t.app.close();
+    for (const email of addresses.splice(0)) await deleteMessagesTo(email);
+  });
+
+  it('carries this browser on with a new cookie, and signs every other browser and phone out', async () => {
+    const grace = await account();
+    const here = await signInBrowser(t.server, grace.email);
+    const elsewhere = await signInBrowser(t.server, grace.email);
+    const phone = await signIn(t.server, grace.email);
+
+    const res = await change('/api/account/password', here.accessToken).expect(200);
+    const fresh = envelopeOf<Record<string, unknown> & { accessToken: string }>(res).data;
+    expect(Object.keys(fresh).sort()).toEqual(['accessToken', 'expiresIn', 'sessionId', 'user']);
+    const freshCookie = cookiesOf(res).find((cookie) => cookie.startsWith('refresh_token='));
+    expect(freshCookie).toMatch(/HttpOnly/);
+
+    for (const other of [elsewhere, here]) {
+      await request(t.server).get('/api/users/me').set(bearer(other.accessToken)).expect(401);
+      await request(t.server)
+        .post('/api/auth/refresh')
+        .set('Cookie', other.refreshCookie)
+        .expect(401);
+    }
+    await request(t.server).get('/api/users/me').set(bearer(phone.accessToken)).expect(401);
+    await request(t.server)
+      .post('/api/mobile/auth/refresh')
+      .send({ refreshToken: phone.refreshToken })
+      .expect(401);
+    await request(t.server).get('/api/users/me').set(bearer(fresh.accessToken)).expect(200);
+    await request(t.server)
+      .post('/api/auth/refresh')
+      .set('Cookie', freshCookie?.split(';', 1)[0] ?? '')
+      .expect(200);
+  });
+
+  it("refuses the other client's access token on each client's route, changing nothing", async () => {
+    const grace = await account();
+    const browser = await signInBrowser(t.server, grace.email);
+    const phone = await signIn(t.server, grace.email);
+    const fromPhone = await change('/api/account/password', phone.accessToken).expect(403);
+    expect(fromPhone.body).toEqual({ data: null, message: 'This route is for the web app' });
+    const fromBrowser = await change('/api/mobile/account/password', browser.accessToken).expect(
+      403,
+    );
+    expect(fromBrowser.body).toEqual({ data: null, message: 'This route is for the mobile app' });
+    const unchanged = await t.prisma.user.findUniqueOrThrow({ where: { id: grace.id } });
+    expect(unchanged.securityVersion).toBe(0);
+    await request(t.server).get('/api/users/me').set(bearer(phone.accessToken)).expect(200);
+    await request(t.server).get('/api/users/me').set(bearer(browser.accessToken)).expect(200);
   });
 });
 
@@ -172,15 +266,26 @@ describe.skipIf(skipWithoutMailpit)('account deletion (PostgreSQL + Mailpit)', (
     for (const email of addresses.splice(0)) await deleteMessagesTo(email);
   });
 
-  it('deletes the account and all it owns, signs every device out, and tells the address', async () => {
+  it('deletes the account and all it owns, signs every device and browser out, and tells the address', async () => {
     const grace = await account();
     const ada = await account();
     const phone = await signIn(t.server, grace.email);
     const tablet = await signIn(t.server, grace.email);
-    await t.prisma.item.createMany({
+    const browser = await signInBrowser(t.server, grace.email);
+    await t.prisma.device.createMany({
       data: [
-        { ownerId: grace.id, title: 'Grace’s' },
-        { ownerId: ada.id, title: 'Ada’s' },
+        {
+          installationId: randomUUID(),
+          userId: grace.id,
+          pushToken: 'ExponentPushToken[grace]',
+          platform: 'ios',
+        },
+        {
+          installationId: randomUUID(),
+          userId: ada.id,
+          pushToken: 'ExponentPushToken[ada]',
+          platform: 'android',
+        },
       ],
     });
     await t.prisma.accountToken.create({
@@ -201,18 +306,23 @@ describe.skipIf(skipWithoutMailpit)('account deletion (PostgreSQL + Mailpit)', (
     for (const device of [phone, tablet]) {
       await request(t.server).get('/api/users/me').set(bearer(device.accessToken)).expect(401);
       await request(t.server)
-        .post('/api/auth/refresh')
+        .post('/api/mobile/auth/refresh')
         .send({ refreshToken: device.refreshToken })
         .expect(401);
     }
+    await request(t.server).get('/api/users/me').set(bearer(browser.accessToken)).expect(401);
     await request(t.server)
-      .post('/api/auth/sign-in')
+      .post('/api/auth/refresh')
+      .set('Cookie', browser.refreshCookie)
+      .expect(401);
+    await request(t.server)
+      .post('/api/mobile/auth/sign-in')
       .send({ email: grace.email, password: TEST_PASSWORD })
       .expect(401);
     // Nothing of the account is left; nobody else's data is touched.
     await expect(t.prisma.user.findUnique({ where: { id: grace.id } })).resolves.toBeNull();
-    await expect(t.prisma.item.findMany({ select: { title: true } })).resolves.toEqual([
-      { title: 'Ada’s' },
+    await expect(t.prisma.device.findMany({ select: { pushToken: true } })).resolves.toEqual([
+      { pushToken: 'ExponentPushToken[ada]' },
     ]);
     await expect(t.prisma.session.count({ where: { userId: grace.id } })).resolves.toBe(0);
     await expect(t.prisma.accountToken.count()).resolves.toBe(0);

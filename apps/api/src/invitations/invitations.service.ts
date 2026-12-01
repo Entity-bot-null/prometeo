@@ -10,8 +10,9 @@ import {
 import { fieldError } from '../common/errors/validation-failed.exception.js';
 import { hashAccountToken, matchesLinkToken } from '../auth/account-tokens.js';
 import { normalizeEmail } from '../auth/auth.constants.js';
-import { AuthService } from '../auth/auth.service.js';
-import type { AuthSession, AuthUser } from '../auth/dto/auth.schemas.js';
+import { AuthService, type SignInResult } from '../auth/auth.service.js';
+import type { SessionClient } from '../common/types/request-user.js';
+import type { AuthUser } from '../auth/dto/auth.schemas.js';
 import { hashPassword } from '../auth/password.js';
 import { passwordProblem } from '../auth/password-policy.js';
 import { SessionsService } from '../auth/sessions.service.js';
@@ -126,14 +127,18 @@ export class InvitationsService {
   /**
    * Creates the account of an invitation with its link's token, the name and
    * the password the person chooses (the policy first: a refused password
-   * keeps the link), with the invitation's role, and signs it in.
+   * keeps the link), with the invitation's role, and signs it in, for
+   * `client`; like a browser's sign-in, it ends the session the browser's
+   * cookie already held (previousToken).
    */
   async accept(
     token: string,
     name: string,
     password: string,
+    client: SessionClient,
+    previousToken?: string,
     now = Date.now(),
-  ): Promise<AuthSession> {
+  ): Promise<SignInResult> {
     const tokenHash = hashAccountToken(token);
     const invitation = await this.prisma.invitation.findFirst({
       where: matchesLinkToken(tokenHash),
@@ -181,7 +186,8 @@ export class InvitationsService {
       throw error;
     }
     this.logger.log(`Account ${user.id} (${user.role}) created from invitation ${invitation.id}`);
-    return this.auth.sessionFor(user, await this.sessions.create(user.id, passwordHash));
+    await this.auth.retirePrevious(client, previousToken);
+    return this.auth.sessionFor(user, await this.sessions.create(user.id, passwordHash, client));
   }
 }
 

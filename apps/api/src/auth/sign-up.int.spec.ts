@@ -2,7 +2,14 @@ import { Logger } from '@nestjs/common';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestApp, resetDatabase, type TestApp } from '../../test/app.js';
-import { bearer, seedUser, sessionOf, signIn } from '../../test/auth.js';
+import {
+  bearer,
+  browserSessionOf,
+  seedUser,
+  sessionOf,
+  signIn,
+  signInBrowser,
+} from '../../test/auth.js';
 import { envelopeOf } from '../../test/http.js';
 import {
   deleteMessagesTo,
@@ -73,7 +80,7 @@ describe.skipIf(skipWithoutMailpit)('sign-up (PostgreSQL + Mailpit)', () => {
   }
 
   const confirm = (token: string, password = PASSWORD) =>
-    request(t.server).post('/api/auth/sign-ups/confirm').send({ token, password });
+    request(t.server).post('/api/mobile/auth/sign-ups/confirm').send({ token, password });
 
   beforeEach(async () => {
     t = await app();
@@ -90,7 +97,7 @@ describe.skipIf(skipWithoutMailpit)('sign-up (PostgreSQL + Mailpit)', () => {
     const token = await linkFor(email);
     expect(await t.prisma.user.count({ where: { email } })).toBe(0);
     await request(t.server)
-      .post('/api/auth/sign-in')
+      .post('/api/mobile/auth/sign-in')
       .send({ email, password: PASSWORD })
       .expect(401);
     expect(JSON.stringify(await t.prisma.signUp.findMany())).not.toContain(token);
@@ -106,13 +113,37 @@ describe.skipIf(skipWithoutMailpit)('sign-up (PostgreSQL + Mailpit)', () => {
     expect(session.user).toMatchObject({ email, name: 'Ada Lovelace', role: 'member' });
     await request(t.server).get('/api/users/me').set(bearer(session.accessToken)).expect(200);
     await request(t.server)
-      .post('/api/auth/refresh')
+      .post('/api/mobile/auth/refresh')
       .send({ refreshToken: session.refreshToken })
       .expect(200);
     await signIn(t.server, email, PASSWORD);
     expect(await t.prisma.signUp.count()).toBe(0);
     // The link worked once.
     await confirm(token).expect(404);
+  });
+
+  it("confirms in a browser too: a refresh cookie, no refresh token in the body, and the browser's previous session ends", async () => {
+    const before = await seedUser(t.prisma, { email: address(), name: 'Grace Hopper' });
+    const previous = await signInBrowser(t.server, before.email);
+    const email = address();
+    const token = await linkFor(email);
+    const res = await request(t.server)
+      .post('/api/auth/sign-ups/confirm')
+      .set('Cookie', previous.refreshCookie)
+      .send({ token, password: PASSWORD })
+      .expect(200);
+    const session = browserSessionOf(res);
+    expect(envelopeOf<Record<string, unknown>>(res).data).not.toHaveProperty('refreshToken');
+    await request(t.server).get('/api/users/me').set(bearer(session.accessToken)).expect(200);
+    await request(t.server)
+      .post('/api/auth/refresh')
+      .set('Cookie', session.refreshCookie)
+      .expect(200);
+    // Like a sign-in: the session this browser had ended.
+    await request(t.server)
+      .post('/api/auth/refresh')
+      .set('Cookie', previous.refreshCookie)
+      .expect(401);
   });
 
   it('answers the same, at once, for a new address and one with an account; the owner gets a notice', async () => {
@@ -244,12 +275,12 @@ describe.skipIf(skipWithoutMailpit)('sign-up (PostgreSQL + Mailpit)', () => {
     const email = address();
     const token = await linkFor(email);
     await request(t.server)
-      .post('/api/auth/sign-ups/confirm')
+      .post('/api/mobile/auth/sign-ups/confirm')
       .send({ token, password: PASSWORD })
       .expect(200);
     // A device that held another session signs it out itself (the app does).
     await request(t.server)
-      .post('/api/auth/refresh')
+      .post('/api/mobile/auth/refresh')
       .send({ refreshToken: session.refreshToken })
       .expect(200);
   });

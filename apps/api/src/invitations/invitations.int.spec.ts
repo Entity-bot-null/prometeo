@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestApp, resetDatabase, type TestApp } from '../../test/app.js';
-import { bearer, seedUser, signIn } from '../../test/auth.js';
+import { bearer, browserSessionOf, seedUser, signIn, signInBrowser } from '../../test/auth.js';
 import { envelopeOf } from '../../test/http.js';
 import {
   deleteMessagesTo,
@@ -65,7 +65,7 @@ describe.skipIf(skipWithoutMailpit)('invitations (PostgreSQL + Mailpit)', () => 
   }
 
   const accept = (token: string, name = 'Katherine Johnson', password = PASSWORD) =>
-    request(t.server).post('/api/auth/invitations/accept').send({ token, name, password });
+    request(t.server).post('/api/mobile/auth/invitations/accept').send({ token, name, password });
 
   beforeEach(async () => {
     t = await app();
@@ -203,6 +203,34 @@ describe.skipIf(skipWithoutMailpit)('invitations (PostgreSQL + Mailpit)', () => 
     expect(await t.prisma.user.count({ where: { email } })).toBe(0);
   });
 
+  it("accepts in a browser too: a refresh cookie, no refresh token in the body, and the browser's previous session ends", async () => {
+    const someone = await seedUser(t.prisma, { email: address(), name: 'Someone' });
+    const previous = await signInBrowser(t.server, someone.email);
+    const email = address();
+    await invite(email, 'admin').expect(201);
+    const token = await linkFor(email);
+    const res = await request(t.server)
+      .post('/api/auth/invitations/accept')
+      .set('Cookie', previous.refreshCookie)
+      .send({ token, name: 'Katherine Johnson', password: PASSWORD })
+      .expect(200);
+    expect(envelopeOf<Record<string, unknown>>(res).data).not.toHaveProperty('refreshToken');
+    const session = browserSessionOf(res);
+    const me = await request(t.server).get('/api/users/me').set(bearer(session.accessToken));
+    expect(envelopeOf<{ email: string; role: string }>(me).data).toMatchObject({
+      email,
+      role: 'admin',
+    });
+    await request(t.server)
+      .post('/api/auth/refresh')
+      .set('Cookie', session.refreshCookie)
+      .expect(200);
+    await request(t.server)
+      .post('/api/auth/refresh')
+      .set('Cookie', previous.refreshCookie)
+      .expect(401);
+  });
+
   it('answers 409 when the address got an account after the invitation was sent', async () => {
     const email = address();
     await invite(email).expect(201);
@@ -215,7 +243,7 @@ describe.skipIf(skipWithoutMailpit)('invitations (PostgreSQL + Mailpit)', () => 
     const offered = await request(t.server).get('/api/auth/capabilities').expect(200);
     expect(envelopeOf<{ invitations: boolean }>(offered).data.invitations).toBe(true);
     await request(t.server)
-      .post('/api/auth/invitations/accept')
+      .post('/api/mobile/auth/invitations/accept')
       .set('Sec-Fetch-Site', 'cross-site')
       .set('Origin', 'https://evil.example')
       .send({ token: 'a'.repeat(43), name: 'X', password: PASSWORD })

@@ -30,12 +30,12 @@ env:
       id: sign-in-screen
     timeout: 15000
 
-# A link to an item starts the app: the guards send it to the sign-in screen.
+# A link into the signed-in app starts it: the guards send it to the sign-in screen.
 - stopApp
-- openLink: ${SCHEME}://items/00000000-0000-7000-8000-000000000003
+- openLink: ${SCHEME}://settings
 - extendedWaitUntil:
     visible:
       id: sign-in-screen
     timeout: 15000
 - assertNotVisible:
-    id: item-detail-screen
+    id: settings-screen

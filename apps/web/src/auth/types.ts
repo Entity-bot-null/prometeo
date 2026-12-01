@@ -1,9 +1,10 @@
-import type { operations } from '../api/client';
+import type { components } from '../api/client';
 
-// Shapes come from the generated contract: sign-in and refresh answer with
-// the same session body.
-export type AuthSession =
-  operations['AuthController_signIn']['responses'][200]['content']['application/json']['data'];
+// Shapes come from the generated contract: a browser's session body (sign-in,
+// refresh, a confirmation, an acceptance, a password change), which never
+// carries the refresh token: that is an httpOnly cookie
+// (docs/adr/0014-one-api-for-browser-and-mobile-sessions.md).
+export type AuthSession = components['schemas']['BrowserSession'];
 export type AuthUser = AuthSession['user'];
 export type Role = AuthUser['role'];
 

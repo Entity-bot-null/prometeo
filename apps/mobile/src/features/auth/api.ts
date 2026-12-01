@@ -54,9 +54,12 @@ export function useSignUp() {
 export function useConfirmSignUp() {
   return useMutation({
     mutationKey: ['auth', 'confirm-sign-up'],
-    mutationFn: async (body: Body<'/api/auth/sign-ups/confirm'>) =>
+    mutationFn: async (body: Body<'/api/mobile/auth/sign-ups/confirm'>) =>
       session.adopt(
-        await unwrapWith(publicApi.POST('/api/auth/sign-ups/confirm', { body }), SessionSchema),
+        await unwrapWith(
+          publicApi.POST('/api/mobile/auth/sign-ups/confirm', { body }),
+          SessionSchema,
+        ),
       ),
   });
 }
@@ -88,9 +91,12 @@ export function useResetPassword() {
 export function useAcceptInvitation() {
   return useMutation({
     mutationKey: ['auth', 'accept-invitation'],
-    mutationFn: async (body: Body<'/api/auth/invitations/accept'>) =>
+    mutationFn: async (body: Body<'/api/mobile/auth/invitations/accept'>) =>
       session.adopt(
-        await unwrapWith(publicApi.POST('/api/auth/invitations/accept', { body }), SessionSchema),
+        await unwrapWith(
+          publicApi.POST('/api/mobile/auth/invitations/accept', { body }),
+          SessionSchema,
+        ),
       ),
   });
 }

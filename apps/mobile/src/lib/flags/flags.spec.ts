@@ -1,19 +1,32 @@
-import { FLAGS, isEnabled, parseFlagOverrides, resolveFlags } from './index';
+import { createFlags, parseFlagOverrides, resolveFlags } from './index';
+
+/** Flags as a project declares them in FLAGS (the template declares none). */
+const DECLARED = {
+  darkLaunch: { default: false, description: 'A feature shipped dark.' },
+  rollout: { default: true, description: 'A feature being rolled out.' },
+};
 
 describe('feature flags', () => {
-  it('parses overrides, ignoring unknown names and bad values', () => {
-    expect(parseFlagOverrides('newItemForm=false,unknown=true,newItemForm=maybe')).toEqual({
-      newItemForm: false,
+  it('parses overrides, ignoring names not declared and bad values', () => {
+    expect(parseFlagOverrides('darkLaunch=true,unknown=true,darkLaunch=maybe', DECLARED)).toEqual({
+      darkLaunch: true,
     });
-    expect(parseFlagOverrides(undefined)).toEqual({});
+    expect(parseFlagOverrides('constructor=true,toString=false', DECLARED)).toEqual({});
+    expect(parseFlagOverrides(undefined, DECLARED)).toEqual({});
   });
 
   it('resolves every flag from its default unless overridden', () => {
-    expect(resolveFlags({})).toEqual({ newItemForm: FLAGS.newItemForm.default });
-    expect(resolveFlags({ newItemForm: false })).toEqual({ newItemForm: false });
+    expect(resolveFlags(DECLARED, {})).toEqual({ darkLaunch: false, rollout: true });
+    expect(resolveFlags(DECLARED, { rollout: false })).toEqual({
+      darkLaunch: false,
+      rollout: false,
+    });
   });
 
-  it('answers for the current build', () => {
-    expect(isEnabled('newItemForm')).toBe(true);
+  it('answers for a build, from its overrides', () => {
+    const flags = createFlags(DECLARED, 'darkLaunch=true');
+    expect(flags.isEnabled('darkLaunch')).toBe(true);
+    expect(flags.isEnabled('rollout')).toBe(true);
+    expect(createFlags(DECLARED, undefined).isEnabled('darkLaunch')).toBe(false);
   });
 });

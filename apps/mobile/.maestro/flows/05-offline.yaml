@@ -1,6 +1,6 @@
 # The device loses its connection (airplane mode; Android only): the app says
-# so and keeps showing the data it has; a search typed meanwhile runs once the
-# connection is back.
+# so and keeps showing the data it has, in every tab; once the connection is
+# back, the notice goes away.
 #
 # The API stays reachable in airplane mode: `adb reverse` goes over the
 # debugging connection, not the device's network. This flow proves that the
@@ -15,29 +15,24 @@ env:
 onFlowComplete:
   - setAirplaneMode: disabled
 ---
-- assertVisible:
-    id: items-list
+- assertVisible: Hello, Member
 - setAirplaneMode: enabled
 - extendedWaitUntil:
     visible: You are offline. Showing saved data.
     timeout: 15000
-- assertVisible: Item 45
+- assertVisible: Hello, Member
 
-- tapOn:
-    id: items-search
-- inputText: Item 9
-- hideKeyboard
+# The account loaded for the home screen is the one Settings shows.
+- tapOn: Settings
+- assertVisible:
+    id: settings-screen
+- assertVisible: member@example.com
+- assertVisible: You are offline. Showing saved data.
+
 - setAirplaneMode: disabled
 # The device reconnects and Android validates the connection: seconds.
 - extendedWaitUntil:
     notVisible: You are offline. Showing saved data.
     timeout: 60000
-- extendedWaitUntil:
-    visible: 1 item found
-    timeout: 15000
-- assertVisible:
-    id: item-00000000-0000-7000-8000-000000000009
-- tapOn:
-    id: items-search
-- eraseText
-- hideKeyboard
+- tapOn: Home
+- assertVisible: Hello, Member

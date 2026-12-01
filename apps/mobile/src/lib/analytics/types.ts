@@ -19,7 +19,6 @@ export interface AnalyticsEvents {
   account_deleted: Record<string, never>;
   invitation_sent: { role: 'member' | 'admin' };
   invitation_revoked: Record<string, never>;
-  item_created: Record<string, never>;
   theme_changed: { theme: 'system' | 'light' | 'dark' };
 }
 

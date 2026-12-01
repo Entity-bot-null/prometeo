@@ -43,7 +43,7 @@ describe('createQueryClient', () => {
     });
     await client
       .query({
-        queryKey: ['items'],
+        queryKey: ['admin', 'users'],
         queryFn: () => Promise.reject(new AppError('server', 'boom')),
       })
       .catch(() => undefined);
@@ -56,14 +56,14 @@ describe('createQueryClient', () => {
     await client
       .getMutationCache()
       .build(client, {
-        mutationKey: ['items', 'create'],
+        mutationKey: ['admin', 'invite'],
         mutationFn: () => Promise.reject(new AppError('unknown', 'bug')),
       })
       .execute(undefined)
       .catch(() => undefined);
     expect(reporter.capture).toHaveBeenCalledTimes(2);
     expect(reporter.capture).toHaveBeenCalledWith(expect.any(AppError), {
-      tags: { 'error.kind': 'server', 'query.key': 'items' },
+      tags: { 'error.kind': 'server', 'query.key': 'admin' },
     });
     setErrorReporter(disabledReporter);
   });

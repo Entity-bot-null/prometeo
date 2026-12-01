@@ -2,7 +2,8 @@
 
 # Generated and committed: written by tools, checked by drift gates.
 pnpm-lock.yaml
-openapi/openapi.json
+openapi/api.json
+apps/web/src/api/schema.d.ts
 apps/mobile/src/api/schema.d.ts
 apps/api/prisma/migrations/
 # Written by release-please (.github/workflows/release.yml).

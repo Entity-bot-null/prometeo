@@ -124,8 +124,8 @@ const mailFrom = z
 export const EnvSchema = z
   .object({
     // No default: an unset NODE_ENV must stop the boot, not silently run a
-    // production server with development settings (Swagger UI, mail and Redis
-    // without TLS, text logs).
+    // production server with development settings (no Secure cookies, Swagger
+    // UI, mail and Redis without TLS, text logs).
     NODE_ENV: z.enum(['development', 'test', 'production']),
     // Interface to listen on. Default: IPv4 loopback outside production (a
     // development API with public seed accounts never reaches the network);
@@ -142,26 +142,35 @@ export const EnvSchema = z
     // (docs/security.md#secret-rotation). Never used to sign.
     JWT_ACCESS_SECRET_PREVIOUS: optional(signingSecret),
 
-    // Browser origins allowed to call the API cross-origin. Empty (default):
-    // no CORS headers at all. The mobile app is no browser and needs none, nor
-    // does a page served from the API's own origin.
+    // Browser origins allowed to call the API cross-origin, with credentials
+    // (the web app's refresh cookie). Empty (default): no CORS headers at all,
+    // same-origin only. The mobile app is no browser and needs none, nor does
+    // a web app served from the API's own origin (the web image).
     CORS_ORIGINS: originList,
-    // The public origin of the app's links, e.g. https://app.example.com (the
-    // link domain the app claims): links in emails point to it, as universal
-    // links and App Links the app opens. The CSRF guard accepts it from
-    // browsers that send no Fetch Metadata; behind a proxy that does not pass
-    // the client's Host, nothing else tells the API its public origin.
+    // The public origin of the web app and of the app's links, e.g.
+    // https://app.example.com: links in emails point to it, which the web app
+    // serves and the mobile app opens as universal links and App Links. The
+    // CSRF guard accepts it from browsers that send no Fetch Metadata; behind
+    // a proxy that does not pass the client's Host (the web image), nothing
+    // else tells the API its public origin.
     APP_ORIGIN: optional(origin),
-    // Where the app's links live under APP_ORIGIN: links in emails are
-    // APP_ORIGIN + APP_BASE_PATH + the screen (+ #token=...). The app claims
-    // /app/* (apps/mobile/app.config.ts, and the association files of its link
-    // domain): change them together.
+    // Where the web app and the app's links live under APP_ORIGIN: links in
+    // emails are APP_ORIGIN + APP_BASE_PATH + the screen (+ #token=...). The
+    // web image serves the web app at /app/ (apps/web: Vite's base, the
+    // router's basename, nginx) and the mobile app claims /app/*
+    // (apps/mobile/app.config.ts, the association files of its link domain):
+    // change them together.
     APP_BASE_PATH: emptyAsUnset(urlPath.default('/app')),
     // Which proxy hops may set X-Forwarded-For (client IP for rate limits and
     // logs). Required in production, where the right value depends on the
     // topology and a wrong one lets clients choose their own IP; loopback
     // only elsewhere.
     TRUST_PROXY: optional(trustProxy),
+    // SameSite of the web app's session cookies (auth/auth.constants.ts):
+    // strict by default; lax when the web app must open signed in from a link
+    // on another site; none only for a web app on another site (CORS_ORIGINS),
+    // in production (it requires Secure cookies).
+    AUTH_COOKIE_SAMESITE: z.enum(['strict', 'lax', 'none']).default('strict'),
 
     // Per route, over a sliding window: per signed-in user (a valid access
     // token), per client IP otherwise. Sign-in and refresh also have tighter
@@ -299,6 +308,15 @@ export const EnvSchema = z
     ),
   })
   .superRefine((values, ctx) => {
+    // Browsers drop SameSite=None cookies that are not Secure, and cookies
+    // are Secure in production only.
+    if (values.AUTH_COOKIE_SAMESITE === 'none' && values.NODE_ENV !== 'production') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['AUTH_COOKIE_SAMESITE'],
+        message: 'none requires Secure cookies, which are only set in production',
+      });
+    }
     if (values.TRUST_PROXY === undefined && values.NODE_ENV === 'production') {
       ctx.addIssue({
         code: 'custom',

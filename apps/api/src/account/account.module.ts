@@ -9,5 +9,6 @@ import { EmailChangeService } from './email-change.service.js';
   imports: [AuthModule],
   controllers: [AccountController, EmailChangeController],
   providers: [AccountService, EmailChangeService],
+  exports: [AccountService],
 })
 export class AccountModule {}

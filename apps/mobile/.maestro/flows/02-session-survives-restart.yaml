@@ -8,8 +8,7 @@ env:
 - stopApp
 - launchApp
 - extendedWaitUntil:
-    visible:
-      id: items-list
+    visible: Hello, Member
     timeout: 15000
 - assertNotVisible:
     id: sign-in-screen

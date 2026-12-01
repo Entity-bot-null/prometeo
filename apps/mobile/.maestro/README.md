@@ -15,7 +15,6 @@ healthy API never fails. How to build and run them, locally and in CI:
   flows/
     01-onboarding-and-sign-in.yaml
     02-session-survives-restart.yaml
-    03-items.yaml
     04-server-errors.yaml
     05-offline.yaml
     06-session-ends.yaml
@@ -49,10 +48,9 @@ unordered set that ignores `continueOnFailure`.
   `-e APP_ID=… -e SCHEME=…` to `maestro test`).
 - Elements are found by `testID` (`id:`) or visible text. Wait with `extendedWaitUntil`, never with
   fixed sleeps.
-- The data comes from the API's database: the seed's accounts and items are the fixtures
-  (`pnpm db:seed` before a run puts the member's 45 items back and removes the ones earlier runs
-  created). The stack suite signs up a new address on every run (`e2e-<time>@example.test`): the
-  API's database keeps the earlier ones.
+- The data comes from the API's database: the seed's accounts are the fixtures (`pnpm db:seed`
+  before a run resets their name, role and password). The stack suite signs up a new address on
+  every run (`e2e-<time>@example.test`): the API's database keeps the earlier ones.
 - Failures come from the e2e proxy: `scripts/e2e-proxy.js` sets a status (429, 5xx, or no answer
   at all) for a route, or expires or revokes every session (the API then refuses the tokens
   itself). A flow that sets a fault clears it in `onFlowComplete`, so the next flow starts against

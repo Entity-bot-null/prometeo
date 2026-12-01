@@ -32,7 +32,7 @@ afterEach(async () => {
 });
 
 function signIns() {
-  return fetchStub.requests.filter((request) => request.url.endsWith('/api/auth/sign-in'));
+  return fetchStub.requests.filter((request) => request.url.endsWith('/api/mobile/auth/sign-in'));
 }
 
 async function fill(email: string, password: string) {
@@ -52,7 +52,7 @@ describe('SignInScreen', () => {
   });
 
   it('signs in with a normalized email and keeps the session in secure storage', async () => {
-    fetchStub.on('POST /api/auth/sign-in', () => ok(sessionFixture('1')));
+    fetchStub.on('POST /api/mobile/auth/sign-in', () => ok(sessionFixture('1')));
     await renderWithProviders(<SignInScreen />);
     await fill('  Member@Example.com ', 'correct horse');
     await waitFor(() => {
@@ -66,7 +66,7 @@ describe('SignInScreen', () => {
   });
 
   it('moves to the password with the keyboard, and signs in from there', async () => {
-    fetchStub.on('POST /api/auth/sign-in', () => ok(sessionFixture('1')));
+    fetchStub.on('POST /api/mobile/auth/sign-in', () => ok(sessionFixture('1')));
     await renderWithProviders(<SignInScreen />);
     const typing = userEvent.setup();
     await typing.type(screen.getByLabelText('Email'), 'member@example.com');
@@ -80,7 +80,7 @@ describe('SignInScreen', () => {
   });
 
   it('answers wrong credentials with one generic message', async () => {
-    fetchStub.on('POST /api/auth/sign-in', () => failure(401, 'Invalid email or password'));
+    fetchStub.on('POST /api/mobile/auth/sign-in', () => failure(401, 'Invalid email or password'));
     await renderWithProviders(<SignInScreen />);
     await fill('member@example.com', 'wrong');
     expect(await screen.findByRole('alert')).toHaveTextContent('Wrong email or password.');
@@ -88,7 +88,7 @@ describe('SignInScreen', () => {
   });
 
   it('puts server field errors under their field', async () => {
-    fetchStub.on('POST /api/auth/sign-in', () =>
+    fetchStub.on('POST /api/mobile/auth/sign-in', () =>
       failure(400, 'Invalid body', [{ path: 'email', message: 'Unknown domain' }]),
     );
     await renderWithProviders(<SignInScreen />);
@@ -97,7 +97,7 @@ describe('SignInScreen', () => {
   });
 
   it('says it for the whole form when the server names no field of it', async () => {
-    fetchStub.on('POST /api/auth/sign-in', () =>
+    fetchStub.on('POST /api/mobile/auth/sign-in', () =>
       failure(400, 'Invalid body', [{ path: 'captcha', message: 'Required' }]),
     );
     await renderWithProviders(<SignInScreen />);
@@ -106,7 +106,7 @@ describe('SignInScreen', () => {
   });
 
   it('says offline when the network is down', async () => {
-    fetchStub.on('POST /api/auth/sign-in', () =>
+    fetchStub.on('POST /api/mobile/auth/sign-in', () =>
       Promise.reject(new TypeError('Network request failed')),
     );
     await renderWithProviders(<SignInScreen />);

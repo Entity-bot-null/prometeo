@@ -213,7 +213,7 @@ export function createSession({ storage, installation, api, now }: SessionDepend
   }
 
   function revoke(refreshToken: string): void {
-    api.POST('/api/auth/logout', { body: { refreshToken } }).catch(() => {
+    api.POST('/api/mobile/auth/logout', { body: { refreshToken } }).catch(() => {
       // The device already forgot the session; the server expires it later.
       logger.info('auth', 'Server-side logout not confirmed');
     });
@@ -228,7 +228,7 @@ export function createSession({ storage, installation, api, now }: SessionDepend
     let renewed: SessionBody;
     try {
       renewed = await unwrapWith(
-        api.POST('/api/auth/refresh', { body: { refreshToken } }),
+        api.POST('/api/mobile/auth/refresh', { body: { refreshToken } }),
         SessionSchema,
       );
     } catch (error) {
@@ -298,7 +298,10 @@ export function createSession({ storage, installation, api, now }: SessionDepend
 
     async signIn(credentials) {
       return start(
-        await unwrapWith(api.POST('/api/auth/sign-in', { body: credentials }), SessionSchema),
+        await unwrapWith(
+          api.POST('/api/mobile/auth/sign-in', { body: credentials }),
+          SessionSchema,
+        ),
       );
     },
 

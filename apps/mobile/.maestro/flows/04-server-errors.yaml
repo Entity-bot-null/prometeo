@@ -1,5 +1,5 @@
-# The API fails (5xx) while the user searches: after the automatic retries,
-# the list says what happened and offers a retry, which recovers once the
+# The API fails (5xx) when the app starts: after the automatic retries, the
+# home screen says what happened and offers a retry, which recovers once the
 # server does.
 appId: ${APP_ID}
 name: Server errors
@@ -14,21 +14,22 @@ onFlowComplete:
         CONTROL: faults/clear
 ---
 - assertVisible:
-    id: items-list
+    id: home-screen
 - runScript:
     file: ../scripts/e2e-proxy.js
     env:
       CONTROL: faults
-      ROUTE: GET /api/items
+      ROUTE: GET /api/users/me
       STATUS: '500'
-- tapOn:
-    id: items-search
-- inputText: Item 8
-- hideKeyboard
+# The session is restored (its renewal still works), then the home screen
+# loads the account.
+- stopApp
+- launchApp
 # Two retries with backoff come first (src/lib/query/queryClient.ts).
 - extendedWaitUntil:
     visible: Something went wrong on our side. Try again later.
     timeout: 20000
+- assertVisible: Could not load your account
 
 - runScript:
     file: ../scripts/e2e-proxy.js
@@ -36,11 +37,5 @@ onFlowComplete:
       CONTROL: faults/clear
 - tapOn: Try again
 - extendedWaitUntil:
-    visible: 1 item found
+    visible: Hello, Member
     timeout: 10000
-- assertVisible:
-    id: item-00000000-0000-7000-8000-000000000008
-- tapOn:
-    id: items-search
-- eraseText
-- hideKeyboard

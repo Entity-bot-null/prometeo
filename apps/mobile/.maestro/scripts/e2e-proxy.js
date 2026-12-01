@@ -7,7 +7,7 @@
 //       file: ../scripts/e2e-proxy.js
 //       env:
 //         CONTROL: faults                # faults, faults/clear, sessions/expire, sessions/revoke
-//         ROUTE: POST /api/auth/sign-in  # faults only: the route, and the status it
+//         ROUTE: POST /api/mobile/auth/sign-in  # faults only: the route, and the status it
 //         STATUS: '429'                  # answers with (0: no answer at all)
 //
 // The proxy on another address: maestro test -e E2E_PROXY_URL=http://localhost:<port> .maestro

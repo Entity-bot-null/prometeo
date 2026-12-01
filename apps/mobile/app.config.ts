@@ -33,13 +33,13 @@ const APP: AppIdentity = {
   slug: 'template-app',
   // iOS bundle identifier and Android package (reverse DNS of a domain you own).
   identifier: 'com.example.templateapp',
-  // Custom URL scheme for deep links: templateapp://items/42
+  // Custom URL scheme for deep links: templateapp://settings
   scheme: 'templateapp',
   // EAS project and account: printed by `eas init` (EAS CLI, not a project
   // dependency: README.md#commands). Empty: EAS Update off.
   easProjectId: '',
   owner: undefined,
-  // Domain of universal links / Android App Links (https://<domain>/app/items/42),
+  // Domain of universal links / Android App Links (https://<domain>/app/settings),
   // once it serves apple-app-site-association and assetlinks.json (the `web`
   // image generates both: docs/mobile-architecture.md#deep-links). Empty: off.
   // REQUIERE CONFIGURACIÓN.

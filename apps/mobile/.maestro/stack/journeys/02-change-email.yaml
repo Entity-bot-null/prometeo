@@ -63,7 +63,6 @@ env:
 - tapOn:
     id: sign-in-submit
 - extendedWaitUntil:
-    visible:
-      id: items-list
+    visible: Hello, E2E Person
     timeout: 15000
 - evalScript: ${output.email = output.newEmail}

@@ -13,7 +13,7 @@ reviewers do not discuss them.
   Definition of Done checklist. Self-review the diff first.
 - `pnpm verify` passes; `pnpm test:integration` when the API changed, `pnpm test:e2e:mobile` when
   a critical journey changed.
-- Point reviewers at the contract diff (`openapi/openapi.json`), migrations and native
+- Point reviewers at the contract diff (`openapi/api.json`), migrations and native
   configuration changes when there are any.
 - Answer every comment (a change or a reason); resolve threads only when the reviewer agrees.
 

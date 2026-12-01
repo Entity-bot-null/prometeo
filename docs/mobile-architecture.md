@@ -52,7 +52,7 @@ tests in [testing.md](testing.md).
 apps/mobile/src/
   app/            routes only (Expo Router): layouts, guards, screens as thin wrappers
   features/       one folder per product area: screens, their API hooks, their components
-    auth/ links/ account/ admin/ items/ settings/ onboarding/ update/
+    auth/ links/ account/ admin/ home/ settings/ onboarding/ update/
   api/            the HTTP client, generated contract types, response unwrapping
   auth/           the session: tokens, the user, restore, renewal, adoption, sign-out;
                   link tokens; password rules of the forms
@@ -105,9 +105,7 @@ apps/mobile/src/app/
     reset-password.tsx  confirm-sign-up.tsx  accept-invitation.tsx
     confirm-email-change.tsx  revert-email-change.tsx
   (app)/_layout.tsx           signed in: stack, offline banner, notification taps
-    (tabs)/_layout.tsx        tabs: index (items), settings
-    items/[id].tsx            item detail (the id is validated before use)
-    new-item.tsx              form sheet (modal)
+    (tabs)/_layout.tsx        tabs: index (home), settings
     account/                  change-password, change-email, delete-account
     admin/                    users, invitations: admins only
 ```
@@ -126,7 +124,7 @@ apps/mobile/src/app/
 
 Every guard that does not hold redirects to the first screen of the flow the state allows
 (`allowedScreen()` in the root layout, given to each group as Expo Router's `redirectTo`): a link to
-`/items/…` while signed out opens sign-in, and `(links)` is never where a guard sends anyone. Expo
+`/settings` while signed out opens sign-in, and `(links)` is never where a guard sends anyone. Expo
 Router renders a guarded screen as a redirect, and without a target picks its own fallback, which
 can be the not-found screen. The admin guard reads
 the role of the session (`useSessionUser()`, from the latest sign-in or renewal): a role changed on
@@ -141,10 +139,10 @@ user never sees the sign-in screen flash before their session is restored.
 
 **Routes are thin.** A file in `apps/mobile/src/app/` validates its parameters, sets screen options
 and renders a screen from `apps/mobile/src/features/`. Route parameters are input from outside (deep
-links can carry anything): `items/[id].tsx` checks the id format before any request.
+links can carry anything).
 
-**Typed routes** (`experiments.typedRoutes`): `router.push('/items/[id]')` with a wrong path or
-missing parameter is a type error. The types are generated in `apps/mobile/.expo/types` by
+**Typed routes** (`experiments.typedRoutes`): `router.push('/account/change-password')` with a wrong
+path or missing parameter is a type error. The types are generated in `apps/mobile/.expo/types` by
 `pnpm typecheck` and `pnpm start`.
 
 **Errors in a route** are caught by the `ErrorBoundary` exported from
@@ -157,7 +155,7 @@ Three kinds of state, three homes. Mixing them is the most common source of bugs
 
 | Kind                          | Examples                                  | Home                                                 |
 | ----------------------------- | ----------------------------------------- | ---------------------------------------------------- |
-| Server state: the API owns it | items, the user's profile                 | TanStack Query (`apps/mobile/src/features/*/api.ts`) |
+| Server state: the API owns it | the users, the user's profile             | TanStack Query (`apps/mobile/src/features/*/api.ts`) |
 | Client state: the app owns it | theme, onboarding done, analytics consent | Zustand (`apps/mobile/src/store/preferences.ts`)     |
 | Session                       | signed in or not, why it ended            | Zustand (`apps/mobile/src/auth/session.ts`)          |
 | Screen state                  | a text field, a toggle, a search term     | React state in the screen                            |
@@ -190,27 +188,25 @@ TanStack Query, configured in `apps/mobile/src/lib/query/queryClient.ts`:
   breadcrumb, see [Errors](#errors)).
 
 Each feature owns its queries in `apps/mobile/src/features/<feature>/api.ts`: query keys
-(`itemKeys`), hooks (`useItems`, `useItem`, `useCreateItem`) and the response validation. Screens
-call the hooks; they never build requests. `apps/mobile/src/features/items/api.ts` is the reference:
+(`adminKeys`), hooks (`useUsers`, `useInvitations`, `useInvite`) and the response validation.
+Screens call the hooks; they never build requests. `apps/mobile/src/features/admin/api.ts` is the
+reference:
 
-- **keys** are a hierarchy (`['items']`, `['items', 'list', { search }]`,
-  `['items', 'detail', id]`), so one `invalidateQueries({ queryKey: itemKeys.all })` refreshes
-  everything about items;
-- **validation**: every response goes through `unwrapWith(..., ItemSchema)` or `ItemPageSchema`
-  (see [API](#api)), so a response that breaks the contract is an error state, not a crash;
-- **pagination** is an infinite query (`limit`/`offset`), loaded as the list scrolls;
-- **placeholders**: the detail screen starts from the list's copy of the item, then refreshes;
-- **optimistic create**: the new item appears at once (marked as saving), is replaced by the
-  server's item or removed when the request settles, and the list is refetched.
+- **keys** are a hierarchy (`['admin']`, `['admin', 'users']`, `['admin', 'invitations']`), so one
+  `invalidateQueries({ queryKey: adminKeys.all })` refreshes everything about administration;
+- **validation**: every response goes through `unwrapWith(..., UserPageSchema)` or
+  `InvitationSchema` (see [API](#api)), so a response that breaks the contract is an error state,
+  not a crash;
+- **pagination** is an infinite query (`limit`/`offset`), loaded as the list scrolls.
 
 A mutation can settle after its session ended: the sign-out clears the cache while the request is
 on its way, and the next user may already be signed in. Its callbacks then change only what the
-mutation itself wrote (the optimistic item, found by its id) and never restore a snapshot of a
+mutation itself wrote and never restore a snapshot of a
 query, which would put the previous user's data back into the next user's cache.
 
 ## API
 
-`openapi/openapi.json` is the API's contract, generated by the API (`apps/api`) from its controllers
+`openapi/api.json` is the API's contract, generated by the API (`apps/api`) from its controllers
 and Zod schemas; `apps/mobile/src/api/schema.d.ts` is generated from it (`pnpm contract` does both)
 and committed. The API's drift spec and `pnpm typecheck` fail when they disagree, so a contract
 change and the code that depends on it travel in the same pull request. See
@@ -232,12 +228,12 @@ proxy, a bug). A response that does not match fails loudly as an error instead o
 later.
 
 ```ts
-const item = await unwrapWith(api.GET('/api/items/{id}', { params: { path: { id } } }), ItemSchema);
+const user = await unwrapWith(api.GET('/api/users/me', { signal }), UserSchema);
 ```
 
 **Which server.** `EXPO_PUBLIC_API_URL` (`apps/mobile/.env`): in development, the API
 (`http://localhost:3010`, `pnpm dev`; an Android device or emulator reaches it after
-`adb reverse tcp:3010 tcp:3010`), with the seed's accounts and items (`pnpm db:seed`) and its email
+`adb reverse tcp:3010 tcp:3010`), with the seed's accounts (`pnpm db:seed`) and its email
 in Mailpit. The API is the only backend: there is no mode without it
 ([adr/0013-real-api-only.md](adr/0013-real-api-only.md)). The e2e build talks to it through the e2e
 proxy (`http://localhost:4010`, [testing.md](testing.md#end-to-end)).
@@ -263,8 +259,9 @@ refuse cleartext traffic except in the E2E variant (`usesCleartextTraffic`,
 
 ## Authentication
 
-Provider-agnostic: the app speaks to the API's own endpoints (`/api/auth/sign-in`, `/refresh`,
-`/logout`), whatever identity provider is behind them. `apps/mobile/src/auth/session.ts`:
+Provider-agnostic: the app speaks to the API's own endpoints (`/api/mobile/auth/sign-in`,
+`/refresh`, `/logout`), whatever identity provider is behind them.
+`apps/mobile/src/auth/session.ts`:
 
 - **the signed-in user** (id, email, name, role) comes with every session and every renewal, and is
   kept in memory only (`useSessionUser()`); a session restored offline knows it at its first
@@ -471,7 +468,7 @@ native module.
 ## Forms
 
 React Hook Form with the Zod resolver. The schema is the single description of the form: types,
-validation and messages. `apps/mobile/src/features/auth/SignInScreen.tsx` and `NewItemScreen.tsx`
+validation and messages. `apps/mobile/src/features/auth/SignInScreen.tsx` and `SignUpScreen.tsx`
 are the references:
 
 - validate on submit, then as the user corrects (React Hook Form's defaults: `mode: 'onSubmit'`,
@@ -512,17 +509,16 @@ Screens use these components and theme values only: no color literals, no raw Re
 touchables (lint rules). A new component goes into `apps/mobile/src/ui/` when a second feature needs
 it, with its accessibility role and states.
 
-Sheets and modals: Expo Router presentations (`formSheet`, `modal`) configured in the layout
-(`new-item` is a form sheet). They are routes, so they can be deep-linked and tested like any
-screen. A sheet that closes itself when its work is done closes its own route (the `new-item` route
-pops itself from its stack), and only while it is still open: the user can dismiss it while the
-request is on its way, and `router.back()` at that point would close whatever screen they opened
-since.
+Sheets and modals: Expo Router presentations (`formSheet`, `modal`) configured in the layout. They
+are routes, so they can be deep-linked and tested like any screen. A sheet that closes itself when
+its work is done closes its own route, and only while it is still open: the user can dismiss it
+while the request is on its way, and `router.back()` at that point would close whatever screen they
+opened since.
 
 ## Deep links
 
-Three sources reach the same routes: the custom scheme (`templateapp://items/42`), universal links
-and Android App Links (`https://<domain>/app/items/42`, once `APP.linkDomain` is set and the domain
+Three sources reach the same routes: the custom scheme (`templateapp://settings`), universal links
+and Android App Links (`https://<domain>/app/settings`, once `APP.linkDomain` is set and the domain
 serves `apple-app-site-association` and `assetlinks.json`: the web image writes both from the app's
 identity, [environment.md](environment.md#web-variables)), and notification payloads. The https
 links of the app live under `/app/` (`APP_LINK_PREFIX`): the rest of the domain is the public
@@ -533,8 +529,7 @@ Every incoming link is untrusted input. `apps/mobile/src/app/+native-intent.tsx`
 
 | Link path (after `/app`)                                                                                     | Opens                                         |
 | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
-| `/`, `/items`                                                                                                | the items list                                |
-| `/items/<id>`                                                                                                | an item (id format checked)                   |
+| `/`                                                                                                          | the home screen                               |
 | `/settings`                                                                                                  | settings                                      |
 | `/sign-in`, `/forgot-password`                                                                               | sign-in, password recovery                    |
 | `/reset-password`, `/confirm-sign-up`, `/accept-invitation`, `/confirm-email-change`, `/revert-email-change` | the screen of an emailed link, with its token |
@@ -573,20 +568,20 @@ On the phone, `apps/mobile/src/lib/notifications/index.ts` is the platform side 
 display, taps) and `apps/mobile/src/features/notifications/` the registration with the API. The
 whole lifecycle:
 
-| Moment                | Behavior                                                                                                                                                                                                                                                                                                                                                                                                           | Status       |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ |
-| Permission            | asked from a screen that explains why (`PermissionPrompt` in Settings), never at launch; `usePermission` tracks undetermined → granted / denied / blocked (blocked opens the system settings)                                                                                                                                                                                                                      | CORE, tested |
-| Token                 | `getPushToken()`: the Expo push token; nothing on simulators and emulators, or without an EAS project id                                                                                                                                                                                                                                                                                                           | CORE, tested |
-| Registration          | `registerForPush()`: once the permission is granted, `PUT /api/devices/{installationId}` with the token, under a random id the installation keeps (`STORAGE_KEYS.pushInstallationId`); at every start and sign-in (`usePushRegistration`, in `(app)/_layout.tsx`) and right after the user allows notifications in Settings. It never asks for the permission; a failure is reported and retried at the next start | CORE, tested |
-| Token changes         | `onPushTokenChange()` (Expo's `addPushTokenListener`): the new token is registered at once. A reinstall is a new installation id: the API moves the token to it                                                                                                                                                                                                                                                    | CORE, tested |
-| Another account here  | adopting another account's session (an accepted invitation) registers again: the API moves the installation to that account                                                                                                                                                                                                                                                                                        | CORE, tested |
-| Sign-out              | `session.onBeforeSignOut()`: `DELETE /api/devices/{installationId}` while the session still works, before it ends and is revoked; best effort, 3 seconds at most (the button shows it). Offline, the API keeps the registration until another account registers here or the push service reports the token gone                                                                                                    | CORE, tested |
-| App in the foreground | shown as a banner (`configureNotifications()`); Android channels created there                                                                                                                                                                                                                                                                                                                                     | CORE         |
-| App in the background | shown by the operating system; a tap brings the app back and the response listener opens the link                                                                                                                                                                                                                                                                                                                  | CORE         |
-| App killed            | the tap that launched the app is read at startup (`getLastNotificationResponse`)                                                                                                                                                                                                                                                                                                                                   | CORE, tested |
-| Links                 | `data.url` goes through the deep link allowlist (`apps/mobile/src/lib/links.ts`); anything else is ignored                                                                                                                                                                                                                                                                                                         | CORE, tested |
-| Duplicates            | the same notification (by id) is handled once, even when both the launch and the listener report it                                                                                                                                                                                                                                                                                                                | CORE, tested |
-| Tap while signed out  | the guards send the user to sign-in; the link is not resumed after signing in (add that if the product needs it)                                                                                                                                                                                                                                                                                                   | CORE         |
+| Moment                | Behavior                                                                                                                                                                                                                                                                                                                                                                                                                  | Status       |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| Permission            | asked from a screen that explains why (`PermissionPrompt` in Settings), never at launch; `usePermission` tracks undetermined → granted / denied / blocked (blocked opens the system settings)                                                                                                                                                                                                                             | CORE, tested |
+| Token                 | `getPushToken()`: the Expo push token; nothing on simulators and emulators, or without an EAS project id                                                                                                                                                                                                                                                                                                                  | CORE, tested |
+| Registration          | `registerForPush()`: once the permission is granted, `PUT /api/mobile/devices/{installationId}` with the token, under a random id the installation keeps (`STORAGE_KEYS.pushInstallationId`); at every start and sign-in (`usePushRegistration`, in `(app)/_layout.tsx`) and right after the user allows notifications in Settings. It never asks for the permission; a failure is reported and retried at the next start | CORE, tested |
+| Token changes         | `onPushTokenChange()` (Expo's `addPushTokenListener`): the new token is registered at once. A reinstall is a new installation id: the API moves the token to it                                                                                                                                                                                                                                                           | CORE, tested |
+| Another account here  | adopting another account's session (an accepted invitation) registers again: the API moves the installation to that account                                                                                                                                                                                                                                                                                               | CORE, tested |
+| Sign-out              | `session.onBeforeSignOut()`: `DELETE /api/mobile/devices/{installationId}` while the session still works, before it ends and is revoked; best effort, 3 seconds at most (the button shows it). Offline, the API keeps the registration until another account registers here or the push service reports the token gone                                                                                                    | CORE, tested |
+| App in the foreground | shown as a banner (`configureNotifications()`); Android channels created there                                                                                                                                                                                                                                                                                                                                            | CORE         |
+| App in the background | shown by the operating system; a tap brings the app back and the response listener opens the link                                                                                                                                                                                                                                                                                                                         | CORE         |
+| App killed            | the tap that launched the app is read at startup (`getLastNotificationResponse`)                                                                                                                                                                                                                                                                                                                                          | CORE, tested |
+| Links                 | `data.url` goes through the deep link allowlist (`apps/mobile/src/lib/links.ts`); anything else is ignored                                                                                                                                                                                                                                                                                                                | CORE, tested |
+| Duplicates            | the same notification (by id) is handled once, even when both the launch and the listener report it                                                                                                                                                                                                                                                                                                                       | CORE, tested |
+| Tap while signed out  | the guards send the user to sign-in; the link is not resumed after signing in (add that if the product needs it)                                                                                                                                                                                                                                                                                                          | CORE         |
 
 **What ships.** One kind: `password_changed`, the security notice that also goes by email, to every
 device of the account ("Your password was changed", opening Settings). A product adds its kinds in
@@ -611,7 +606,7 @@ What the app does in each situation a phone puts it in, and what proves it:
 | Foreground → background                       | queries stop refetching; nothing is saved that was not already saved                                                                  | `query.spec.ts` (follows the app state)                                                                                                               |
 | Background → foreground                       | stale queries refetch; an access token close to expiry is renewed before the next request                                             | `query.spec.ts`, `session.spec.ts` (renews before expiry)                                                                                             |
 | App killed, then opened                       | the session is restored from secure storage; the app starts at its home screen (navigation state is not restored)                     | `session.spec.ts`, Maestro `02-session-survives-restart`                                                                                              |
-| Request interrupted (screen left, app killed) | queries are cancelled; a write already sent completes: no half-done state, no navigation once its screen is gone                      | `http.spec.ts` (cancellation), `items.int.spec.tsx`, `navigation.int.spec.tsx`                                                                        |
+| Request interrupted (screen left, app killed) | queries are cancelled; a write already sent completes: no half-done state, no navigation once its screen is gone                      | `http.spec.ts` (cancellation), `navigation.int.spec.tsx`                                                                                              |
 | Network lost during a request                 | the request fails as `network` within the timeout; queries pause and retry when the network returns; writes fail visibly              | `http.spec.ts` (network error, timeout), `SignInScreen.int.spec.tsx` (offline message), Maestro `01-onboarding-and-sign-in` (no answer), `05-offline` |
 | Session expires while in the background       | the next request renews it; if the server refuses, the user is signed out with "Your session has ended"                               | `session.spec.ts` (renewal, refused renewal), Maestro `06-session-ends`                                                                               |
 | A link ended every session of the account     | the session is renewed at once: one the server ended ends with "Your session has ended"; another account's carries on                 | `session.spec.ts` (revalidate), `links.int.spec.tsx`, Maestro stack `02-change-email`                                                                 |
@@ -646,7 +641,7 @@ typed (`AnalyticsEvents`), so an event cannot be sent with the wrong shape.
 
 - Nothing is sent before the user consents (Settings → Usage analytics, stored in preferences);
   consent can be withdrawn at any time, and `reset()` always works.
-- Screens are tracked by route pattern (`/items/[id]`), never with ids or personal data
+- Screens are tracked by route pattern (`/admin/users/[id]`), never with ids or personal data
   (`useScreenTracking`).
 - `identify()` receives the user's opaque id, never an email or name.
 - The template ships a no-op provider (and a console provider for development). A real provider
@@ -656,7 +651,7 @@ typed (`AnalyticsEvents`), so an event cannot be sent with the wrong shape.
 ## Feature flags
 
 `apps/mobile/src/lib/flags/index.ts`: every flag declared with its default and why it exists
-(`FLAGS`), read with `isEnabled('newItemForm')`. Values: the defaults, overridden by
+(`FLAGS`, none yet), read with `isEnabled('<name>')`. Values: the defaults, overridden by
 `EXPO_PUBLIC_FLAGS` in development and preview builds (a production build with it fails its
 configuration check). A remote provider (rollouts, experiments) plugs in as another source in
 `resolveFlags()`; none is included, the choice is the project's.

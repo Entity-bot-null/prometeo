@@ -48,7 +48,11 @@ describe('redactText', () => {
   });
 
   it('leaves ordinary text alone', () => {
-    for (const text of ['GET /api/items/42 500', 'Item created', 'status=503 requestId=abc']) {
+    for (const text of [
+      'GET /api/admin/invitations/42 500',
+      'Invitation sent',
+      'status=503 requestId=abc',
+    ]) {
       expect(redactText(text)).toBe(text);
     }
   });
@@ -131,8 +135,8 @@ describe('isSensitiveKey', () => {
 
 describe('redactUrl', () => {
   it('keeps scheme, host and path only', () => {
-    expect(redactUrl('https://user:pw@api.example.com/v1/items?token=abc#frag')).toBe(
-      'https://api.example.com/v1/items',
+    expect(redactUrl('https://user:pw@api.example.com/v1/users?token=abc#frag')).toBe(
+      'https://api.example.com/v1/users',
     );
     expect(redactUrl('/relative/path?secret=1')).toBe('/relative/path');
   });

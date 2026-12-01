@@ -5,8 +5,8 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { AuthService } from '../auth/auth.service.js';
-import type { AuthSession } from '../auth/dto/auth.schemas.js';
+import { AuthService, type SignInResult } from '../auth/auth.service.js';
+import type { SessionClient } from '../common/types/request-user.js';
 import { checkPassword, hashPassword } from '../auth/password.js';
 import { passwordProblem } from '../auth/password-policy.js';
 import { lockUser, revokeSessionsLocked, SessionsService } from '../auth/sessions.service.js';
@@ -43,14 +43,16 @@ export class AccountService {
    * alone is not enough: it may be someone else's). In one transaction under
    * the account's lock: the password, a raised securityVersion (every access
    * token ends at once), every session revoked, any reset link dropped, a
-   * notice queued to the address. Then this device carries on in a new
-   * session, the one returned; every other one is signed out.
+   * notice queued to the address. Then this device or browser (`client`, the
+   * one the request's access token belongs to) carries on in a new session,
+   * the one returned; every other one is signed out.
    */
   async changePassword(
     userId: string,
     currentPassword: string,
     newPassword: string,
-  ): Promise<AuthSession> {
+    client: SessionClient,
+  ): Promise<SignInResult> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { id: true, email: true, name: true, role: true, passwordHash: true },
@@ -97,7 +99,10 @@ export class AccountService {
     this.logger.log(`Password changed by user ${user.id}: every other session ended`);
 
     const { passwordHash: _hash, ...authUser } = user;
-    return this.auth.sessionFor(authUser, await this.sessions.create(user.id, passwordHash));
+    return this.auth.sessionFor(
+      authUser,
+      await this.sessions.create(user.id, passwordHash, client),
+    );
   }
 
   /**
@@ -105,7 +110,7 @@ export class AccountService {
    * its password is checked again (a session alone is not enough: it may be
    * someone else's). In one transaction under the account's lock: the user
    * row goes, and with it, by the database's cascades, everything it owns
-   * (items, sessions, one-time links, its queued messages); a notice is
+   * (sessions, devices, one-time links, its queued messages); a notice is
    * queued to the address, on a message that belongs to no account, and to
    * every previous address that could still undo a change of email
    * (addressesThatCanUndo). Every

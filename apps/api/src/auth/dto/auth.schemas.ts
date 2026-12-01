@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { freeText } from '../../common/free-text.js';
-import { ROLES } from '../../common/types/request-user.js';
+import { ROLES, SESSION_CLIENTS } from '../../common/types/request-user.js';
 import { PASSWORD_MAX_INPUT_LENGTH } from '../auth.constants.js';
 
 export const SignInSchema = z.object({
@@ -24,10 +24,12 @@ export const AuthUserSchema = z
   .meta({ id: 'SessionUser' });
 export type AuthUser = z.infer<typeof AuthUserSchema>;
 
-// A session as the app receives it: the access token for the Authorization
-// header, the refresh token it keeps in the device's secure storage (sent back
-// once, at the next renewal: each one works once), and the user.
-export const AuthSessionSchema = z
+// A session as the mobile app receives it (POST /api/mobile/auth/sign-in...):
+// the access token for the Authorization header, the refresh token it keeps
+// in the device's secure storage (sent back once, at the next renewal: each
+// one works once), and the user
+// (docs/adr/0007-mobile-sessions-with-refresh-tokens-in-the-body.md).
+export const MobileSessionSchema = z
   .object({
     accessToken: z.string(),
     refreshToken: z.string(),
@@ -36,7 +38,25 @@ export const AuthSessionSchema = z
     user: AuthUserSchema,
   })
   .meta({ id: 'Session' });
-export type AuthSession = z.infer<typeof AuthSessionSchema>;
+export type MobileSession = z.infer<typeof MobileSessionSchema>;
+
+// A session as a browser receives it (POST /api/auth/sign-in...): the refresh
+// token never appears in its body, it travels as an httpOnly cookie
+// (docs/adr/0014-one-api-for-browser-and-mobile-sessions.md).
+export const BrowserSessionSchema = z
+  .object({
+    accessToken: z.string(),
+    /** Seconds until the access token expires. */
+    expiresIn: z.number().int(),
+    /**
+     * This browser session's id, the same across refreshes. Not a credential:
+     * a logout that names it ends only that session (BrowserLogoutSchema).
+     */
+    sessionId: z.uuid(),
+    user: AuthUserSchema,
+  })
+  .meta({ id: 'BrowserSession' });
+export type BrowserSession = z.infer<typeof BrowserSessionSchema>;
 
 // A refresh token is 32 random bytes in base64url: anything else is refused
 // before any lookup.
@@ -45,25 +65,41 @@ export const REFRESH_TOKEN = z
   .regex(/^[A-Za-z0-9_-]{43}$/, 'Invalid refresh token')
   .meta({ description: 'The refresh token the last session response returned.' });
 
+// The mobile app's renewal and sign-out: the refresh token in the body.
 export const RefreshSchema = z.object({ refreshToken: REFRESH_TOKEN });
 export type RefreshDto = z.infer<typeof RefreshSchema>;
 
 export const LogoutSchema = z.object({ refreshToken: REFRESH_TOKEN });
 export type LogoutDto = z.infer<typeof LogoutSchema>;
 
+// A browser's logout, which may name the sessions it ends (one the browser
+// started and discarded after a sign-out it raced, a retried sign-out): the
+// refresh cookie's session ends only when it is one of them, so a session
+// started meanwhile is left alone. Without them (or without a body), the
+// cookie's session ends, whichever it is. No field is a refresh token: a
+// browser's is in its cookie only.
+export const BrowserLogoutSchema = z.object({
+  sessionIds: z.array(z.uuid()).min(1).max(4).optional(),
+});
+export type BrowserLogoutDto = z.infer<typeof BrowserLogoutSchema>;
+
 // The claims of the access token: the signer builds exactly this and the
 // guard accepts exactly this, so a new claim changes both at once. sv is the
 // user's securityVersion when the token was minted: once it moves on (a new
 // password), the guard refuses the token at once instead of letting it live
-// out its 15 minutes.
+// out its 15 minutes. cl is the client whose session minted it: a route for
+// one client only refuses the other's tokens
+// (docs/adr/0014-one-api-for-browser-and-mobile-sessions.md).
 export const AccessTokenPayloadSchema = z.object({
   sub: z.uuid(),
   role: z.enum(ROLES),
   sv: z.number().int().nonnegative(),
+  cl: z.enum(SESSION_CLIENTS),
 });
 export type AccessTokenPayload = z.infer<typeof AccessTokenPayloadSchema>;
 
-// What this deployment offers, so the app shows only what works.
+// What this deployment offers, so the web app and the mobile app show only
+// what works.
 export const AuthCapabilitiesSchema = z
   .object({
     /** Email is configured: "Forgot your password?" can send a link. */

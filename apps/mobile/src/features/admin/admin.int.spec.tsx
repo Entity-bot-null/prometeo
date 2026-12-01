@@ -54,7 +54,7 @@ let fetchStub: StubbedFetch;
 beforeEach(async () => {
   fetchStub = stubFetch({
     'GET /api/auth/capabilities': () => ok(capabilities),
-    'POST /api/auth/logout': () => noContent(),
+    'POST /api/mobile/auth/logout': () => noContent(),
   });
   jest.spyOn(console, 'log').mockImplementation(() => undefined);
   jest.spyOn(console, 'error').mockImplementation(() => undefined);

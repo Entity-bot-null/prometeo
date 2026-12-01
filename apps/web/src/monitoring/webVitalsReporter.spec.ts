@@ -1,7 +1,7 @@
 import type { RouteObject } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MetricType } from 'web-vitals';
-import contract from '../../../../openapi/openapi.json?raw';
+import contract from '../../../../openapi/api.json?raw';
 import { routes } from '../router';
 import {
   createReporter,

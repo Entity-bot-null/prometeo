@@ -9,7 +9,7 @@ to localize when the product needs it, without rewriting the app.
 
 | Area             | State                                                                                                                                                                             |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dates            | formatted with `Intl.DateTimeFormat` in the device's locale and time zone (`ItemDetailScreen.tsx`); the API sends ISO timestamps in UTC                                           |
+| Dates            | formatted with `Intl.DateTimeFormat` in the device's locale and time zone (`UsersScreen.tsx`); the API sends ISO timestamps in UTC                                                |
 | Layout direction | no physical left/right margins or positions in the code: rows (`flexDirection: 'row'`) mirror by themselves in right-to-left languages; the Android manifest declares RTL support |
 | Text size        | text scales with the system setting, capped per variant, and wraps ([accessibility.md](accessibility.md))                                                                         |
 | Strings          | inline English in the screens: what changes when the product is translated                                                                                                        |
@@ -33,9 +33,9 @@ translations into many screens costs more than writing them translatable from th
    key, including accessibility labels, error messages (`userMessage` in
    `apps/mobile/src/lib/errors.ts`), notification texts and validation messages (the Zod schemas of
    forms).
-4. **Translations**: one file per locale; keys by feature (`items.empty.title`); full sentences
-   with placeholders, never concatenated fragments (`t('items.saving', { title })`); context notes
-   for translators; missing keys fail a test in CI.
+4. **Translations**: one file per locale; keys by feature (`invitations.empty.title`); full
+   sentences with placeholders, never concatenated fragments (`t('invitations.sent', { email })`);
+   context notes for translators; missing keys fail a test in CI.
 5. **Pluralization**: the library's plural rules (ICU / CLDR categories: one, few, many, other),
    never `count === 1 ? … : …`, which is wrong in most languages.
 6. **Dates and times**: `Intl.DateTimeFormat` with the active locale; relative times with

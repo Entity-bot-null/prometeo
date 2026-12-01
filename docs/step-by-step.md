@@ -49,12 +49,12 @@ How to use it:
 - [ ] **The identifier**: reverse DNS of a domain you own, lowercase, e.g. `com.acme.portal`. It
       is the Android package and the iOS bundle id and **cannot change after the first store
       release**.
-- [ ] **The URL scheme** for deep links, e.g. `acmeportal` (`acmeportal://items/42`).
+- [ ] **The URL scheme** for deep links, e.g. `acmeportal` (`acmeportal://settings`).
 - [ ] **The backend**: the included API (`apps/api`), which you extend with your features, or your
       own; and where it will run, with its staging and production HTTPS URLs. Until it runs
       somewhere, the app works against the API on your machine.
 - [ ] **Links from the web** (optional): a domain for universal links/App Links
-      (`app.acme.com/items/42` opening the app).
+      (`app.acme.com/app/settings` opening the app).
 - [ ] **What data the app collects** (for the stores' privacy forms) and whether it uses analytics
       and push notifications.
 - [ ] **Who** approves production builds and updates, who reviews code, who receives security
@@ -238,7 +238,7 @@ The root `.env` holds the ports Docker Compose publishes, `apps/api/.env` the AP
 ```
 pnpm services:up              # PostgreSQL, Redis and Mailpit
 pnpm db:migrate
-pnpm db:seed                  # the example accounts and the member's 45 items
+pnpm db:seed                  # the example accounts
 pnpm dev                      # the API and the landing: leave it running
 ```
 
@@ -267,10 +267,7 @@ The first build takes 10–20 minutes (it compiles the native code); later ones 
 | ----------------------------------------------------- | ---------------------------------------------- |
 | the app opens                                         | the **Welcome** screen                         |
 | tap **Get started**                                   | the **Sign in** screen                         |
-| sign in with `member@example.com` / `member-password` | the **Items** list (45 items, from PostgreSQL) |
-| type `7` in Search                                    | the list filters to items with a 7             |
-| tap an item                                           | its detail screen                              |
-| back, then **New item**, a title, **Create**          | the item appears at the top of the list        |
+| sign in with `member@example.com` / `member-password` | the home screen: **Hello, Member**             |
 | **Settings** tab                                      | your profile, theme options, version and build |
 | switch the theme to Dark                              | the whole app turns dark                       |
 | **Sign out** and confirm                              | the Sign in screen                             |
@@ -343,11 +340,11 @@ adb shell settings put secure stylus_handwriting_enabled 0
 adb shell settings put global hide_error_dialogs 1
 adb shell 'am force-stop "$(cmd package resolve-activity --brief -c android.intent.category.HOME -a android.intent.action.MAIN | tail -n 1 | cut -d/ -f1)"'
 adb install -r apps/mobile/android/app/build/outputs/apk/release/app-release.apk
-pnpm db:seed                  # the member's 45 items back, the ones earlier runs created removed
+pnpm db:seed                  # the example accounts reset
 pnpm test:e2e:mobile
 ```
 
-**Check:** `8/8 Flows Passed`. CI runs the same on every pull request. The proxy's log is in
+**Check:** `7/7 Flows Passed`. CI runs the same on every pull request. The proxy's log is in
 `apps/mobile/.maestro/results/e2e-proxy.log`.
 
 Then the flows that need email, read from Mailpit, on the same build and setup:
@@ -459,7 +456,7 @@ The included API is the app's backend: your features add modules to it, and the 
    try the app against it; the end-to-end flows keep running against the API on your machine.
 3. Create the first administrator there (7.10).
 
-**Another backend instead:** put its OpenAPI document in `openapi/openapi.json`, have `pnpm contract`
+**Another backend instead:** put its OpenAPI document in `openapi/api.json`, have `pnpm contract`
 regenerate only the app's types (`pnpm --filter mobile api:types`), and remove `apps/api` with its
 scripts and CI jobs. It must offer the session endpoints of
 [openapi/README.md](../openapi/README.md) (sign-in returning an access and a refresh token, renewal
@@ -482,18 +479,12 @@ that no longer matches.
 
 ### 6.3 Your features
 
-Add each one next to the items example, following
+Add each one following
 [mobile-architecture.md](mobile-architecture.md#adding-a-feature): the API's module (schemas,
 service, controller, migration, tests: [architecture.md](architecture.md)) → `pnpm contract` → data
-hooks → screen → route → tests → a Maestro flow for a critical journey. When yours cover the app,
-delete the example: `apps/mobile/src/features/items`, its routes in `apps/mobile/src/app/(app)` (the
-home tab, `(tabs)/index.tsx`, included), the `/items` links of `apps/mobile/src/lib/links.ts` and
-their tests, the `newItemForm` flag, the `item_created` analytics event, its tests, and
-`apps/mobile/.maestro/flows/03-items.yaml`; in the API, `apps/api/src/items`
-(then `pnpm contract`), the seed's items, and the `items` table through a new migration
-([database.md](database.md#expand-and-contract)). Flows `01` and `02` wait
-for `items-list` after sign-in, and `04` opens an item link: point them at your home screen and your
-own links.
+hooks → screen → route → tests → a Maestro flow for a critical journey. The flows wait for
+`Hello, Member` on the home screen (`apps/mobile/src/features/home/HomeScreen.tsx`) after sign-in:
+point them at yours when you replace it.
 
 ### 6.4 Optional pieces
 

@@ -64,5 +64,5 @@ env:
 - assertVisible: Welcome, E2E Person. You are signed in.
 - tapOn: Continue
 - extendedWaitUntil:
-    visible: No items yet
+    visible: Hello, E2E Person
     timeout: 15000

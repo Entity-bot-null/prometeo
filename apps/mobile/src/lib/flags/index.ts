@@ -7,43 +7,61 @@ import { env } from '@/config/env';
 // (rollouts, experiments) plugs in as another source in resolveFlags();
 // none is included: the choice is the project's.
 
-export const FLAGS = {
-  newItemForm: {
-    default: true,
-    description: 'Creating items from the list screen (example flag).',
-  },
-} as const satisfies Record<string, { default: boolean; description: string }>;
-
-export type FlagName = keyof typeof FLAGS;
-export type FlagValues = Record<FlagName, boolean>;
-
-function isFlagName(name: string): name is FlagName {
-  return Object.hasOwn(FLAGS, name);
+/** A flag: its default, and why it exists. */
+export interface FlagDeclaration {
+  default: boolean;
+  description: string;
 }
 
-/** Parses "name=true,other=false"; unknown names are ignored. */
-export function parseFlagOverrides(value: string | undefined): Partial<FlagValues> {
-  const overrides: Partial<FlagValues> = {};
+type Declarations<Name extends string> = Readonly<Record<Name, FlagDeclaration>>;
+
+// None yet: the template ships no feature behind a flag. A flag is declared as
+//   newCheckout: { default: false, description: 'The new checkout, until it ships.' },
+// and read with isEnabled('newCheckout').
+export const FLAGS = {} as const satisfies Record<string, FlagDeclaration>;
+
+export type FlagName = keyof typeof FLAGS;
+
+function isDeclared<Name extends string>(declared: Declarations<Name>, name: string): name is Name {
+  return Object.hasOwn(declared, name);
+}
+
+/** Parses "name=true,other=false"; names not declared, and bad values, are ignored. */
+export function parseFlagOverrides<Name extends string>(
+  value: string | undefined,
+  declared: Declarations<Name>,
+): Partial<Record<Name, boolean>> {
+  const overrides: Partial<Record<Name, boolean>> = {};
   if (value === undefined) return overrides;
   for (const pair of value.split(',')) {
     const [name = '', setting] = pair.split('=');
-    if (isFlagName(name) && (setting === 'true' || setting === 'false')) {
+    if (isDeclared(declared, name) && (setting === 'true' || setting === 'false')) {
       overrides[name] = setting === 'true';
     }
   }
   return overrides;
 }
 
-export function resolveFlags(overrides: Partial<FlagValues>): FlagValues {
-  const values = {} as FlagValues;
-  for (const name of Object.keys(FLAGS) as FlagName[]) {
-    values[name] = overrides[name] ?? FLAGS[name].default;
+/** Every declared flag: its override, or else its default. */
+export function resolveFlags<Name extends string>(
+  declared: Declarations<Name>,
+  overrides: Partial<Record<Name, boolean>>,
+): Record<Name, boolean> {
+  const values = {} as Record<Name, boolean>;
+  for (const name of Object.keys(declared) as Name[]) {
+    values[name] = overrides[name] ?? declared[name].default;
   }
   return values;
 }
 
-const values = resolveFlags(parseFlagOverrides(env.EXPO_PUBLIC_FLAGS));
-
-export function isEnabled(name: FlagName): boolean {
-  return values[name];
+/** The declared flags as a build resolves them, from its overrides ("name=true,…"). */
+export function createFlags<Name extends string>(
+  declared: Declarations<Name>,
+  overrides: string | undefined,
+): { isEnabled: (name: Name) => boolean } {
+  const values = resolveFlags(declared, parseFlagOverrides(overrides, declared));
+  return { isEnabled: (name) => values[name] };
 }
+
+/** Whether a declared flag is on in this build. */
+export const { isEnabled } = createFlags<FlagName>(FLAGS, env.EXPO_PUBLIC_FLAGS);

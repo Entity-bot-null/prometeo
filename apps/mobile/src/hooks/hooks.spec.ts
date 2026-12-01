@@ -25,7 +25,7 @@ describe('useDebouncedValue', () => {
 
 describe('routePattern', () => {
   it('keeps the route pattern and drops groups: no ids, no personal data', () => {
-    expect(routePattern(['(app)', 'items', '[id]'])).toBe('/items/[id]');
+    expect(routePattern(['(app)', 'admin', 'users', '[id]'])).toBe('/admin/users/[id]');
     expect(routePattern(['(app)', '(tabs)'])).toBe('/');
     expect(routePattern([])).toBe('/');
   });

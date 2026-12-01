@@ -2,7 +2,7 @@
   "uid": "app-api",
   "title": "API service",
   "description": "RED metrics, Node.js runtime, database, cache, external calls and degraded features of the API, from its OpenTelemetry metrics (docs/observability.md#metrics).",
-  "tags": ["application", "api"],
+  "tags": ["application", "product", "api"],
   "editable": true,
   "graphTooltip": 1,
   "timezone": "browser",
@@ -16,8 +16,8 @@
   "links": [
     {
       "type": "dashboards",
-      "title": "Application dashboards",
-      "tags": ["application"],
+      "title": "Product dashboards",
+      "tags": ["product"],
       "asDropdown": false,
       "includeVars": true,
       "keepTime": true,
@@ -66,10 +66,10 @@
         },
         "query": {
           "qryType": 1,
-          "query": "label_values(http_server_request_duration_seconds_count, job)",
+          "query": "label_values(http_server_request_duration_seconds_count{job=\"api\"}, job)",
           "refId": "PrometheusVariableQueryEditor-VariableQuery"
         },
-        "definition": "label_values(http_server_request_duration_seconds_count, job)",
+        "definition": "label_values(http_server_request_duration_seconds_count{job=\"api\"}, job)",
         "current": {},
         "hide": 0,
         "refresh": 2,

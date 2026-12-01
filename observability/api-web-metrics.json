@@ -1,0 +1,14 @@
+{
+  "$comment": "The Prometheus series the product API (apps/api) exports for the web app (apps/web): the Web Vitals its pages report to POST /api/telemetry/web-vitals, recorded per route pattern. Part of the product API catalog (api-metrics.json), kept apart because the web target owns them: a project without apps/web has neither the endpoint nor this file (pnpm prometeo init). Same format and rules as api-metrics.json (docs/observability.md#metric-catalog); node scripts/check-observability.mjs --update-catalog writes the entries listed here back to this file.",
+  "job": "api",
+  "metrics": {
+    "app_web_vitals_cls": {
+      "type": "histogram",
+      "labels": ["page_route", "web_vital_navigation_type", "web_vital_rating"]
+    },
+    "app_web_vitals_duration_seconds": {
+      "type": "histogram",
+      "labels": ["page_route", "web_vital_name", "web_vital_navigation_type", "web_vital_rating"]
+    }
+  }
+}

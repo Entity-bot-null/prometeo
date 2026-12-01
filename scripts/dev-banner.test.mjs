@@ -296,9 +296,9 @@ describe("each API's .env.example", () => {
           ([label, value]) => label === 'Mobile app' && value.includes(`localhost:${port}`),
         ),
       );
-      // prometeo:end mobile
     },
   );
+  // prometeo:end mobile
 });
 
 describe('devSettings', () => {

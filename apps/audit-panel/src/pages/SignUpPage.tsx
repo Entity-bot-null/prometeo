@@ -23,7 +23,7 @@ const NO_ERRORS: FieldErrors = { name: null, email: null, password: null };
 // page does too: it never says whether the address already has an account
 // (its owner gets a message saying so). The account exists once the emailed
 // link is confirmed with this password. Audit Hub never opens it
-// (docs/security.md#sign-up): unless the deployment says it is open, the
+// (docs/audit/security.md#sign-up): unless the deployment says it is open, the
 // page says how accounts are made instead.
 export function SignUpPage() {
   const capabilities = useCapabilities();

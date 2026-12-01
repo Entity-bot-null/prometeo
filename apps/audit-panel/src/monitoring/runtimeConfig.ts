@@ -1,6 +1,6 @@
 // Settings that differ between deployments of the same build, read at runtime
 // from /app-config.json: one image runs in staging and in production. The web
-// server writes the file from its environment at start (apps/web/nginx), the
+// server writes the file from its environment at start (apps/audit-panel/nginx), the
 // dev and preview servers from theirs (vite.config.ts). Never a secret here:
 // the file is public, like the bundle.
 
@@ -9,7 +9,7 @@ export interface RuntimeConfig {
   release: string;
   /** Error tracking is on only with a DSN (docs/observability.md#error-tracking). */
   errorTracking?: { dsn: string; sampleRate: number };
-  /** Share of page loads that report Web Vitals; absent when none (docs/observability.md#web-vitals). */
+  /** Share of page loads that report Web Vitals; absent when none (docs/audit/operations.md#web-vitals). */
   webVitals?: { sampleRate: number };
 }
 

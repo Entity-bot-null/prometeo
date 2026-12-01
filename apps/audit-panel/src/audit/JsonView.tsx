@@ -8,7 +8,7 @@ const INDENT = '  ';
  * highlighted code: keys, strings, numbers, booleans and nulls each with a
  * class (index.css), indented by depth. Every key and string is a text node
  * of its JSON form, quoted and escaped (a hidden line break shows as \n),
- * never markup, a URL or a style (docs/adr/0014). Focusable, so a long value
+ * never markup, a URL or a style (docs/audit/adr/0014). Focusable, so a long value
  * scrolls from the keyboard.
  */
 export function JsonView({ value }: { value: unknown }) {

@@ -8,7 +8,7 @@ import { Alert } from './Alert';
 import { FocusHeading } from './FocusHeading';
 import { TextField } from './TextField';
 
-// The second factor's step of every sign-in (docs/adr/0012), loaded when a
+// The second factor's step of every sign-in (docs/audit/adr/0012), loaded when a
 // password step answers with a challenge: `verify` asks for a code from the
 // authenticator app (or a recovery code), `enroll` sets the app up first and
 // shows the recovery codes once. Only a session ends it; the challenge lasts

@@ -1,6 +1,6 @@
 // Client-side checks give quick feedback only; the API validates everything
 // again and has the final word. Bounds mirror PASSWORD_MAX_LENGTH in
-// apps/api/src/auth/auth.constants.ts, in characters (code points): an emoji
+// apps/audit-api/src/auth/auth.constants.ts, in characters (code points): an emoji
 // is one character, as the API counts it.
 export const PASSWORD_MAX_LENGTH = 200;
 

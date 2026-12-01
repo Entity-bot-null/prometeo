@@ -10,7 +10,7 @@ import { useStepUp } from './step-up';
 import { StepUpProvider } from './StepUpProvider';
 
 // A sensitive action answers 403 `Audit-Error: reauthentication_required`
-// until the person confirms it is them (docs/adr/0012); then it is sent again.
+// until the person confirms it is them (docs/audit/adr/0012); then it is sent again.
 const SENSITIVE = 'POST /api/account/mfa/recovery-codes';
 const STEP_UP = 'POST /api/account/step-up';
 const CODES = { recoveryCodes: ['11111-abcde'] };

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { BarList, Heatmap, Sparkline, TimeSeriesChart } from './charts';
 
 // Every chart has a title, a description and its numbers as a table: a
-// chart is never the only way to read them (docs/adr/0014).
+// chart is never the only way to read them (docs/audit/adr/0014).
 
 const tableOf = (figure: HTMLElement) => within(figure).getByRole('table', { hidden: true });
 const rowsOf = (figure: HTMLElement) =>

@@ -8,7 +8,7 @@ import { useLoader } from '../../hooks/useLoader';
 
 const fetchStatus = () => call(api.GET('/api/integrity/status'));
 
-// Whether the audit log is intact (docs/adr/0008): every stream's sealing,
+// Whether the audit log is intact (docs/audit/adr/0008): every stream's sealing,
 // the daily verifications and the last checkpoint, whose digest is kept
 // outside Audit Hub (pnpm --filter api audit checkpoint prints it).
 export function IntegrityPage() {

@@ -1,7 +1,7 @@
 // Links to the admin pages built from values of the audit log. Only ids that
 // match the contract's patterns (packages/audit-contract/src/patterns.ts)
 // become links, each part encoded: a value from an event never reaches an
-// href as it came (docs/adr/0014).
+// href as it came (docs/audit/adr/0014).
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** ID_PATTERN of the contract. */

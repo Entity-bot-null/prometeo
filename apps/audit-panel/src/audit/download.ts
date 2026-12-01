@@ -6,7 +6,7 @@ export type ExportQuery = operations['ExportsController_events']['parameters']['
 /**
  * Streams an export (GET /api/exports/events) with the in-memory access
  * token into a Blob, then saves it with an a[download]: no CSP change, no
- * token in a URL (docs/adr/0014). Answers the export's id, whose digest
+ * token in a URL (docs/audit/adr/0014). Answers the export's id, whose digest
  * GET /api/exports/:id keeps.
  */
 export async function downloadExport(

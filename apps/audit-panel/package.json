@@ -2,7 +2,7 @@
   "name": "audit-panel",
   "version": "0.3.0",
   "private": true,
-  "description": "Single-page app: React, React Router, typed API client generated from the OpenAPI contract.",
+  "description": "Audit Hub admin panel: React, React Router, typed API client generated from Audit Hub's API contract (openapi/audit-api.json).",
   "type": "module",
   "scripts": {
     "dev": "vite",

@@ -1,7 +1,7 @@
 import { characterCount, PASSWORD_MAX_LENGTH } from './validation';
 
 // The rules a new password follows, checked here for quick feedback: they
-// mirror apps/api/src/auth/password-policy.ts. The API checks them again,
+// mirror apps/audit-api/src/auth/password-policy.ts. The API checks them again,
 // plus the list of the most used passwords, which only the server holds (a
 // 400 from it means that one). Loaded with the pages that set a password
 // only, never in the bundle every visit downloads.

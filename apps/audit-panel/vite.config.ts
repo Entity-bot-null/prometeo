@@ -8,11 +8,12 @@ import { defineConfig, type Plugin } from 'vite';
 // server, so the refresh cookie stays same-origin and no CORS is involved.
 // An IP, not localhost: the API listens on IPv4 loopback in development, and
 // localhost can resolve to ::1 first.
-const apiTarget = process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:3200';
+// Audit Hub's API on its local port (3071, docs/monorepo.md), unless told otherwise.
+const apiTarget = process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:3071';
 
 // /app-config.json, the deployment settings the app reads at runtime
 // (src/monitoring/runtimeConfig.ts), from this process's environment: the same
-// file the production web server writes from its own (apps/web/nginx). Empty
+// file the production web server writes from its own (apps/audit-panel/nginx). Empty
 // WEB_SENTRY_DSN: error tracking off, the default. WEB_VITALS_SAMPLE_RATE 0:
 // Web Vitals off; every page load reports them by default.
 function runtimeConfig(): Plugin {
@@ -41,7 +42,8 @@ function runtimeConfig(): Plugin {
 }
 
 // As nginx/security-headers.conf asks in production: the client hints the
-// API records with Audit Hub's own events (ACCEPT_CLIENT_HINTS of audit-contract).
+// API records with Audit Hub's own events (ACCEPT_CLIENT_HINTS of
+// @prometeo/audit-contract).
 const clientHints = {
   'Accept-CH': 'Sec-CH-UA-Full-Version-List, Sec-CH-UA-Platform-Version, Sec-CH-UA-Model',
 };
@@ -49,7 +51,9 @@ const clientHints = {
 export default defineConfig({
   plugins: [react(), runtimeConfig()],
   server: {
-    port: 5273,
+    // 5171: the product's web app (apps/web) uses 5170, and both run on one
+    // machine (docs/monorepo.md).
+    port: 5171,
     strictPort: true,
     headers: clientHints,
     // The Host the browser sent goes through unchanged (the shorthand
@@ -61,7 +65,7 @@ export default defineConfig({
   },
   // `vite preview` reuses server.proxy.
   preview: {
-    port: 4273,
+    port: 4171,
     strictPort: true,
     headers: clientHints,
   },

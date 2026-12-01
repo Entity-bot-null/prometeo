@@ -86,7 +86,7 @@ export function AdminUserPage() {
                 access={current}
                 onSaved={reload}
               />
-              {/* The API refuses them at sign-in (docs/security.md#who-may-sign-in). */}
+              {/* The API refuses them at sign-in (docs/audit/security.md#who-may-sign-in). */}
               {current.role === 'member' ? (
                 <Alert tone="info">
                   A member cannot sign in to the panel: choose another role to let them in.

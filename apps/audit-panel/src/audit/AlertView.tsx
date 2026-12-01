@@ -66,7 +66,7 @@ function ActivityLine({ activity }: { activity: Activity }) {
  * for, what it saw), who it is about and who works on it by name, what the
  * events behind it have in common (how they ended and why: their reasons,
  * the errors), the events themselves, its history and what the rule kept.
- * Every value is text; links are built from validated ids only (docs/adr/0014).
+ * Every value is text; links are built from validated ids only (docs/audit/adr/0014).
  * The page (AlertDetailPage) adds the review and the response actions in
  * `children` and lists every event kept with their details; the drawer of
  * the list (AlertDrawer), one level down, the first ones and a link to the

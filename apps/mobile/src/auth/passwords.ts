@@ -26,16 +26,16 @@ export const currentPassword = z
 export const newPassword = z
   .string()
   // One message at a time: an empty or oversized value is not counted.
-  .min(1, { message: 'Choose a password', abort: true })
+  .min(1, { error: 'Choose a password', abort: true })
   .max(PASSWORD_MAX_INPUT, {
-    message: `Use at most ${String(PASSWORD_MAX_LENGTH)} characters.`,
+    error: `Use at most ${String(PASSWORD_MAX_LENGTH)} characters.`,
     abort: true,
   })
   .refine((value) => characters(value) >= PASSWORD_MIN_LENGTH, {
-    message: `Use at least ${String(PASSWORD_MIN_LENGTH)} characters.`,
+    error: `Use at least ${String(PASSWORD_MIN_LENGTH)} characters.`,
   })
   .refine((value) => characters(value) <= PASSWORD_MAX_LENGTH, {
-    message: `Use at most ${String(PASSWORD_MAX_LENGTH)} characters.`,
+    error: `Use at most ${String(PASSWORD_MAX_LENGTH)} characters.`,
   });
 
 /**
@@ -48,7 +48,7 @@ export function withRepeatedPassword<
 >(schema: S, field: K): S {
   return schema.refine((values) => values[field] === values.repeatPassword, {
     path: ['repeatPassword'],
-    message: 'The passwords do not match',
+    error: 'The passwords do not match',
   });
 }
 

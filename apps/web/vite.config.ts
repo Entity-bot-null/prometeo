@@ -15,7 +15,7 @@ const BASE = '/app/';
 // server, so the refresh cookie stays same-origin and no CORS is involved.
 // An IP, not localhost: the API listens on IPv4 loopback in development, and
 // localhost can resolve to ::1 first.
-const apiTarget = process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:3000';
+const apiTarget = process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:3070';
 
 // /app/app-config.json, the deployment settings the app reads at runtime
 // (src/monitoring/runtimeConfig.ts), from this process's environment: the same
@@ -76,7 +76,7 @@ export default defineConfig({
   base: BASE,
   plugins: [react(), runtimeConfig(), redirectToBase()],
   server: {
-    port: 5173,
+    port: 5170,
     strictPort: true,
     // The Host the browser sent goes through unchanged (the shorthand
     // `'/api': apiTarget` would replace it with the API's address): the API's
@@ -87,7 +87,7 @@ export default defineConfig({
   },
   // `vite preview` reuses server.proxy.
   preview: {
-    port: 4173,
+    port: 4170,
     strictPort: true,
   },
   test: {

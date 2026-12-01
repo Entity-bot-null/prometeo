@@ -34,7 +34,7 @@ async function signUp(page: Page, email: string, name = 'Katherine Johnson') {
 
 async function confirmationLink(email: string): Promise<string> {
   const text = await waitForMessage(email, 'Confirm your App account');
-  const link = /http:\/\/localhost:4173\/app\/confirm-sign-up#token=[A-Za-z0-9_-]{43}/.exec(
+  const link = /http:\/\/localhost:4170\/app\/confirm-sign-up#token=[A-Za-z0-9_-]{43}/.exec(
     text,
   )?.[0];
   expect(link, 'the confirmation link in the message').toBeDefined();

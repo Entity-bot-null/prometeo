@@ -65,8 +65,9 @@ describe('keptOut', () => {
     assert.equal(keptOut('zod', MOBILE), false);
   });
 
-  test('the OpenTelemetry packages everywhere, until both APIs share a major', () => {
-    assert.equal(keptOut('@opentelemetry/api', API), true);
+  test('the OpenTelemetry packages join it: both APIs share their versions', () => {
+    assert.equal(keptOut('@opentelemetry/api', API), false);
+    assert.equal(keptOut('@opentelemetry/sdk-trace', 'apps/audit-api'), false);
   });
 });
 

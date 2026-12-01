@@ -11,6 +11,7 @@ import { dirname, join } from 'node:path';
 import { after, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { copyRepository, kindsToCheck, sdkRange, withZod } from './connector-check.mjs';
+import { PRODUCT } from './connector.mjs';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const TMP = mkdtempSync(join(tmpdir(), 'connector-check-test-'));
@@ -32,8 +33,8 @@ function write(dir, path, content) {
 describe('kindsToCheck', () => {
   test('every kind whose app the repository has, or those asked for', () => {
     const root = join(TMP, 'kinds');
-    write(root, 'apps/api/package.json', '{}');
-    write(root, 'apps/mobile/package.json', '{}');
+    write(root, `${PRODUCT.api}/package.json`, '{}');
+    write(root, `${PRODUCT.mobile}/package.json`, '{}');
     assert.deepEqual(kindsToCheck(root, undefined), ['api', 'expo']);
     assert.deepEqual(kindsToCheck(root, 'expo, spa'), ['expo']);
   });

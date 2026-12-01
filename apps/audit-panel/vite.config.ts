@@ -51,7 +51,7 @@ const clientHints = {
 export default defineConfig({
   plugins: [react(), runtimeConfig()],
   server: {
-    // 5171: the product's web app (apps/web) uses 5170, and both run on one
+    // 5171: the product's web app uses 5170, and both run on one
     // machine (docs/monorepo.md).
     port: 5171,
     strictPort: true,

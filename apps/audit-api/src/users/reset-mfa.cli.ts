@@ -14,7 +14,7 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 // (docs/audit/adr/0012). The person sets up a new factor at their next sign-in;
 // every session of theirs ends. The reason is recorded in Audit Hub's own log
 // (hub.mfa.reset), like a reset from the admin pages.
-//   pnpm --filter api user:reset-mfa --email <email> --reason "<why>"
+//   pnpm --filter audit-api user:reset-mfa --email <email> --reason "<why>"
 //   docker compose ... run --rm -T api node dist/users/reset-mfa.cli.js --email <email> --reason "<why>"
 const USAGE = 'Usage: user:reset-mfa --email <email> --reason "<why, 10 to 500 characters>"';
 const { values } = parseArgs({

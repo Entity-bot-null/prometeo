@@ -2,7 +2,7 @@
   "name": "@prometeo/audit-nestjs",
   "version": "0.3.2",
   "private": true,
-  "description": "Audit Hub connector for the NestJS API of a project created from Prometeo (apps/api) or the former web and app templates: a transactional outbox, the forwarder, client events, account activity, webhooks and security prompts. Installed as source (docs/audit/adr/0009).",
+  "description": "Audit Hub connector for the NestJS API of a project created from Prometeo (its product API) or the former web and app templates: a transactional outbox, the forwarder, client events, account activity, webhooks and security prompts. Installed as source (docs/audit/adr/0009).",
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",

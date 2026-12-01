@@ -1,8 +1,9 @@
 import { defineConfig } from 'vitest/config';
 
-// The connector is copied into web apps created from Prometeo (apps/web) or
-// the former web template (docs/audit/adr/0009), whose Vitest runs its specs: a DOM (jsdom), as there. The
-// web template's thresholds apply, raised to the contract's.
+// The connector is copied into the web app of a project created from
+// Prometeo, or from the former web template (docs/audit/adr/0009), whose
+// Vitest runs its specs: a DOM (jsdom), as there. The web template's
+// thresholds apply, raised to the contract's.
 export default defineConfig({
   test: {
     environment: 'jsdom',

@@ -12,9 +12,9 @@ import { MAIL_TEMPLATE_REGISTRY } from './templates/registry.js';
 
 // The outbox's operator commands (docs/incident-response.md#16-email-not-delivered).
 // Locally (no `--` before the options: pnpm passes it on, and parseArgs refuses it):
-//   pnpm --filter api mail test --to you@example.com   queue a test message, wait for its delivery
-//   pnpm --filter api mail status [--to <address>]     the queue; one address's messages
-//   pnpm --filter api mail retry --id <id> | --failed [--kind <kind>]
+//   pnpm --filter audit-api mail test --to you@example.com   queue a test message, wait for its delivery
+//   pnpm --filter audit-api mail status [--to <address>]     the queue; one address's messages
+//   pnpm --filter audit-api mail retry --id <id> | --failed [--kind <kind>]
 // in a deployment, with the API image (docs/deploy-vps.md):
 //   docker compose ... run --rm -T api node dist/infrastructure/mail/mail.cli.js status
 // The database is the one in DATABASE_URL; messages are sent by the API's

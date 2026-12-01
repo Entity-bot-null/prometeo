@@ -36,18 +36,25 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { API_WIRING_MARK } from './connector.mjs';
+import { API_WIRING_MARK, PRODUCT } from './connector.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** The product app each kind of connector goes into, from the repository's root. */
-export const APPS = /** @type {const} */ ({
-  api: 'apps/api',
-  spa: 'apps/web',
-  expo: 'apps/mobile',
+export const APPS = Object.freeze({
+  api: PRODUCT.api,
+  spa: PRODUCT.web,
+  expo: PRODUCT.mobile,
+});
+
+/** Each app's workspace package: an app is named after its folder (docs/monorepo.md). */
+const PACKAGES = Object.freeze({
+  api: basename(APPS.api),
+  spa: basename(APPS.spa),
+  expo: basename(APPS.expo),
 });
 
 /** @typedef {keyof typeof APPS} KindName */
@@ -109,7 +116,7 @@ function isLink(/** @type {string} */ path) {
  * The web app's package.json with zod among its development dependencies (the
  * contract's types and specs; the bundle gets none of it), at the range the
  * contract declares. Undefined when it has zod already.
- * @param {string} webPackage  apps/web/package.json's text.
+ * @param {string} webPackage  The web app's package.json, its text.
  * @param {string} contractPackage  packages/audit-contract/package.json's text.
  */
 export function withZod(webPackage, contractPackage) {
@@ -128,12 +135,12 @@ export function withZod(webPackage, contractPackage) {
 /**
  * The range of an Expo SDK module for the app's SDK: `~<major>.0.0` from its
  * `expo` dependency (the modules share the SDK's major version).
- * @param {string} appPackage  apps/mobile/package.json's text.
+ * @param {string} appPackage  The Expo app's package.json, its text.
  */
 export function sdkRange(appPackage) {
   const expo = JSON.parse(appPackage).dependencies?.expo;
   const major = typeof expo === 'string' ? /(\d+)\./.exec(expo)?.[1] : undefined;
-  if (major === undefined) throw new Error('apps/mobile declares no expo version');
+  if (major === undefined) throw new Error("The Expo app's package.json declares no expo version");
   return `~${major}.0.0`;
 }
 
@@ -154,7 +161,9 @@ function main() {
   });
   const kinds = kindsToCheck(ROOT, values.kind);
   if (kinds.length === 0) {
-    console.log('No product app to check a connector against (apps/api, apps/web, apps/mobile).');
+    console.log(
+      `No product app to check a connector against (${Object.values(PRODUCT).join(', ')}).`,
+    );
     return;
   }
   const work = mkdtempSync(join(tmpdir(), 'connector-check-'));
@@ -200,7 +209,7 @@ function main() {
   const read = (/** @type {string} */ path) => readFileSync(join(work, path), 'utf8');
   /** `pnpm connector add` wired the API's integration points (wireProject). */
   const wired = () => {
-    const ok = read('apps/api/src/env/env.schema.ts').includes(API_WIRING_MARK);
+    const ok = read(`${APPS.api}/src/env/env.schema.ts`).includes(API_WIRING_MARK);
     if (!ok) console.error('connector add left the API unwired: its integration points moved.');
     steps.push({ kind: 'api', name: 'integration points', ok });
     return ok;
@@ -213,7 +222,7 @@ function main() {
     }
 
     // Installed first, each where `pnpm connector add` puts it: the API's at
-    // the root (apps/api), the others in their app.
+    // the root (into the product API), the others in their app.
     const added = Object.fromEntries(
       kinds.map((kind) => [kind, connector(kind, kind === 'api' ? '.' : APPS[kind])]),
     );
@@ -221,11 +230,11 @@ function main() {
     let reinstall = false;
     if (added.spa === true) {
       const next = withZod(
-        read('apps/web/package.json'),
+        read(`${APPS.spa}/package.json`),
         read('packages/audit-contract/package.json'),
       );
       if (next !== undefined) {
-        writeFileSync(join(work, 'apps/web/package.json'), next);
+        writeFileSync(join(work, APPS.spa, 'package.json'), next);
         reinstall = true;
       }
     }
@@ -238,40 +247,38 @@ function main() {
       // minimumReleaseAge: never bypassed).
       run('expo', 'add expo-crypto', 'pnpm', [
         '--filter',
-        'mobile',
+        PACKAGES.expo,
         'add',
-        `expo-crypto@${sdkRange(read('apps/mobile/package.json'))}`,
+        `expo-crypto@${sdkRange(read(`${APPS.expo}/package.json`))}`,
       ]);
     }
 
     // The API's routes reach the contract, and the clients' types follow it.
     if (added.api === true && wired()) {
       // The export boots the app's module graph: a valid environment.
-      run('api', 'contract', 'pnpm', ['--filter', 'api', 'openapi:export'], {
+      run('api', 'contract', 'pnpm', ['--filter', PACKAGES.api, 'openapi:export'], {
         NODE_ENV: 'development',
       });
       if (existsSync(join(work, APPS.spa, 'package.json'))) {
-        run('spa', 'client types', 'pnpm', ['--filter', 'web', 'api:types']);
+        run('spa', 'client types', 'pnpm', ['--filter', PACKAGES.spa, 'api:types']);
       }
       if (existsSync(join(work, APPS.expo, 'package.json'))) {
-        run('expo', 'client types', 'pnpm', ['--filter', 'mobile', 'api:types']);
+        run('expo', 'client types', 'pnpm', ['--filter', PACKAGES.expo, 'api:types']);
       }
     }
 
     // Each app's own gates, with its own thresholds: its lint too when it
     // has a script of its own (the adapters are linted nowhere else).
-    /** @type {Record<KindName, string>} */
-    const packages = { api: 'api', spa: 'web', expo: 'mobile' };
     for (const kind of kinds) {
       if (added[kind] !== true) continue;
       const scripts = JSON.parse(read(`${APPS[kind]}/package.json`)).scripts ?? {};
       if (scripts.lint !== undefined)
-        run(kind, 'lint', 'pnpm', ['--filter', packages[kind], 'lint']);
-      run(kind, 'typecheck', 'pnpm', ['--filter', packages[kind], 'typecheck']);
-      run(kind, 'tests with coverage', 'pnpm', ['--filter', packages[kind], 'test:coverage']);
+        run(kind, 'lint', 'pnpm', ['--filter', PACKAGES[kind], 'lint']);
+      run(kind, 'typecheck', 'pnpm', ['--filter', PACKAGES[kind], 'typecheck']);
+      run(kind, 'tests with coverage', 'pnpm', ['--filter', PACKAGES[kind], 'test:coverage']);
     }
     if (values.integration && added.api === true) {
-      run('api', 'integration', 'pnpm', ['--filter', 'api', 'test:integration']);
+      run('api', 'integration', 'pnpm', ['--filter', PACKAGES.api, 'test:integration']);
     }
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));

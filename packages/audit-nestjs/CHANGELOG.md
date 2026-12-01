@@ -6,7 +6,7 @@ What each version changes in what `pnpm connector add` and `pnpm connector updat
 
 ## 0.3.2 (2026-12-01)
 
-- Published as `@prometeo/audit-nestjs`, for Prometeo's product API (`apps/api`); the name the
+- Published as `@prometeo/audit-nestjs`, for Prometeo's product API; the name the
   events carry stays `audit-nestjs`.
 - The specs' callers carry the session's client (`RequestUser.client`, browser or mobile), as
   Prometeo's product API has it.

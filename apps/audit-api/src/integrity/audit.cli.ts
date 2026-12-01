@@ -23,15 +23,15 @@ import { VerifierService } from './verifier.service.js';
 
 // Audit Hub's integrity commands (docs/audit/adr/0008, docs/incident-response.md).
 // Locally (no `--` before the options: pnpm passes it on, and parseArgs refuses it):
-//   pnpm --filter api audit status                       streams, seals, last verifications
-//   pnpm --filter api audit verify [--app <slug>] [--since <ISO date>]
-//   pnpm --filter api audit seal | checkpoint            run the sealer or a checkpoint now
-//   pnpm --filter api audit retention                    run the retention sweep now
-//   pnpm --filter api audit geoip [--ip <address>]       the loaded geolocation files, a lookup
-//   pnpm --filter api audit export --app <slug> --from <ISO> --to <ISO> [--out <file>]
-//   pnpm --filter api audit verify-export --file <file>  offline, without the database
-//   pnpm --filter api audit secrets:reencrypt            after rotating AUDIT_SECRETS_KEY
-//   pnpm --filter api audit app:delete --app <slug> --confirm <slug>
+//   pnpm --filter audit-api audit status                       streams, seals, last verifications
+//   pnpm --filter audit-api audit verify [--app <slug>] [--since <ISO date>]
+//   pnpm --filter audit-api audit seal | checkpoint            run the sealer or a checkpoint now
+//   pnpm --filter audit-api audit retention                    run the retention sweep now
+//   pnpm --filter audit-api audit geoip [--ip <address>]       the loaded geolocation files, a lookup
+//   pnpm --filter audit-api audit export --app <slug> --from <ISO> --to <ISO> [--out <file>]
+//   pnpm --filter audit-api audit verify-export --file <file>  offline, without the database
+//   pnpm --filter audit-api audit secrets:reencrypt            after rotating AUDIT_SECRETS_KEY
+//   pnpm --filter audit-api audit app:delete --app <slug> --confirm <slug>
 //                                                        a suspended application's log, at the end of its service
 // in a deployment, with the API image (docs/deploy-vps.md):
 //   docker compose ... run --rm -T api node dist/integrity/audit.cli.js status

@@ -8,12 +8,15 @@
 //   pnpm connector update --target <project> [--kind api|spa|expo]
 //   pnpm connector migration --target <project>
 //
-// The API's connector goes to the project's root (it writes into apps/api);
-// the SPA's and the Expo app's each go to their app's directory, with a
-// manifest of their own. A project created from Prometeo may be named by its
-// root for every kind: --kind spa finds apps/web there, --kind expo
-// apps/mobile (resolveTarget). Any other directory is the app itself, such
-// as a project from the former app template, its Expo app at the root.
+// The API's connector goes to the project's root (it writes into the product
+// API's folder); the SPA's and the Expo app's each go to their app's
+// directory, with a manifest of their own. A project created from Prometeo
+// may be named by its root for every kind: --kind spa and --kind expo find
+// the web app and the Expo app there (resolveTarget). Any other directory is
+// the app itself, such as a project from the former app template, its Expo
+// app at the root. Where each app is in a project created from Prometeo is
+// the registry's (tooling/prometeo/targets.mjs: PRODUCT below), so this file
+// names none of them.
 //
 // `add` copies the connector and the contract it is built on, creates the
 // project's adapters once (for the API host.ts, audit.wiring.ts,
@@ -41,8 +44,22 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { TARGETS } from '../tooling/prometeo/targets.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+/**
+ * The product apps' folders in a project created from Prometeo (and in one
+ * from the former web and app templates, which had them there too), from
+ * the target registry: the apps of the product API, the web app and the Expo
+ * app. A project keeps the registry whatever its profile, so an Audit Hub
+ * instance installs connectors into product projects as well.
+ */
+export const PRODUCT = Object.freeze({
+  api: `apps/${TARGETS.api.apps[0] ?? ''}`,
+  web: `apps/${TARGETS.web.apps[0] ?? ''}`,
+  mobile: `apps/${TARGETS.mobile.apps[0] ?? ''}`,
+});
 
 export const MANIFEST = 'audit-connector.json';
 /**
@@ -104,12 +121,12 @@ export const KINDS = {
     connector: '@prometeo/audit-nestjs',
     packageDir: 'packages/audit-nestjs',
     source: 'src/audit',
-    target: 'apps/api/src/audit',
+    target: `${PRODUCT.api}/src/audit`,
     doubles: ['host.ts', 'audit.wiring.ts', 'app-catalog.ts'],
     adapters: 'install/api',
-    adaptersRoot: 'apps/api',
-    contractTarget: 'apps/api/src/audit/contract',
-    schema: 'apps/api/prisma/schema.prisma',
+    adaptersRoot: PRODUCT.api,
+    contractTarget: `${PRODUCT.api}/src/audit/contract`,
+    schema: `${PRODUCT.api}/prisma/schema.prisma`,
   },
   expo: {
     connector: '@prometeo/audit-expo',
@@ -123,13 +140,13 @@ export const KINDS = {
     contractFiles: EXPO_CONTRACT_FILES,
     extensionless: true,
     jestSpecs: true,
-    // Installed into the Expo app's own directory (--target <project>/apps/mobile),
+    // Installed into the Expo app's own directory (--target <the Expo app>),
     // with a manifest of its own; at the root of a project from the former
     // app template, whose Expo app is there.
-    app: 'apps/mobile',
+    app: PRODUCT.mobile,
   },
-  // Installed into the web app's own directory (--target <project>/apps/web),
-  // with a manifest of its own: a project has its API's connector at its root.
+  // Installed into the web app's own directory (--target <the web app>), with
+  // a manifest of its own: a project has its API's connector at its root.
   spa: {
     connector: '@prometeo/audit-web',
     packageDir: 'packages/audit-web',
@@ -141,7 +158,7 @@ export const KINDS = {
     contractTarget: 'src/audit/contract',
     contractFiles: SPA_CONTRACT_FILES,
     extensionless: true,
-    app: 'apps/web',
+    app: PRODUCT.web,
   },
 };
 
@@ -508,7 +525,7 @@ export function insertAt({ text, file, anchor, insertion, before = false, from }
 export function wireApi(read) {
   /** @type {Map<string, string>} */
   const files = new Map();
-  const schemaPath = 'apps/api/src/env/env.schema.ts';
+  const schemaPath = `${PRODUCT.api}/src/env/env.schema.ts`;
   let schema = read(schemaPath);
   schema = insertAt({
     text: schema,
@@ -534,7 +551,7 @@ export function wireApi(read) {
   });
   files.set(schemaPath, schema);
 
-  const modulePath = 'apps/api/src/app.module.ts';
+  const modulePath = `${PRODUCT.api}/src/app.module.ts`;
   let module = read(modulePath);
   if (!module.includes("import { env } from './env/env.js';")) {
     throw new Error(
@@ -558,7 +575,7 @@ export function wireApi(read) {
   });
   files.set(modulePath, module);
 
-  const specPath = 'apps/api/src/openapi/openapi.spec.ts';
+  const specPath = `${PRODUCT.api}/src/openapi/openapi.spec.ts`;
   files.set(
     specPath,
     insertAt({
@@ -586,7 +603,9 @@ export const API_WIRING_MARK = 'AUDIT_ENV_SHAPE';
 export function wireProject(/** @type {string} */ target) {
   const read = (/** @type {string} */ path) => readFileSync(join(target, path), 'utf8');
   try {
-    if (read('apps/api/src/env/env.schema.ts').includes(API_WIRING_MARK)) return { wired: [] };
+    if (read(`${PRODUCT.api}/src/env/env.schema.ts`).includes(API_WIRING_MARK)) {
+      return { wired: [] };
+    }
     const files = wireApi(read);
     for (const [path, content] of files) writeFileSync(join(target, path), content);
     return { wired: [...files.keys()] };
@@ -892,7 +911,7 @@ export function nextSteps(
   if (result.manifest.kind === 'spa') {
     return [
       ...installed,
-      "1. `pnpm add -D zod` in the web app (Prometeo: `pnpm --filter web add -D zod`): the contract's types and specs (the bundle gets none of it).",
+      "1. `pnpm add -D zod` in the web app's folder: the contract's types and specs (the bundle gets none of it).",
       '2. The API: auditClientEvents in GET /api/auth/capabilities (its connector on); then `pnpm contract`.',
       '3. src/main.tsx: after the first render, import("./audit/audit.wiring") and startAudit() when the capabilities say auditClientEvents.',
       '4. reportAudit() where the page learns what the server cannot see: src/auth/return-path.ts, src/auth/session.ts.',
@@ -914,7 +933,7 @@ export function nextSteps(
     ...installed,
     result.migration === undefined
       ? result.schemaChanged
-        ? '1. The models are in apps/api/prisma/schema.prisma. After `pnpm install`: `pnpm connector migration --target <this project>`, then `pnpm db:migrate`.'
+        ? `1. The models are in ${PRODUCT.api}/prisma/schema.prisma. After \`pnpm install\`: \`pnpm connector migration --target <this project>\`, then \`pnpm db:migrate\`.`
         : '1. The schema had the models already.'
       : `1. Migration written: ${result.migration}. Apply it: \`pnpm db:migrate\`.`,
     ...[
@@ -923,9 +942,9 @@ export function nextSteps(
             `Wired: ${(result.wiring?.wired ?? []).join(', ')}. Then \`pnpm contract\`: the contract gets the connector's routes.`,
           ]
         : [
-            'apps/api/src/env/env.schema.ts: spread AUDIT_ENV_SHAPE into the schema and call checkAuditEnv(values, ctx) in its superRefine.',
-            'apps/api/src/app.module.ts: import AuditModule.forRoot(auditConfigFromEnv(env)), after MailModule.',
-            'apps/api/src/openapi/openapi.spec.ts: add /api/audit/webhooks to the public routes (Audit Hub signs it).',
+            `${PRODUCT.api}/src/env/env.schema.ts: spread AUDIT_ENV_SHAPE into the schema and call checkAuditEnv(values, ctx) in its superRefine.`,
+            `${PRODUCT.api}/src/app.module.ts: import AuditModule.forRoot(auditConfigFromEnv(env)), after MailModule.`,
+            `${PRODUCT.api}/src/openapi/openapi.spec.ts: add /api/audit/webhooks to the public routes (Audit Hub signs it).`,
           ]),
       'Record the template flows: docs/audit/connection-guide.md#integration-points.',
       'Register the application in Audit Hub, set the AUDIT_HUB_* variables, redeploy.',

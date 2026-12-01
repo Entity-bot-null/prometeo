@@ -101,7 +101,7 @@ model Session {
 // and the rows it points at (src/infrastructure/mail/templates). Adding a kind
 // is an expand step (ALTER TYPE ... ADD VALUE).
 enum MailKind {
-  // An operator's delivery check (pnpm --filter api mail:test).
+  // An operator's delivery check (pnpm --filter audit-api mail:test).
   test
   // A link to choose a new password (anyone can ask for one: limited).
   password_reset

@@ -39,6 +39,7 @@ import {
   nextSteps,
   payloadOf,
   PRISTINE_DIR,
+  PRODUCT,
   readManifest,
   resolveTarget,
   SPA_CONTRACT_FILES,
@@ -61,8 +62,8 @@ after(() => {
 });
 
 const API = /** @type {import('./connector.mjs').Kind} */ (KINDS.api);
-const CORE = 'apps/api/src/audit';
-const SCHEMA = 'apps/api/prisma/schema.prisma';
+const CORE = `${PRODUCT.api}/src/audit`;
+const SCHEMA = `${PRODUCT.api}/prisma/schema.prisma`;
 const PACKAGE = 'packages/audit-nestjs';
 const BEGIN = '// audit-connector:begin';
 const END = '// audit-connector:end';
@@ -202,7 +203,7 @@ function installed() {
  * @param {string} dir
  */
 function installPrisma(dir) {
-  const bin = 'apps/api/node_modules/.bin/prisma';
+  const bin = `${PRODUCT.api}/node_modules/.bin/prisma`;
   write(
     dir,
     bin,
@@ -472,22 +473,25 @@ describe('resolveTarget', () => {
   /** A project created from Prometeo: its API, its web app and its Expo app. */
   function prometeo() {
     const dir = project();
-    write(dir, 'apps/web/package.json', '{ "name": "web" }\n');
-    write(dir, 'apps/mobile/package.json', '{ "name": "mobile" }\n');
+    write(dir, `${PRODUCT.web}/package.json`, '{ "name": "web" }\n');
+    write(dir, `${PRODUCT.mobile}/package.json`, '{ "name": "mobile" }\n');
     return dir;
   }
 
   test("a project created from Prometeo: the API's connector at its root, the others in their app", () => {
     const root = prometeo();
     assert.equal(resolveTarget(root, 'api'), root);
-    assert.equal(resolveTarget(root, 'spa'), join(root, 'apps/web'));
-    assert.equal(resolveTarget(root, 'expo'), join(root, 'apps/mobile'));
+    assert.equal(resolveTarget(root, 'spa'), join(root, `${PRODUCT.web}`));
+    assert.equal(resolveTarget(root, 'expo'), join(root, `${PRODUCT.mobile}`));
   });
 
   test('an app named directly, or an Expo app at the root of its project, is itself', () => {
     const root = prometeo();
-    assert.equal(resolveTarget(join(root, 'apps/web'), 'spa'), join(root, 'apps/web'));
-    assert.equal(resolveTarget(join(root, 'apps/mobile'), 'expo'), join(root, 'apps/mobile'));
+    assert.equal(resolveTarget(join(root, `${PRODUCT.web}`), 'spa'), join(root, `${PRODUCT.web}`));
+    assert.equal(
+      resolveTarget(join(root, `${PRODUCT.mobile}`), 'expo'),
+      join(root, `${PRODUCT.mobile}`),
+    );
     const app = join(TMP, `app-${String((counter += 1))}`);
     write(app, 'package.json', '{ "name": "app" }\n');
     assert.equal(resolveTarget(app, 'expo'), app);
@@ -623,13 +627,13 @@ describe('add', () => {
     const result = add(target, 'api', { hub: source, now: NOW });
     const path = join(
       target,
-      'apps/api/prisma/migrations/20261015123456_add_audit_connector/migration.sql',
+      `${PRODUCT.api}/prisma/migrations/20261015123456_add_audit_connector/migration.sql`,
     );
     assert.equal(result.migration, path);
     assert.equal(readFileSync(path, 'utf8'), expectedMigration(source));
     // Prisma compared the schema before add with the schema after it.
-    assert.equal(read(target, 'apps/api/prisma-before.prisma'), PROJECT_SCHEMA);
-    const args = read(target, 'apps/api/prisma-args.txt').trimEnd().split('\n');
+    assert.equal(read(target, `${PRODUCT.api}/prisma-before.prisma`), PROJECT_SCHEMA);
+    const args = read(target, `${PRODUCT.api}/prisma-args.txt`).trimEnd().split('\n');
     assert.deepEqual(
       [...args.slice(0, 3), ...args.slice(4)],
       ['migrate', 'diff', '--from-schema', '--to-schema', join(target, SCHEMA), '--script'],
@@ -648,10 +652,16 @@ describe('migration and writeMigration', () => {
     const path = migration(target, source, NOW);
     assert.equal(
       path,
-      join(target, 'apps/api/prisma/migrations/20261015123456_add_audit_connector/migration.sql'),
+      join(
+        target,
+        `${PRODUCT.api}/prisma/migrations/20261015123456_add_audit_connector/migration.sql`,
+      ),
     );
     assert.equal(readFileSync(path, 'utf8'), expectedMigration(source));
-    assert.equal(read(target, 'apps/api/prisma-before.prisma').trimEnd(), PROJECT_SCHEMA.trimEnd());
+    assert.equal(
+      read(target, `${PRODUCT.api}/prisma-before.prisma`).trimEnd(),
+      PROJECT_SCHEMA.trimEnd(),
+    );
   });
 
   test("nothing without the project's dependencies", () => {
@@ -661,7 +671,7 @@ describe('migration and writeMigration', () => {
       () => migration(target, source, NOW),
       /Install the project's dependencies first \(pnpm install\)/,
     );
-    assert.equal(existsSync(join(target, 'apps/api/prisma/migrations')), false);
+    assert.equal(existsSync(join(target, `${PRODUCT.api}/prisma/migrations`)), false);
   });
 
   test('a project without the connector, or without its models, is refused', () => {
@@ -875,15 +885,15 @@ describe('update', () => {
       result.migration,
       join(
         target,
-        'apps/api/prisma/migrations/20261017093000_update_audit_connector/migration.sql',
+        `${PRODUCT.api}/prisma/migrations/20261017093000_update_audit_connector/migration.sql`,
       ),
     );
     // From the schema as it was, with the extras of the versions after the installed one only.
-    assert.equal(read(target, 'apps/api/prisma-before.prisma'), before);
+    assert.equal(read(target, `${PRODUCT.api}/prisma-before.prisma`), before);
     assert.equal(
       read(
         target,
-        'apps/api/prisma/migrations/20261017093000_update_audit_connector/migration.sql',
+        `${PRODUCT.api}/prisma/migrations/20261017093000_update_audit_connector/migration.sql`,
       ),
       'CREATE TABLE "audit_outbox" ();\n\n-- the extra of 1.1.0\n',
     );
@@ -994,14 +1004,14 @@ describe('insertAt', () => {
 });
 
 describe('wireApi', () => {
-  const hasApi = existsSync(join(REPO, 'apps/api/package.json'));
+  const hasApi = existsSync(join(REPO, `${PRODUCT.api}/package.json`));
 
   test(
     "this repository's API: the connector's variables, module and webhook route",
     { skip: !hasApi },
     () => {
       const files = wireApi((path) => readFileSync(join(REPO, path), 'utf8'));
-      const schema = files.get('apps/api/src/env/env.schema.ts') ?? '';
+      const schema = files.get(`${PRODUCT.api}/src/env/env.schema.ts`) ?? '';
       assert.match(
         schema,
         /^import \{ AUDIT_ENV_SHAPE, checkAuditEnv \} from '\.\.\/audit\/audit-env\.js';$/m,
@@ -1010,14 +1020,14 @@ describe('wireApi', () => {
         schema,
         /\.\.\.AUDIT_ENV_SHAPE,\n {2}\}\)\n {2}\.superRefine\(\(values, ctx\) => \{\n {4}checkAuditEnv\(values, ctx\);\n/,
       );
-      const module = files.get('apps/api/src/app.module.ts') ?? '';
+      const module = files.get(`${PRODUCT.api}/src/app.module.ts`) ?? '';
       assert.match(module, /^import \{ AuditModule \} from '\.\/audit\/audit\.module\.js';$/m);
       assert.match(
         module,
         /^ {4}MailModule,\n(?: {4}\/\/.*\n)* {4}AuditModule\.forRoot\(auditConfigFromEnv\(env\)\),$/m,
       );
       assert.match(
-        files.get('apps/api/src/openapi/openapi.spec.ts') ?? '',
+        files.get(`${PRODUCT.api}/src/openapi/openapi.spec.ts`) ?? '',
         /^ {4}'POST \/api\/audit\/webhooks',$/m,
       );
     },
@@ -1032,11 +1042,11 @@ describe('wireApi', () => {
 });
 
 describe('wireProject, as add runs it', () => {
-  const hasApi = existsSync(join(REPO, 'apps/api/package.json'));
+  const hasApi = existsSync(join(REPO, `${PRODUCT.api}/package.json`));
   const WIRED = [
-    'apps/api/src/env/env.schema.ts',
-    'apps/api/src/app.module.ts',
-    'apps/api/src/openapi/openapi.spec.ts',
+    `${PRODUCT.api}/src/env/env.schema.ts`,
+    `${PRODUCT.api}/src/app.module.ts`,
+    `${PRODUCT.api}/src/openapi/openapi.spec.ts`,
   ];
 
   /** A project with this repository's API files where the wiring goes. */
@@ -1113,12 +1123,12 @@ describe('nextSteps', () => {
       manifest,
       kept: [`${CORE}/host.ts`, `${CORE}/app-catalog.ts`],
       schemaChanged: true,
-      migration: '/project/apps/api/prisma/migrations/x/migration.sql',
+      migration: `/project/${PRODUCT.api}/prisma/migrations/x/migration.sql`,
     });
     assert.deepEqual(text.split('\n').slice(0, 3), [
       'Installed @prometeo/audit-nestjs 1.2.3 (contract 1).',
-      "Kept the project's own: apps/api/src/audit/host.ts, apps/api/src/audit/app-catalog.ts.",
-      '1. Migration written: /project/apps/api/prisma/migrations/x/migration.sql. Apply it: `pnpm db:migrate`.',
+      `Kept the project's own: ${PRODUCT.api}/src/audit/host.ts, ${PRODUCT.api}/src/audit/app-catalog.ts.`,
+      `1. Migration written: /project/${PRODUCT.api}/prisma/migrations/x/migration.sql. Apply it: \`pnpm db:migrate\`.`,
     ]);
   });
 });
@@ -1170,17 +1180,17 @@ describe('the command line', () => {
 
   test('a project created from Prometeo, named by its root: each connector where it belongs', () => {
     const root = project();
-    write(root, 'apps/web/package.json', '{ "name": "web" }\n');
-    write(root, 'apps/mobile/package.json', '{ "name": "mobile" }\n');
+    write(root, `${PRODUCT.web}/package.json`, '{ "name": "web" }\n');
+    write(root, `${PRODUCT.mobile}/package.json`, '{ "name": "mobile" }\n');
     for (const kind of ['api', 'spa', 'expo']) {
       const added = connector(['add', '--target', root, '--kind', kind, '--no-migration']);
       assert.equal(added.status, 0, added.stderr);
     }
     assert.equal(manifestOf(root).kind, 'api');
-    assert.equal(manifestOf(join(root, 'apps/web')).kind, 'spa');
-    assert.equal(manifestOf(join(root, 'apps/mobile')).kind, 'expo');
-    assert.ok(existsSync(join(root, 'apps/web/src/audit/reporter.ts')));
-    assert.ok(existsSync(join(root, 'apps/mobile/src/lib/audit/audit-client.ts')));
+    assert.equal(manifestOf(join(root, `${PRODUCT.web}`)).kind, 'spa');
+    assert.equal(manifestOf(join(root, `${PRODUCT.mobile}`)).kind, 'expo');
+    assert.ok(existsSync(join(root, `${PRODUCT.web}/src/audit/reporter.ts`)));
+    assert.ok(existsSync(join(root, `${PRODUCT.mobile}/src/lib/audit/audit-client.ts`)));
     for (const kind of ['api', 'spa', 'expo']) {
       const run = connector(['status', '--target', root, '--kind', kind, '--check']);
       assert.equal(run.status, 0, `${kind}: ${run.stderr}`);
@@ -1188,7 +1198,13 @@ describe('the command line', () => {
     // Without --kind, the project's root is the API's connector.
     assert.equal(connector(['status', '--target', root, '--check']).status, 0);
     // A directory with another kind's connector is refused, not misread.
-    const mismatch = connector(['status', '--target', join(root, 'apps/web'), '--kind', 'api']);
+    const mismatch = connector([
+      'status',
+      '--target',
+      join(root, `${PRODUCT.web}`),
+      '--kind',
+      'api',
+    ]);
     assert.equal(mismatch.status, 2);
     assert.match(mismatch.stderr, /has the spa connector, not the api one/);
   });

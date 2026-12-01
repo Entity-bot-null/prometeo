@@ -5,7 +5,7 @@ import { ApiData, ApiErrors } from '../common/openapi/index.js';
 import { IntegrityStatusSchema } from './dto/integrity.schemas.js';
 import { IntegrityStatusService } from './integrity-status.service.js';
 
-// Integrity at a glance, administrators only: the CLI (pnpm --filter api
+// Integrity at a glance, administrators only: the CLI (pnpm --filter audit-api
 // audit status|verify|export) does the same from a terminal.
 @ApiTags('integrity')
 @Controller('integrity')

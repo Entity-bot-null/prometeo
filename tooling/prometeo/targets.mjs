@@ -56,7 +56,7 @@ export const TARGETS = Object.freeze({
     description: 'Audit Hub: its API, its admin panel, the event contract and the connectors',
     requires: [],
     apps: ['audit-api', 'audit-panel'],
-    scripts: ['connector', 'dev:demo', 'dev:totp'],
+    scripts: ['connector', 'connector:check', 'dev:demo', 'dev:totp'],
   },
 });
 
@@ -164,6 +164,8 @@ export const OWNERSHIP = Object.freeze([
       'observability/prometheus/tests/audit-*.test.yaml',
       'scripts/connector.mjs',
       'scripts/connector.test.mjs',
+      'scripts/connector-check.mjs',
+      'scripts/connector-check.test.mjs',
       'scripts/dev-demo.mjs',
       'scripts/dev-demo.test.mjs',
       'scripts/client-hints.test.mjs',

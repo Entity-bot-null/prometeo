@@ -53,7 +53,7 @@
     "db:migrate": "node scripts/db.mjs migrate",
     "db:deploy": "node scripts/db.mjs deploy",
     "db:seed": "node scripts/db.mjs seed",
-    "verify": "pnpm format:check && turbo run lint typecheck test:coverage build perf:check && pnpm lint:root && pnpm typecheck:root && pnpm expo:doctor && pnpm security && node scripts/check-bundle-size.mjs"
+    "verify": "pnpm format:check && turbo run lint typecheck test:coverage build perf:check && pnpm lint:root && pnpm typecheck:root && pnpm run --if-present expo:doctor && pnpm security && node scripts/check-bundle-size.mjs"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.4",

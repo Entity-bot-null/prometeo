@@ -17,6 +17,9 @@ import { fileURLToPath } from 'node:url';
 import {
   applyPlan,
   checkProject,
+  expandPath,
+  matchesWildcard,
+  mentions,
   planInit,
   projectFiles,
   readManifest,
@@ -77,6 +80,19 @@ function fixture() {
   }
   return root;
 }
+
+describe('path helpers', () => {
+  it('match wildcards and whole names', () => {
+    assert.equal(matchesWildcard('api-slo.json', 'api-*.json'), true);
+    assert.equal(matchesWildcard('audit-api-slo.json', 'api-*.json'), false);
+    assert.equal(matchesWildcard('web-vitals.json', 'web-vitals*.json'), true);
+    assert.equal(matchesWildcard('audit-web-vitals.json', 'web-vitals*.json'), false);
+    assert.equal(matchesWildcard('ab.json', 'a*b*c.json'), false);
+    assert.equal(mentions('see apps/web/src/main.tsx', 'apps/web'), true);
+    assert.equal(mentions('see apps/web-image', 'apps/web'), false);
+    assert.equal(mentions('--filter web-x build; --filter web build', '--filter web'), true);
+  });
+});
 
 describe('resolveTargets', () => {
   it('expands a profile and recognizes an explicit list as one', () => {
@@ -174,7 +190,7 @@ describe('the registry', () => {
       }
     }
     for (const entry of OWNERSHIP) {
-      for (const path of entry.paths) assert.ok(existsSync(join(REPO, path)), path);
+      for (const path of entry.paths) assert.ok(expandPath(REPO, path).length > 0, path);
     }
   });
 });

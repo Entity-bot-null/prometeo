@@ -31,8 +31,10 @@ export const TARGETS = Object.freeze({
     scripts: [],
   },
   mobile: {
+    // The landing serves what the stores require of a published app (the
+    // privacy policy, the account deletion page) and the app's link files.
     description: 'the Expo app for Android and iOS',
-    requires: ['api'],
+    requires: ['api', 'landing'],
     apps: ['mobile'],
     scripts: [
       'start',
@@ -63,15 +65,39 @@ export const TARGET_NAMES = /** @type {TargetName[]} */ (Object.keys(TARGETS));
 
 /**
  * Who owns each path outside the apps' own folders. A path goes when every
- * target listed is dropped.
+ * target listed is dropped. A `*` in a path's last segment matches any run of
+ * characters in that folder's entry names.
  * @type {readonly Ownership[]}
  */
 export const OWNERSHIP = Object.freeze([
-  // The product API.
-  { targets: ['api'], paths: ['openapi/api.json'] },
-  // The web SPA.
-  { targets: ['web'], paths: ['e2e/web'] },
-  // The mobile app: its release and device workflows, its docs.
+  // The product API: its contract, its server, its signals.
+  {
+    targets: ['api'],
+    paths: [
+      'openapi/api.json',
+      'deploy/vps',
+      '.github/workflows/deploy.yml',
+      'observability/api-metrics.json',
+      'observability/grafana/dashboards/api-*.json',
+      'observability/prometheus/rules/api-*.yaml',
+      'observability/prometheus/tests/api-*.test.yaml',
+    ],
+  },
+  // The web SPA: its routes in the public web image, its signals, its suite.
+  {
+    targets: ['web'],
+    paths: [
+      'e2e/web',
+      'deploy/web-image/nginx/routes/web.conf.template',
+      'deploy/web-image/nginx/spa-security-headers.conf',
+      'observability/api-web-metrics.json',
+      'observability/grafana/dashboards/web-vitals*.json',
+      'observability/prometheus/rules/web-vitals*.yaml',
+      'observability/prometheus/tests/web-vitals*.test.yaml',
+    ],
+  },
+  // The mobile app: its release and device workflows, its links in the
+  // public web image, its agent tooling (Expo plugin and MCP), its docs.
   {
     targets: ['mobile'],
     paths: [
@@ -79,6 +105,13 @@ export const OWNERSHIP = Object.freeze([
       '.github/workflows/eas-update.yml',
       '.github/workflows/eas-rollback.yml',
       '.github/workflows/e2e-android.yml',
+      'deploy/web-image/nginx/19-app-links.sh',
+      'deploy/web-image/nginx/routes/app-links.conf.template',
+      'deploy/web-image/nginx/routes/open-in-app.conf.template',
+      'scripts/app-links.test.mjs',
+      'scripts/e2e-web-image.mjs',
+      'e2e/landing/app-links.e2e.ts',
+      'e2e/support/web-image.ts',
       '.claude/settings.json',
       '.mcp.json',
       '.cursor/mcp.json',
@@ -91,7 +124,25 @@ export const OWNERSHIP = Object.freeze([
     ],
   },
   // The public site.
-  { targets: ['landing'], paths: ['e2e/landing'] },
+  {
+    targets: ['landing'],
+    paths: [
+      'deploy/web-image/nginx/routes/landing.conf.template',
+      'e2e/landing/landing.e2e.ts',
+      'e2e/support/landing.ts',
+    ],
+  },
+  // The public web image serves the landing, the web SPA or both.
+  {
+    targets: ['landing', 'web'],
+    paths: ['deploy/web-image', 'scripts/web-server-routes.test.mjs'],
+  },
+  // Server deployment shared by both APIs.
+  { targets: ['api', 'audit'], paths: ['.github/workflows/deploy-server.yml'] },
+  // Browser-suite helpers of the suites with accounts.
+  { targets: ['web', 'audit'], paths: ['e2e/support/fixtures.ts'] },
+  // Runtime configuration of the nginx images (public web image, audit panel).
+  { targets: ['landing', 'web', 'audit'], paths: ['scripts/validate-runtime-config.test.mjs'] },
   // Audit Hub.
   {
     targets: ['audit'],
@@ -103,12 +154,39 @@ export const OWNERSHIP = Object.freeze([
       'openapi/audit-api.json',
       'e2e/audit',
       'docs/audit',
+      'deploy/audit-vps',
+      '.github/workflows/deploy-audit.yml',
+      '.github/zap-rules-audit.tsv',
+      'observability/audit-api-metrics.json',
+      'observability/grafana/dashboards/audit-*.json',
+      'observability/prometheus/rules/audit-*.yaml',
+      'observability/prometheus/tests/audit-*.test.yaml',
       'scripts/connector.mjs',
       'scripts/connector.test.mjs',
       'scripts/dev-demo.mjs',
       'scripts/dev-demo.test.mjs',
       'scripts/client-hints.test.mjs',
     ],
+  },
+]);
+
+/**
+ * JSON files that list per-app paths (JSON holds no markers): each entry
+ * whose path belongs to a dropped target goes.
+ * @type {readonly { file: string, edit: (json: any, isDropped: (path: string) => boolean) => void }[]}
+ */
+export const JSON_EDITS = Object.freeze([
+  {
+    // release-please writes the version into every app and contract.
+    file: '.github/release-please-config.json',
+    edit: (json, isDropped) => {
+      for (const config of Object.values(json.packages ?? {})) {
+        const entry = /** @type {{ 'extra-files'?: { path: string }[] }} */ (config);
+        if (Array.isArray(entry['extra-files'])) {
+          entry['extra-files'] = entry['extra-files'].filter((file) => !isDropped(file.path));
+        }
+      }
+    },
   },
 ]);
 

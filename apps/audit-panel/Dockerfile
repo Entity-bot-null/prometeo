@@ -1,17 +1,21 @@
-# syntax=docker/dockerfile:1
-# Web image: the built SPA behind nginx, which also forwards /api to the API so
-# the browser sees one origin (same-origin refresh cookie, no CORS). The build
+# Audit Hub's panel image (published as `audit-panel`): the built SPA behind
+# nginx, which also forwards /api to Audit Hub's API (apps/audit-api) so the
+# browser sees one origin (same-origin refresh cookie, no CORS). The build
 # context is the repository root:
-#   docker build -f apps/web/Dockerfile -t web .
+#   docker build -f apps/audit-panel/Dockerfile -t audit-panel .
 # API_UPSTREAM (default http://api:3000) is where /api goes; the other runtime
 # variables are optional (docs/environment.md#web-variables).
+#
+# No `# syntax=` line: BuildKit's built-in Dockerfile frontend reads this file
+# (cache mounts, COPY --chmod), so no parser image is pulled by a moving tag;
+# CI's BuildKit is pinned by digest (scripts/tool-images/Dockerfile, buildkit).
 #
 # Base images by tag and digest, so a build is reproducible and a moved tag
 # changes nothing; Dependabot proposes tag and digest together. Node.js 24
 # (.nvmrc) from ECR Public's mirror of Docker's official images, nginx from
 # NGINX's own registry on GHCR: the same images as Docker Hub, without its
 # anonymous pull limit.
-FROM public.ecr.aws/docker/library/node:24-bookworm-slim@sha256:a5f4366e834695d5f363b920c104953a535d3a9864d1bdf74566a0ebe01daee5 AS build
+FROM public.ecr.aws/docker/library/node:24-bookworm-slim@sha256:c86ecead9e55a5210ac1727de38a4ca840bf03dcaf34dc9749addbf383b1920c AS build
 ENV PNPM_HOME=/pnpm \
     PATH=/pnpm:$PATH \
     CI=true \
@@ -23,20 +27,24 @@ WORKDIR /repo
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm fetch
 COPY . .
+# The panel and the workspace packages it imports ("audit-panel..."), built
+# in order.
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm install --offline --frozen-lockfile --filter web
-RUN pnpm --filter web build
+    pnpm install --offline --frozen-lockfile --filter "audit-panel..."
+RUN pnpm --filter "audit-panel..." build
 
 # Runs as an unprivileged user on port 8080.
-FROM ghcr.io/nginx/nginx-unprivileged:1.31-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e AS runtime
+FROM ghcr.io/nginx/nginx-unprivileged:1.31-alpine@sha256:03df07e5931f8374d440bd62243a5ce9b24719715ef6fc4c9c626a5f1dbef417 AS runtime
 # Operating system fixes published after the base image was built (the image
 # scan in CI fails on a fixable HIGH or CRITICAL advisory). The day of those
 # fixes (CI passes today's date) is part of the cache key of the upgrade: a
 # build cache would otherwise replay the first build's upgrade until the base
-# digest changes. The default keeps local builds cached.
+# digest changes. The default keeps local builds cached. nginx's sample pages
+# go too: only the panel is served.
 USER root
 ARG OS_UPGRADE_DATE=local
-RUN apk upgrade --no-cache
+RUN apk upgrade --no-cache \
+    && rm -rf /usr/share/nginx/html/*
 USER 101
 # The build this image holds (CI passes the commit SHA): reported with every
 # error, so a regression points at its release.
@@ -51,10 +59,10 @@ ENV API_UPSTREAM=http://api:3000 \
     WEB_SENTRY_DSN="" \
     WEB_SENTRY_SAMPLE_RATE=1 \
     WEB_VITALS_SAMPLE_RATE=1
-COPY --chmod=0755 apps/web/nginx/18-validate-runtime-config.sh /docker-entrypoint.d/18-validate-runtime-config.sh
-COPY apps/web/nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
-COPY apps/web/nginx/default.conf.template /etc/nginx/templates/default.conf.template
-COPY --from=build /repo/apps/web/dist /usr/share/nginx/html
+COPY --chmod=0755 apps/audit-panel/nginx/18-validate-runtime-config.sh /docker-entrypoint.d/18-validate-runtime-config.sh
+COPY apps/audit-panel/nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
+COPY apps/audit-panel/nginx/default.conf.template /etc/nginx/templates/default.conf.template
+COPY --from=build /repo/apps/audit-panel/dist /usr/share/nginx/html
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
     CMD wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1

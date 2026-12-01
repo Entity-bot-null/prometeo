@@ -65,15 +65,38 @@ describe('rolesScript', () => {
     const lines = script.split('\n');
     assert.match(lines[0] ?? '', /^\\set migrator_password 'SCRAM-SHA-256\$4096:[^']+'$/);
     assert.match(lines[1] ?? '', /^\\set runtime_password 'SCRAM-SHA-256\$4096:[^']+'$/);
-    assert.equal(lines.slice(2).join('\n'), 'SELECT 1;\n');
+    // The product's database unless another is named.
+    assert.equal(lines[2], "\\set database_name 'app'");
+    assert.equal(lines.slice(3).join('\n'), 'SELECT 1;\n');
     assert.ok(!script.includes('MigratorPassword123'));
     assert.ok(!script.includes('RuntimePassword456'));
+  });
+
+  test("names the database it creates: Audit Hub's, or the product's", () => {
+    const script = rolesScript({
+      migratorPassword: 'a1',
+      runtimePassword: 'b2',
+      databaseName: 'audit',
+      sql: 'SELECT 1;\n',
+    });
+    assert.equal(script.split('\n')[2], "\\set database_name 'audit'");
+  });
+
+  test('refuses a database name that is not a plain identifier', () => {
+    for (const databaseName of ['', 'App', 'app;drop', "app'", '1app', 'a'.repeat(32)]) {
+      assert.throws(
+        () => rolesScript({ migratorPassword: 'a1', runtimePassword: 'b2', databaseName }),
+        /Not a database name/,
+        databaseName,
+      );
+    }
   });
 
   test('reads the committed roles.sql by default', () => {
     const script = rolesScript({ migratorPassword: 'a1', runtimePassword: 'b2' });
     assert.ok(script.includes("ALTER ROLE app_migrator WITH LOGIN PASSWORD :'migrator_password';"));
-    assert.ok(script.includes('CREATE DATABASE app OWNER app_migrator'));
+    assert.ok(script.includes("format('CREATE DATABASE %I OWNER app_migrator', :'database_name')"));
+    assert.ok(script.includes('\\connect :database_name'));
   });
 });
 
@@ -122,10 +145,43 @@ describe('connection', () => {
       port: '25060',
       user: 'doadmin',
       database: 'defaultdb',
+      databaseName: 'app',
       adminPassword: 'AVNS_admin/secret',
       migratorPassword: 'Migrator123',
       runtimePassword: 'Runtime456',
     });
+  });
+
+  test("reads Audit Hub's database from the roles' connection strings", () => {
+    const audit = connection(
+      outputs({
+        database_migrator_url: postgresUrl('app_migrator', 'Migrator123', host, 'audit', tls),
+        database_runtime_url: postgresUrl('app_runtime', 'Runtime456', host, 'audit', tls),
+      }),
+    );
+    assert.equal(audit.databaseName, 'audit');
+    assert.equal(audit.database, 'defaultdb');
+  });
+
+  test('refuses roles that name different databases, or an unexpected one', () => {
+    assert.throws(
+      () =>
+        connection(
+          outputs({ database_runtime_url: postgresUrl('app_runtime', 'R1', host, 'audit', tls) }),
+        ),
+      /different databases/,
+    );
+    const odd = postgresUrl('app_migrator', 'M1', host, 'App', tls);
+    assert.throws(
+      () =>
+        connection(
+          outputs({
+            database_migrator_url: odd,
+            database_runtime_url: postgresUrl('app_runtime', 'R1', host, 'App', tls),
+          }),
+        ),
+      /databaseName/,
+    );
   });
 
   test('asks for terraform apply when an output is missing', () => {

@@ -89,9 +89,10 @@ runcmd:
     ufw allow 443/udp
     ufw --force enable
     # Section 4: deploy may run Docker (equivalent to root on this machine)
-    # and owns /srv/app, where the deployment files go (section 6).
+    # and owns the folder the deployment files go to (section 6; Terraform's
+    # deploy_path).
     usermod -aG docker deploy
-    install -d -m 755 -o deploy -g deploy /srv/app
+    install -d -m 755 -o deploy -g deploy ${deploy_path}
     # sshd starts with the hardening above already in place; reload one that
     # runs already, after checking the configuration (a broken one would lock
     # everybody out). The check needs sshd's runtime directory, which exists

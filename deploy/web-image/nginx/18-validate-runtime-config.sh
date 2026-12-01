@@ -2,9 +2,10 @@
 # Runs before nginx renders its templates (/docker-entrypoint.d, in order:
 # after 15-local-resolvers.envsh, before 19-app-links.sh and
 # 20-envsubst-on-templates.sh): the runtime settings end up inside an nginx
-# config and inside JSON (the app's link files), so each one must have the
-# shape its consumer expects. A bad value stops the container with the
-# variable's name, never its value (docs/environment.md#web-variables).
+# config and inside JSON (/release.json, the web app's app-config.json, the
+# mobile app's link files), so each one must have the shape its consumer
+# expects. A bad value stops the container with the variable's name, never
+# its value (docs/environment.md#web-variables).
 set -eu
 
 fail() {
@@ -33,7 +34,7 @@ matches() {
 matches "${APP_ORIGIN:-}" '^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$' ||
   fail APP_ORIGIN 'the public origin of the site, such as https://app.example.com: no path, no trailing slash'
 # The build (the image sets it from its APP_RELEASE build argument), served
-# as /release.json.
+# as /release.json (and the web app's app-config.json).
 matches "${APP_RELEASE:-}" '^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$' ||
   fail APP_RELEASE 'letters, digits, ".", "_", "+", "-"'
 # Where /api goes (the image's default: http://api:3000), into the nginx
@@ -43,9 +44,24 @@ matches "${APP_RELEASE:-}" '^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$' ||
 matches "${API_UPSTREAM:-}" '^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$' ||
   fail API_UPSTREAM 'where /api goes, such as http://api:3000: a scheme, a host and an optional port; no path, no trailing slash'
 
-# Optional, in pairs: the app's identity, for the files that let the phones
-# open /app/* links in it (19-app-links.sh). Half a pair is a mistake, not a
-# choice: it stops the container.
+# prometeo:begin web
+# The web app's runtime settings (app-config.json, its CSP's connect-src).
+matches "${APP_ENVIRONMENT:-}" '^[a-z][a-z0-9-]{0,31}$' ||
+  fail APP_ENVIRONMENT 'lowercase letters, digits and "-", starting with a letter'
+if [ -n "${WEB_SENTRY_DSN:-}" ]; then
+  matches "$WEB_SENTRY_DSN" '^https://[A-Za-z0-9]+@[A-Za-z0-9.-]+(:[0-9]+)?/([A-Za-z0-9._-]+/)*[0-9]+$' ||
+    fail WEB_SENTRY_DSN 'must be an https Sentry DSN: https://<public key>@<host>/<project id>'
+fi
+matches "${WEB_SENTRY_SAMPLE_RATE:-}" '^(0(\.[0-9]+)?|1(\.0+)?)$' ||
+  fail WEB_SENTRY_SAMPLE_RATE 'a number from 0 to 1'
+matches "${WEB_VITALS_SAMPLE_RATE:-}" '^(0(\.[0-9]+)?|1(\.0+)?)$' ||
+  fail WEB_VITALS_SAMPLE_RATE 'a number from 0 to 1'
+# prometeo:end web
+
+# prometeo:begin mobile
+# Optional, in pairs: the mobile app's identity, for the files that let the
+# phones open /app/* links in it (19-app-links.sh). Half a pair is a mistake,
+# not a choice: it stops the container.
 if [ -n "${APPLE_TEAM_ID:-}${IOS_BUNDLE_ID:-}" ]; then
   matches "${APPLE_TEAM_ID:-}" '^[A-Z0-9]{10}$' ||
     fail APPLE_TEAM_ID 'the 10-character Team ID of the Apple Developer account, set together with IOS_BUNDLE_ID'
@@ -58,6 +74,7 @@ if [ -n "${ANDROID_PACKAGE:-}${ANDROID_SHA256_CERT_FINGERPRINTS:-}" ]; then
   matches "${ANDROID_SHA256_CERT_FINGERPRINTS:-}" '^[0-9A-F]{2}(:[0-9A-F]{2}){31}(,[0-9A-F]{2}(:[0-9A-F]{2}){31})*$' ||
     fail ANDROID_SHA256_CERT_FINGERPRINTS 'the SHA-256 fingerprints of the signing certificates, AB:CD:… in capitals, separated by commas, set together with ANDROID_PACKAGE'
 fi
+# prometeo:end mobile
 
 # From /etc/resolv.conf (15-local-resolvers.envsh): nginx looks API_UPSTREAM up
 # again through it (default.conf.template).

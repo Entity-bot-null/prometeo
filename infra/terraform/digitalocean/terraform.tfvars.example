@@ -7,6 +7,11 @@ project_name = "acme-portal"
 environment  = "production"
 region       = "nyc3"
 
+# The product's server (deploy/vps) by default. Audit Hub's (deploy/audit-vps)
+# is the same module with its own state, project_name and domain, and:
+# deploy_path   = "/srv/audit-hub"
+# database_name = "audit"
+
 # The public host name, and whether Terraform creates its A record (the zone
 # must already be in DigitalOcean's DNS). Otherwise create the record at your
 # DNS provider: terraform output dns_record.

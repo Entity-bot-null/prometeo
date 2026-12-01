@@ -1,10 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { TEST_APP_IDENTITY, WEB_IMAGE_RELEASE, WEB_IMAGE_URL } from './support/web-image.js';
+import { TEST_APP_IDENTITY, WEB_IMAGE_RELEASE, WEB_IMAGE_URL } from '../support/web-image.js';
 
-// What the web image does for the app's links (apps/landing/nginx), on a
-// phone's browser: the files that let the phones open /app/* in the app, and
-// the open-in-app page where the app does not open them. The image runs with
-// a made-up app identity (e2e/support/web-image.ts).
+// What the public web image does for the mobile app's links
+// (deploy/web-image: routes/app-links and routes/open-in-app), on a phone's
+// browser: the files that let the phones open /app/* in the app, and the
+// open-in-app page where the app does not open them. The image is the one a
+// project without a web app gets (the landing and the mobile app: with the
+// web app, /app/* is the web app), run with a made-up app identity
+// (e2e/support/web-image.ts).
 
 const TOKEN = 'e2eToken_e2eToken-e2eToken_e2eToken-e2eTok';
 

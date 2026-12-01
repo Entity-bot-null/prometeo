@@ -1,15 +1,17 @@
 #!/bin/sh
 # Runs before nginx starts (/docker-entrypoint.d, after
 # 18-validate-runtime-config.sh checked these settings): writes the files
-# that let the phones open this site's /app/* links in the app, served at
-# /.well-known/ (default.conf.template):
+# that let the phones open this site's /app/* links in the mobile app, served
+# at /.well-known/ (routes/app-links.conf.template). Staged by stage.sh when
+# apps/mobile exists:
 #   - apple-app-site-association, from APPLE_TEAM_ID and IOS_BUNDLE_ID;
 #   - assetlinks.json, from ANDROID_PACKAGE and ANDROID_SHA256_CERT_FINGERPRINTS.
 # The app claims the same paths (apps/mobile/src/lib/links.ts, APP_LINK_PATHS;
 # apps/mobile/app.config.ts, APP.linkDomain). A pair left unset writes no
-# file: nginx answers 404, the phones open the links in the browser (the
-# open-in-app page), and the log says so. In /tmp, writable by nginx's
-# unprivileged user and on a read-only root filesystem too.
+# file: nginx answers 404, the phones open the links in the browser (the web
+# app, or the open-in-app page without one), and the log says so. In /tmp,
+# writable by nginx's unprivileged user and on a read-only root filesystem
+# too.
 set -eu
 
 dir=${APP_LINKS_DIR:-/tmp/app-links}

@@ -1,40 +1,109 @@
 // `pnpm observability:check` and the CI job "Observability as code": the
 // dashboards and alert rules of observability/ are code, and are checked like
-// code (docs/observability.md#dashboards-and-alerts-as-code):
+// code (docs/observability.md#dashboards-and-alerts-as-code).
+//
+// observability/ holds one set of files per API job (SETS below): the
+// product API's (apps/api, job "api"), the Web Vitals the web app reports
+// through it (apps/web), and Audit Hub's (apps/audit-api, job "audit-api").
+// A file belongs to the set its name starts with; a set is checked when its
+// app exists (scripts/lib/workspace.mjs), and its files must not outlive the
+// app (pnpm prometeo init deletes them with it). For each set:
 //
 //   1. dashboards: valid JSON, unique uids and panel ids, every datasource
 //      reference is the dashboard's Prometheus variable, every variable a
 //      query uses is defined;
 //   2. alerts: a severity (critical or warning), a runbook_url to a section of
-//      docs/incident-response.md that exists, the dashboard_uid of a
-//      dashboard that exists, a summary and a description; and at least one
-//      unit test in observability/prometheus/tests expects each to fire;
-//   3. metric names: every metric a dashboard or rule reads is one the API
-//      exports (observability/api-metrics.json, which
-//      apps/api/src/observability/metrics-catalog.spec.ts keeps in step with
-//      the code) or one a recording rule writes;
-//   4. promtool, from the pinned image of scripts/tool-images/Dockerfile:
+//      the set's runbook document that exists, the dashboard_uid of a
+//      dashboard of the set, a summary and a description; and at least one
+//      unit test in observability/prometheus/tests expects each to fire; no
+//      alert name or recorded series is defined twice;
+//   3. metric names: every metric a dashboard or rule reads is one its job
+//      exports (the set's catalog, observability/<catalog>.json, which each
+//      API's metrics-catalog.spec.ts keeps in step with its code) or one a
+//      recording rule writes;
+//   4. one job each: every series a rule reads is selected with the set's job
+//      (job="api"), every series a dashboard reads with its job variable,
+//      and that variable lists the set's job only. Both APIs export the same
+//      HTTP and runtime metrics to the same backend: an unscoped rule would
+//      page for the other API too;
+//   5. promtool, from the pinned image of scripts/tool-images/Dockerfile:
 //      the Prometheus configuration, the rule files (lint findings fatal),
 //      every dashboard expression compiled into a rule file so Prometheus'
 //      own parser reads it, and the rules' unit tests. Needs Docker, like
 //      pnpm lint:workflows.
 //
-//   node scripts/check-observability.mjs --update-catalog <prometheus URL> [--job api]
+//   node scripts/check-observability.mjs --update-catalog <prometheus URL> [--app api] [--job api]
 //
-// rewrites observability/api-metrics.json from the series a running backend
-// holds for the API (the local one: docker compose --profile observability,
-// with traffic that exercises every metric; docs/observability.md#metric-catalog).
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+// rewrites the catalog of an app's API (api: observability/api-metrics.json,
+// audit-api: observability/audit-api-metrics.json) from the series a running
+// backend holds for its job (the local one: docker compose --profile
+// observability, with traffic that exercises every metric;
+// docs/observability.md#metric-catalog). Metrics another set of the same job
+// lists (the web app's Web Vitals) are written back to that set's catalog.
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
+import { apps } from './lib/workspace.mjs';
 import { runTool } from './tool-image.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const OBSERVABILITY = join(ROOT, 'observability');
 const PROMETHEUS = join(OBSERVABILITY, 'prometheus');
-const CATALOG = join(OBSERVABILITY, 'api-metrics.json');
+/** The runbook document an alert links to when its set names none. */
 const RUNBOOKS = 'docs/incident-response.md';
+
+/**
+ * @typedef {{
+ *   name: string;
+ *   app: string;
+ *   job: string;
+ *   catalog: string;
+ *   files: RegExp;
+ *   runbooks: string;
+ * }} ObservabilitySet
+ *   name: for messages; app: the folder of apps/ whose presence keeps the
+ *   set; job: the Prometheus job its series carry (the API's
+ *   OTEL_SERVICE_NAME); catalog: the file of observability/ listing the
+ *   series the set may read; files: the names of its dashboards, rule files
+ *   and tests (observability/grafana/dashboards, prometheus/rules,
+ *   prometheus/tests); runbooks: the document its alerts link to.
+ */
+
+/** @type {readonly ObservabilitySet[]} */
+export const SETS = [
+  // prometeo:begin api
+  {
+    name: 'the product API',
+    app: 'api',
+    job: 'api',
+    catalog: 'api-metrics.json',
+    files: /^api-/,
+    runbooks: 'docs/incident-response.md',
+  },
+  // prometeo:end api
+  // prometeo:begin web
+  {
+    // Recorded by the product API (POST /api/telemetry/web-vitals), so its job.
+    name: "the web app's Web Vitals",
+    app: 'web',
+    job: 'api',
+    catalog: 'api-web-metrics.json',
+    files: /^web-vitals/,
+    runbooks: 'docs/incident-response.md',
+  },
+  // prometeo:end web
+  // prometeo:begin audit
+  {
+    name: 'Audit Hub',
+    app: 'audit-api',
+    job: 'audit-api',
+    catalog: 'audit-api-metrics.json',
+    files: /^audit-/,
+    runbooks: 'docs/audit/incident-response.md',
+  },
+  // prometeo:end audit
+];
 
 export const SEVERITIES = ['critical', 'warning'];
 
@@ -202,7 +271,16 @@ export function variableExpression(query) {
 
 /**
  * @typedef {{ file: string; where: string; expr: string }} Expression
- * @typedef {{ uid: string; problems: string[]; expressions: Expression[] }} DashboardReport
+ * @typedef {{
+ *   uid: string;
+ *   problems: string[];
+ *   expressions: Expression[];
+ *   queries: Expression[];
+ *   jobQuery: string | undefined;
+ * }} DashboardReport
+ *   expressions: every PromQL expression, with variables replaced by
+ *   stand-ins; queries: the same as written, variables included, except the
+ *   job variable's own, which is jobQuery (undefined without that variable).
  */
 
 /**
@@ -262,6 +340,10 @@ export function checkDashboard(dashboard, file) {
   };
   walk(dashboard, '$');
 
+  /** @type {Expression[]} */
+  const queries = [];
+  /** @type {string | undefined} */
+  let jobQuery;
   const add = (/** @type {string} */ where, /** @type {string} */ expr) => {
     const result = interpolate(expr, standIns);
     for (const name of result.undefined) {
@@ -275,6 +357,10 @@ export function checkDashboard(dashboard, file) {
     try {
       const expr = variableExpression(variable.query);
       if (expr !== undefined) add(`variable "${variable.name}"`, expr);
+      if (variable.name === 'job') jobQuery = expr ?? '';
+      else if (expr !== undefined) {
+        queries.push({ file, where: `variable "${variable.name}"`, expr });
+      }
     } catch (error) {
       problems.push(
         `${file}: variable "${variable.name}": ${/** @type {Error} */ (error).message}`,
@@ -296,10 +382,35 @@ export function checkDashboard(dashboard, file) {
         problems.push(`${file}: panel "${panel.title}" query ${target.refId} has no expression`);
         continue;
       }
-      add(`panel "${panel.title}" query ${target.refId}`, target.expr);
+      const where = `panel "${panel.title}" query ${target.refId}`;
+      add(where, target.expr);
+      queries.push({ file, where, expr: target.expr });
     }
   }
-  return { uid: dashboard?.uid, problems, expressions };
+  return { uid: dashboard?.uid, problems, expressions, queries, jobQuery };
+}
+
+/**
+ * The series an expression reads without naming one of `jobs` in an exact
+ * job matcher (job="api"). A name right after a quote (label_replace's
+ * arguments) is a string, not a selector.
+ * @param {string} expr
+ * @param {Set<string>} series the series the set's job exports
+ * @param {string[]} jobs accepted values of the matcher ("$job" for a
+ *   dashboard's variable)
+ * @returns {string[]} the names read without that matcher
+ */
+export function unscopedSelectors(expr, series, jobs) {
+  /** @type {Set<string>} */
+  const unscoped = new Set();
+  const code = expr.replace(/#[^\n]*/g, '');
+  for (const match of code.matchAll(/(?<![\w:"'`])([a-zA-Z_:][\w:]*)(?![\w:])\s*(\{[^{}]*\})?/g)) {
+    const [, name = '', braces = ''] = match;
+    if (!series.has(name)) continue;
+    const values = [...braces.matchAll(/\bjob\s*=\s*"([^"]*)"/g)].map(([, value]) => value ?? '');
+    if (!values.some((value) => jobs.includes(value))) unscoped.add(name);
+  }
+  return [...unscoped];
 }
 
 /**
@@ -333,9 +444,12 @@ function isSameReference(value, expected) {
  * Checks the alerts of one rule file against the runbooks and dashboards.
  * @param {RuleGroup[]} groups
  * @param {string} file
- * @param {{ anchors: Set<string>; dashboardUids: Set<string> }} context
+ * @param {{ anchors: Set<string> | undefined; dashboardUids: Set<string>; runbooks?: string }} context
+ *   runbooks: the document whose headings the anchors are (default
+ *   docs/incident-response.md); anchors undefined: that document is missing,
+ *   reported once by the caller, so no runbook_url is checked here
  */
-export function checkAlerts(groups, file, { anchors, dashboardUids }) {
+export function checkAlerts(groups, file, { anchors, dashboardUids, runbooks = RUNBOOKS }) {
   /** @type {string[]} */
   const problems = [];
   for (const group of groups) {
@@ -350,10 +464,10 @@ export function checkAlerts(groups, file, { anchors, dashboardUids }) {
         if (!rule.annotations?.[key]) problems.push(`${where}: annotation "${key}" is missing`);
       }
       const runbook = rule.annotations?.runbook_url ?? '';
-      const anchor = runbook.startsWith(`${RUNBOOKS}#`) ? runbook.slice(RUNBOOKS.length + 1) : '';
-      if (!anchors.has(anchor)) {
+      const anchor = runbook.startsWith(`${runbooks}#`) ? runbook.slice(runbooks.length + 1) : '';
+      if (anchors !== undefined && !anchors.has(anchor)) {
         problems.push(
-          `${where}: runbook_url "${runbook}" must be ${RUNBOOKS}#<section>, a heading that exists`,
+          `${where}: runbook_url "${runbook}" must be ${runbooks}#<section>, a heading that exists`,
         );
       }
       const uid = rule.annotations?.dashboard_uid ?? '';
@@ -480,44 +594,167 @@ function resourceLabels() {
 }
 
 /**
- * @param {string} url Prometheus base URL
- * @param {string} job
+ * The set a file of observability/ belongs to, by its name.
+ * @param {string} name
+ * @param {readonly ObservabilitySet[]} [sets]
  */
-async function updateCatalog(url, job) {
-  const endpoint = new URL('api/v1/series', url.endsWith('/') ? url : `${url}/`);
-  endpoint.searchParams.set('match[]', `{job="${job}"}`);
-  const response = await fetch(endpoint);
-  if (!response.ok) throw new Error(`${endpoint} answered ${response.status}`);
-  const { data } = /** @type {{ data: Record<string, string>[] }} */ (await response.json());
-  const current = JSON.parse(readFileSync(CATALOG, 'utf8'));
-  const metrics = catalogFromSeries(data, resourceLabels());
-  // Written as Prettier formats it, so `pnpm format:check` stays green.
-  const prettier = await import('prettier');
-  const options = (await prettier.resolveConfig(CATALOG)) ?? {};
-  const json = JSON.stringify({ ...current, metrics });
-  writeFileSync(CATALOG, await prettier.format(json, { ...options, filepath: CATALOG }));
-  console.log(`${display(CATALOG)}: ${Object.keys(metrics).length} metrics of job "${job}".`);
+export function setOf(name, sets = SETS) {
+  return sets.find((set) => set.files.test(name));
 }
 
 /**
- * Steps 1 to 3, without Docker: what is wrong in the observability/ files of
+ * The series names a catalog lists.
+ * @param {{ metrics: Record<string, { type: string }> }} catalog
+ */
+function catalogSeries(catalog) {
+  return Object.entries(catalog.metrics ?? {}).flatMap(([name, metric]) =>
+    seriesNames(name, metric),
+  );
+}
+
+/**
+ * Rewrites the catalog of an app's API from the series a backend holds for
+ * its job. Metrics that another present set of the same job lists (the web
+ * app's Web Vitals, which the product API records) go back to that set's
+ * catalog; every other metric goes to the app's.
+ * @param {string} url Prometheus base URL
+ * @param {string} app
+ * @param {string | undefined} job the job, when OTEL_SERVICE_NAME is not the set's
+ */
+async function updateCatalog(url, app, job) {
+  const present = new Set(apps());
+  const primary = SETS.find((set) => set.app === app);
+  if (primary === undefined || !present.has(app)) {
+    const choices = SETS.filter((set) => present.has(set.app)).map((set) => set.app);
+    throw new Error(`--app ${app}: no API of this repository; one of ${choices.join(', ')}`);
+  }
+  const selected = job ?? primary.job;
+  const endpoint = new URL('api/v1/series', url.endsWith('/') ? url : `${url}/`);
+  endpoint.searchParams.set('match[]', `{job="${selected}"}`);
+  const response = await fetch(endpoint);
+  if (!response.ok) throw new Error(`${endpoint} answered ${response.status}`);
+  const { data } = /** @type {{ data: Record<string, string>[] }} */ (await response.json());
+  const metrics = catalogFromSeries(data, resourceLabels());
+
+  const siblings = SETS.filter(
+    (set) => set !== primary && set.job === primary.job && present.has(set.app),
+  );
+  /** @type {Map<string, Record<string, { type: string; labels: string[] }>>} */
+  const byCatalog = new Map([primary, ...siblings].map((set) => [set.catalog, {}]));
+  /** @type {Map<string, string>} metric -> the sibling catalog that lists it */
+  const owner = new Map();
+  for (const set of siblings) {
+    const listed = JSON.parse(readFileSync(join(OBSERVABILITY, set.catalog), 'utf8'));
+    for (const name of Object.keys(listed.metrics ?? {})) owner.set(name, set.catalog);
+  }
+  for (const [name, metric] of Object.entries(metrics)) {
+    const entries = byCatalog.get(owner.get(name) ?? primary.catalog);
+    if (entries !== undefined) entries[name] = metric;
+  }
+
+  // Written as Prettier formats it, so `pnpm format:check` stays green.
+  const prettier = await import('prettier');
+  for (const [catalog, entries] of byCatalog) {
+    const path = join(OBSERVABILITY, catalog);
+    const current = JSON.parse(readFileSync(path, 'utf8'));
+    const options = (await prettier.resolveConfig(path)) ?? {};
+    const json = JSON.stringify({ ...current, metrics: entries });
+    writeFileSync(path, await prettier.format(json, { ...options, filepath: path }));
+    console.log(`${display(path)}: ${Object.keys(entries).length} metrics of job "${selected}".`);
+  }
+}
+
+/**
+ * Steps 1 to 4, without Docker: what is wrong in the observability/ files of
  * a repository laid out like this one (scripts/check-observability.test.mjs
  * runs it on this repository and on broken copies of it).
  * @param {string} [root]
+ * @param {{ apps?: string[] }} [options] the apps the repository has (default:
+ *   the folders of root/apps, scripts/lib/workspace.mjs)
  */
-export function checkRepository(root = ROOT) {
-  const prometheus = join(root, 'observability', 'prometheus');
+export function checkRepository(root = ROOT, options = {}) {
+  const present = new Set(options.apps ?? apps(pathToFileURL(join(root, '/'))));
+  const observability = join(root, 'observability');
+  const prometheus = join(observability, 'prometheus');
   const show = (/** @type {string} */ path) => relative(root, path).replaceAll('\\', '/');
   /** @type {string[]} */
   const problems = [];
+  const sets = SETS.filter((set) => present.has(set.app));
+
+  /**
+   * The files of a folder, each with its set; a file of no set, or of a set
+   * whose app this repository does not have, is a problem.
+   * @param {string} dir
+   * @param {RegExp} pattern
+   * @returns {{ path: string; file: string; set: ObservabilitySet }[]}
+   */
+  const owned = (dir, pattern) => {
+    /** @type {{ path: string; file: string; set: ObservabilitySet }[]} */
+    const result = [];
+    for (const path of existsSync(dir) ? filesIn(dir, pattern) : []) {
+      const file = show(path);
+      const set = setOf(basename(path));
+      if (set === undefined) {
+        problems.push(
+          `${file}: belongs to no set of scripts/check-observability.mjs (SETS): name it after its API, like the files next to it`,
+        );
+      } else if (!present.has(set.app)) {
+        problems.push(
+          `${file}: belongs to ${set.name}, and apps/${set.app} does not exist: delete it (pnpm prometeo init does)`,
+        );
+      } else {
+        result.push({ path, file, set });
+      }
+    }
+    return result;
+  };
+
+  // Catalogs: one per present set, nothing else at the top of observability/.
+  /** @type {Map<string, Set<string>>} job -> the series it exports */
+  const exported = new Map();
+  /** @type {Map<string, string[]>} job -> its catalog files, for messages */
+  const catalogsOf = new Map();
+  for (const path of existsSync(observability) ? filesIn(observability, /\.json$/) : []) {
+    const set = SETS.find((candidate) => candidate.catalog === basename(path));
+    if (set === undefined) {
+      problems.push(
+        `${show(path)}: is no metric catalog of scripts/check-observability.mjs (SETS)`,
+      );
+    } else if (!present.has(set.app)) {
+      problems.push(
+        `${show(path)}: belongs to ${set.name}, and apps/${set.app} does not exist: delete it (pnpm prometeo init does)`,
+      );
+    }
+  }
+  for (const set of sets) {
+    const path = join(observability, set.catalog);
+    const file = show(path);
+    catalogsOf.set(set.job, [...(catalogsOf.get(set.job) ?? []), file]);
+    if (!existsSync(path)) {
+      problems.push(`${file}: missing: the catalog of the series ${set.name} may read`);
+      continue;
+    }
+    const catalog = JSON.parse(readFileSync(path, 'utf8'));
+    if (catalog.job !== set.job) {
+      problems.push(`${file}: "job" must be "${set.job}", the job of ${set.name}`);
+    }
+    const series = exported.get(set.job) ?? new Set();
+    for (const name of catalogSeries(catalog)) series.add(name);
+    exported.set(set.job, series);
+  }
+  const exportedBy = (/** @type {string} */ job) => exported.get(job) ?? new Set();
 
   // Dashboards.
-  /** @type {Expression[]} */
+  /** @type {(Expression & { set: ObservabilitySet })[]} */
   const expressions = [];
   /** @type {Map<string, string>} */
   const uids = new Map();
-  for (const path of filesIn(join(root, 'observability', 'grafana', 'dashboards'), /\.json$/)) {
-    const file = show(path);
+  /** @type {Map<ObservabilitySet, Set<string>>} */
+  const setUids = new Map(sets.map((set) => [set, new Set()]));
+  for (const { path, file, set } of owned(
+    join(observability, 'grafana', 'dashboards'),
+    /\.json$/,
+  )) {
     let dashboard;
     try {
       dashboard = JSON.parse(readFileSync(path, 'utf8'));
@@ -527,36 +764,95 @@ export function checkRepository(root = ROOT) {
     }
     const report = checkDashboard(dashboard, file);
     problems.push(...report.problems);
-    expressions.push(...report.expressions);
+    expressions.push(...report.expressions.map((expression) => ({ ...expression, set })));
     const other = uids.get(report.uid);
     if (other !== undefined) problems.push(`${file}: uid "${report.uid}" is also used by ${other}`);
     uids.set(report.uid, file);
-  }
-  const dashboardExpressions = [...expressions];
+    setUids.get(set)?.add(report.uid);
 
-  // Rules: alerts against runbooks and dashboards; recorded names.
-  const anchors = headingAnchors(readFileSync(join(root, RUNBOOKS), 'utf8'));
-  const dashboardUids = new Set(uids.keys());
+    // One job: the variable lists the set's job, every query reads through it.
+    const scope = report.jobQuery === undefined ? [set.job] : ['$job', set.job];
+    if (report.jobQuery !== undefined && !hasJobMatcher(report.jobQuery, set.job)) {
+      problems.push(
+        `${file}: variable "job" must list the job of ${set.name} only: select job="${set.job}" in its query`,
+      );
+    }
+    for (const { where, expr } of report.queries) {
+      for (const name of unscopedSelectors(expr, exportedBy(set.job), scope)) {
+        problems.push(
+          `${file}: ${where} reads "${name}" without job="${scope[0]}": it would show another API's series`,
+        );
+      }
+    }
+  }
+  const dashboardExpressions = expressions.map(({ file, where, expr }) => ({ file, where, expr }));
+
+  // Rules: alerts against runbooks and dashboards; recorded series; one job.
+  /** @type {Map<string, Set<string> | undefined>} runbook document -> its anchors */
+  const anchorsOf = new Map();
+  for (const set of sets) {
+    if (anchorsOf.has(set.runbooks)) continue;
+    const path = join(root, set.runbooks);
+    if (existsSync(path)) {
+      anchorsOf.set(set.runbooks, headingAnchors(readFileSync(path, 'utf8')));
+    } else {
+      anchorsOf.set(set.runbooks, undefined);
+      problems.push(`${set.runbooks}: missing: the runbooks the alerts of ${set.name} link to`);
+    }
+  }
   /** @type {Set<string>} */
   const recorded = new Set();
-  /** @type {Set<string>} */
-  const alerts = new Set();
-  const ruleFiles = filesIn(join(prometheus, 'rules'), /\.ya?ml$/);
-  for (const path of ruleFiles) {
-    const file = show(path);
+  /** @type {Map<string, string>} recorded series (name and labels) -> file */
+  const recordedIn = new Map();
+  /** @type {Map<string, ObservabilitySet>} */
+  const alerts = new Map();
+  /** @type {Map<string, string>} */
+  const alertFiles = new Map();
+  const ruleFiles = owned(join(prometheus, 'rules'), /\.ya?ml$/);
+  for (const { path, file, set } of ruleFiles) {
     const groups = /** @type {RuleGroup[]} */ (readYaml(path)?.groups ?? []);
-    problems.push(...checkAlerts(groups, file, { anchors, dashboardUids }));
+    problems.push(
+      ...checkAlerts(groups, file, {
+        anchors: anchorsOf.get(set.runbooks),
+        dashboardUids: setUids.get(set) ?? new Set(),
+        runbooks: set.runbooks,
+      }),
+    );
     for (const rule of groups.flatMap((group) => group.rules)) {
-      if (rule.record !== undefined) recorded.add(rule.record);
-      if (rule.alert !== undefined) alerts.add(rule.alert);
-      expressions.push({ file, where: rule.alert ?? rule.record ?? '?', expr: rule.expr });
+      const where = rule.alert ?? rule.record ?? '?';
+      if (rule.record !== undefined) {
+        recorded.add(rule.record);
+        const labels = Object.entries(rule.labels ?? {}).sort(([a], [b]) => a.localeCompare(b));
+        const key = `${rule.record}${JSON.stringify(labels)}`;
+        const other = recordedIn.get(key);
+        if (other !== undefined) {
+          problems.push(
+            `${file}: ${rule.record} ${JSON.stringify(Object.fromEntries(labels))} is also recorded by ${other}: give each its own labels (slo)`,
+          );
+        }
+        recordedIn.set(key, file);
+      }
+      if (rule.alert !== undefined) {
+        const other = alertFiles.get(rule.alert);
+        if (other !== undefined) {
+          problems.push(`${file}: alert ${rule.alert} is also defined in ${other}`);
+        }
+        alertFiles.set(rule.alert, file);
+        alerts.set(rule.alert, set);
+      }
+      expressions.push({ file, where, expr: rule.expr, set });
+      for (const name of unscopedSelectors(rule.expr, exportedBy(set.job), [set.job])) {
+        problems.push(
+          `${file}: ${where} reads "${name}" without job="${set.job}": it would also read, and alert on, another API's series`,
+        );
+      }
     }
   }
 
   // Every alert has a unit test that makes it fire.
-  const testFiles = filesIn(join(prometheus, 'tests'), /\.ya?ml$/);
-  const tested = testedAlerts(testFiles.map(readYaml));
-  for (const alert of alerts) {
+  const testFiles = owned(join(prometheus, 'tests'), /\.ya?ml$/);
+  const tested = testedAlerts(testFiles.map(({ path }) => readYaml(path)));
+  for (const alert of alerts.keys()) {
     if (!tested.has(alert)) {
       problems.push(
         `alert ${alert}: no unit test in observability/prometheus/tests expects it to fire`,
@@ -564,33 +860,38 @@ export function checkRepository(root = ROOT) {
     }
   }
 
-  // Metric names: exported by the API, or written by a recording rule.
-  const catalog = JSON.parse(readFileSync(join(root, 'observability', 'api-metrics.json'), 'utf8'));
-  const known = new Set([
-    ...BUILTIN_SERIES,
-    ...recorded,
-    ...Object.entries(catalog.metrics).flatMap(([name, metric]) =>
-      seriesNames(name, /** @type {{ type: string }} */ (metric)),
-    ),
-  ]);
-  for (const { file, where, expr } of expressions) {
+  // Metric names: exported by the set's job, or written by a recording rule.
+  for (const { file, where, expr, set } of expressions) {
     for (const name of metricNames(expr)) {
-      if (!known.has(name)) {
-        problems.push(
-          `${file}: ${where} reads "${name}", which the API does not export (observability/api-metrics.json) and no recording rule writes`,
-        );
+      if (BUILTIN_SERIES.has(name) || recorded.has(name) || exportedBy(set.job).has(name)) {
+        continue;
       }
+      const catalogs = (catalogsOf.get(set.job) ?? []).join(', ');
+      problems.push(
+        `${file}: ${where} reads "${name}", which the job "${set.job}" does not export (${catalogs}) and no recording rule writes`,
+      );
     }
   }
 
+  // Relative to observability/prometheus, where promtool runs.
+  const fromPrometheus = (/** @type {{ path: string }} */ { path }) =>
+    relative(prometheus, path).replaceAll('\\', '/');
   return {
     problems,
-    summary: `${uids.size} dashboards, ${alerts.size} alerts, ${recorded.size} recorded series, ${expressions.length} expressions reading known metrics`,
+    summary: `${sets.map((set) => set.name).join(', ')}: ${uids.size} dashboards, ${alerts.size} alerts, ${recorded.size} recorded series, ${expressions.length} expressions reading known metrics of their job`,
     dashboardExpressions,
-    // Relative to observability/prometheus, where promtool runs.
-    ruleFiles: ruleFiles.map((path) => relative(prometheus, path).replaceAll('\\', '/')),
-    testFiles: testFiles.map((path) => relative(prometheus, path).replaceAll('\\', '/')),
+    ruleFiles: ruleFiles.map(fromPrometheus),
+    testFiles: testFiles.map(fromPrometheus),
   };
+}
+
+/**
+ * Whether an expression selects `job` with an exact matcher.
+ * @param {string} expr
+ * @param {string} job
+ */
+function hasJobMatcher(expr, job) {
+  return [...expr.matchAll(/\bjob\s*=\s*"([^"]*)"/g)].some(([, value]) => value === job);
 }
 
 function check() {
@@ -625,18 +926,19 @@ function check() {
 
 const isCli = import.meta.url === pathToFileURL(process.argv[1] ?? '').href;
 if (isCli) {
-  const update = process.argv.indexOf('--update-catalog');
-  if (update !== -1) {
-    const url = process.argv[update + 1];
-    const jobFlag = process.argv.indexOf('--job');
-    const job = jobFlag === -1 ? 'api' : (process.argv[jobFlag + 1] ?? 'api');
+  const flag = (/** @type {string} */ name) => {
+    const index = process.argv.indexOf(name);
+    return index === -1 ? undefined : process.argv[index + 1];
+  };
+  if (process.argv.includes('--update-catalog')) {
+    const url = flag('--update-catalog');
     if (!url) {
       console.error(
-        'Usage: node scripts/check-observability.mjs --update-catalog <prometheus URL> [--job api]',
+        'Usage: node scripts/check-observability.mjs --update-catalog <prometheus URL> [--app api] [--job <job>]',
       );
       process.exit(2);
     }
-    await updateCatalog(url, job);
+    await updateCatalog(url, flag('--app') ?? 'api', flag('--job'));
   } else {
     process.exit(check());
   }

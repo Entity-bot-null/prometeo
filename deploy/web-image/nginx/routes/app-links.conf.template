@@ -1,0 +1,22 @@
+# The files that let the phones open this site's /app/* links in the mobile
+# app (apps/mobile). Staged by stage.sh when apps/mobile exists.
+#
+# Written when the container starts from the app's identity
+# (19-app-links.sh): Apple's and Google's servers fetch them to verify the
+# app's claim on this domain. JSON, never a redirect (both refuse one),
+# cached briefly, so a corrected identity is picked up within minutes.
+# Without that identity the file is missing: 404. Anything else under
+# /.well-known/ answers 404 (default.conf.template).
+location = /.well-known/apple-app-site-association {
+    include /etc/nginx/snippets/security-headers.conf;
+    add_header Cache-Control "public, max-age=300";
+    default_type application/json;
+    alias /tmp/app-links/apple-app-site-association;
+}
+
+location = /.well-known/assetlinks.json {
+    include /etc/nginx/snippets/security-headers.conf;
+    add_header Cache-Control "public, max-age=300";
+    default_type application/json;
+    alias /tmp/app-links/assetlinks.json;
+}

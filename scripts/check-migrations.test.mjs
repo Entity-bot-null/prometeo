@@ -9,13 +9,17 @@ import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
+  APIS,
   checkMigrations,
   checkStaged,
+  checkStagedByFolder,
   contractSteps,
   domainsOf,
+  migrationDirs,
   splitStatements,
   TIGHTENING_FROM,
 } from './check-migrations.mjs';
+import { hasApp } from './lib/workspace.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
@@ -741,11 +745,15 @@ DROP TABLE "drafts";
 });
 
 describe('checkMigrations', () => {
-  test('passes this repository', () => {
-    const { problems, acknowledged } = checkMigrations(
-      join(ROOT, 'apps', 'api', 'prisma', 'migrations'),
-    );
-    assert.deepEqual(problems, []);
+  test('passes this repository: the migrations of each API present', () => {
+    for (const [app, dir] of migrationDirs()) {
+      const { problems } = checkMigrations(dir, `apps/${app}/prisma/migrations/`);
+      assert.deepEqual(problems, [], app);
+    }
+  });
+
+  test('the product API has no contract step at all yet', { skip: !hasApp('api') }, () => {
+    const { acknowledged } = checkMigrations(join(ROOT, 'apps', 'api', 'prisma', 'migrations'));
     assert.deepEqual(acknowledged, []);
   });
 
@@ -837,6 +845,54 @@ describe('checkMigrations', () => {
       assert.match(problems[0] ?? '', /:2: adds a unique index to an existing table/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('migrationDirs', () => {
+  test('the migrations folder of each API present, none of an absent one', () => {
+    const root = mkdtempSync(join(tmpdir(), 'migration-dirs-'));
+    try {
+      mkdirSync(join(root, 'apps', 'audit-api'), { recursive: true });
+      writeFileSync(join(root, 'apps', 'audit-api', 'package.json'), '{}');
+      mkdirSync(join(root, 'apps', 'web'), { recursive: true });
+      writeFileSync(join(root, 'apps', 'web', 'package.json'), '{}');
+      const rootUrl = new URL(`file://${root}/`);
+      assert.deepEqual(
+        [...migrationDirs(rootUrl)],
+        [['audit-api', join(root, 'apps', 'audit-api', 'prisma', 'migrations') + '/']],
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test('covers both APIs of the monorepo', () => {
+    assert.deepEqual(APIS, ['api', 'audit-api']);
+  });
+});
+
+describe('checkStagedByFolder', () => {
+  test('reports the staged migrations of both APIs, each read in its own folder', () => {
+    const root = mkdtempSync(join(tmpdir(), 'staged-folders-'));
+    try {
+      const first = join(root, 'api', 'migrations');
+      const second = join(root, 'audit-api', 'migrations');
+      for (const dir of [first, second]) mkdirSync(dir, { recursive: true });
+      const drop = '-- AlterTable\nALTER TABLE "users" DROP COLUMN "name";\n';
+      for (const dir of [first, second]) {
+        mkdirSync(join(dir, '20261101000000_drop'));
+        writeFileSync(join(dir, '20261101000000_drop', 'migration.sql'), drop);
+      }
+      const { problems } = checkStagedByFolder([
+        join(first, '20261101000000_drop', 'migration.sql'),
+        join(second, '20261101000000_drop', 'migration.sql'),
+      ]);
+      assert.equal(problems.length, 2);
+      assert.ok(problems.some((problem) => problem.includes(join('api', 'migrations'))));
+      assert.ok(problems.some((problem) => problem.includes(join('audit-api', 'migrations'))));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
 });

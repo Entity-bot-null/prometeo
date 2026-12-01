@@ -1,34 +1,60 @@
-// Performance budget of the web pages (docs/testing.md#performance-budget):
-// fails when the files of the landing's build (the bundler's and those copied
-// from public/) outgrow its performance-budget.json, or when a page or a
-// stylesheet of it carries what the web server's Content-Security-Policy
-// refuses. Sizes are gzip, what browsers actually download, in kB of 1000
-// bytes like Vite reports. Run after `pnpm build`; part of `pnpm perf:check`
-// (with the mobile bundle's own check, apps/mobile/scripts/check-bundle-size.mjs),
-// `pnpm verify` and CI.
+// Performance budget of the web bundles (docs/testing.md#performance-budget):
+// fails when the files of a web build (the bundler's and those copied from
+// public/) outgrow its performance-budget.json, or when a stylesheet of it,
+// or a page of the landing, carries what its web server's
+// Content-Security-Policy refuses. Each web app present is checked (APPS:
+// the web app, the Audit Hub panel, the landing, whichever the profile kept).
+// Sizes are gzip, what browsers actually download, in kB of 1000 bytes like
+// Vite reports. Run after `pnpm build`; part of `pnpm perf:check` (with the
+// mobile bundle's own check, the mobile app's perf:check), `pnpm verify` and CI.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { parse } from 'parse5';
+import { hasApp } from './lib/workspace.mjs';
 
 /** @typedef {import('parse5').DefaultTreeAdapterMap['parentNode']} ParentNode */
+
+/**
+ * A path in an app's folder (apps/<name>/...).
+ * @param {string} name
+ * @param {string} path
+ */
+function inApp(name, path) {
+  return new URL(`../apps/${name}/${path}`, import.meta.url);
+}
 
 /**
  * Each web app with a budget: its build folder (every file in it is measured
  * and read: builtFiles), the folder of hashed assets inside it, where an
  * index.html loads its initial scripts from, that folder's URL path on the
- * site and its budget file.
+ * site (the web app is served under /app/) and its budget file.
  * `pages`: every HTML page of the build is checked against the CSP too.
- * @type {{ name: string; dist: URL; assets: string; assetsPath: string; budget: URL; pages?: boolean }[]}
+ * @typedef {{ name: string; dist: URL; assets: string; assetsPath: string; budget: URL; pages?: boolean }} WebApp
+ * @type {WebApp[]}
  */
-const APPS = [
+export const APPS = [
+  {
+    name: 'web',
+    dist: inApp('web', 'dist/'),
+    assets: 'assets/',
+    assetsPath: '/app/assets/',
+    budget: inApp('web', 'performance-budget.json'),
+  },
+  {
+    name: 'audit-panel',
+    dist: inApp('audit-panel', 'dist/'),
+    assets: 'assets/',
+    assetsPath: '/assets/',
+    budget: inApp('audit-panel', 'performance-budget.json'),
+  },
   {
     name: 'landing',
-    dist: new URL('../apps/landing/dist/', import.meta.url),
+    dist: inApp('landing', 'dist/'),
     assets: '_astro/',
     assetsPath: '/_astro/',
-    budget: new URL('../apps/landing/performance-budget.json', import.meta.url),
+    budget: inApp('landing', 'performance-budget.json'),
     pages: true,
   },
 ];
@@ -99,7 +125,7 @@ export function elementsOf(html, { scripting = false } = {}) {
 
 /**
  * What a page carries that the web server's Content-Security-Policy
- * (apps/landing/nginx/security-headers.conf: default-src 'self', no
+ * (deploy/web-image/nginx/security-headers.conf: default-src 'self', no
  * 'unsafe-inline' (no script at all: script-src 'none'), object-src 'none',
  * base-uri and form-action 'self', images from data: URLs aside) refuses: an inline script or event handler, a
  * `<style>` element or a style attribute, a javascript: URL, an object or an
@@ -503,7 +529,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   let failed = false;
   let over = false;
   let refused = false;
-  for (const app of APPS) {
+  const present = APPS.filter((app) => hasApp(app.name));
+  if (present.length === 0) console.log('No web app in this project: nothing to measure.');
+  for (const app of present) {
     const assets = new URL(app.assets, app.dist);
     console.log(`${app.name}:`);
     if (!existsSync(assets)) {

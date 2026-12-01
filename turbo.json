@@ -4,19 +4,23 @@
   "envMode": "loose",
   "globalDependencies": ["tsconfig.base.json", ".nvmrc", "pnpm-workspace.yaml"],
   "tasks": {
+    "transit": {
+      "dependsOn": ["^transit"]
+    },
     "generate": {
-      "outputs": []
+      "outputs": ["src/prisma/generated/**", "expo-env.d.ts", ".expo/types/**"]
     },
     "build": {
       "dependsOn": ["^build", "generate"],
+      "env": ["EXPO_PUBLIC_*", "APP_VARIANT", "PUBLIC_URL"],
       "outputs": ["dist/**"]
     },
     "typecheck": {
-      "dependsOn": ["^build", "generate"],
+      "dependsOn": ["^build", "generate", "transit"],
       "outputs": []
     },
     "lint": {
-      "dependsOn": ["^build", "generate"],
+      "dependsOn": ["^build", "generate", "transit"],
       "outputs": []
     },
     "lint:fix": {
@@ -24,11 +28,11 @@
       "cache": false
     },
     "test": {
-      "dependsOn": ["^build", "generate"],
+      "dependsOn": ["^build", "generate", "transit"],
       "outputs": []
     },
     "test:coverage": {
-      "dependsOn": ["^build", "generate"],
+      "dependsOn": ["^build", "generate", "transit"],
       "outputs": ["coverage/**"]
     },
     "test:integration": {
@@ -40,6 +44,7 @@
       "outputs": []
     },
     "dev": {
+      "dependsOn": ["^build", "generate"],
       "cache": false,
       "persistent": true
     }

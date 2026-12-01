@@ -3,6 +3,11 @@
     "dbaeumer.vscode-eslint",
     "esbenp.prettier-vscode",
     "editorconfig.editorconfig",
-    "expo.vscode-expo-tools"
+    "expo.vscode-expo-tools",
+    "vitest.explorer",
+    "ms-playwright.playwright",
+    "prisma.prisma",
+    "astro-build.astro-vscode",
+    "bradlc.vscode-tailwindcss"
   ]
 }

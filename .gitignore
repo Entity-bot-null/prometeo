@@ -15,10 +15,12 @@ dist/
 expo-env.d.ts
 
 # Generated native projects (Continuous Native Generation: `pnpm prebuild`).
-# Native configuration lives in apps/mobile/app.config.ts and config plugins.
+# Native configuration lives in the app's app.config.ts and config plugins.
 # The root ones are what a checkout from before the workspace generated.
+# prometeo:begin mobile
 apps/mobile/ios/
 apps/mobile/android/
+# prometeo:end mobile
 /ios
 /android
 .kotlin/
@@ -40,7 +42,9 @@ GoogleService-Info.plist
 
 # Tests and reports
 coverage/
+# prometeo:begin mobile
 apps/mobile/.maestro/results/
+# prometeo:end mobile
 e2e-results/
 
 # Environment: only the examples are committed
@@ -95,10 +99,11 @@ Thumbs.db
 # TypeScript
 *.tsbuildinfo
 
-# Playwright (pnpm test:e2e): reports and the traces of failed tests.
-/playwright-report/
-/test-results/
-/blob-report/
+# Playwright (pnpm test:e2e, pnpm test:e2e:audit): reports and the traces of
+# failed tests, wherever a suite writes them.
+playwright-report/
+test-results/
+blob-report/
 
 # Turborepo: local task cache and logs.
 .turbo/

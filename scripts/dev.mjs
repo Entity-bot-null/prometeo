@@ -1,29 +1,87 @@
-// `pnpm dev`, once the services are up: the dev servers of DEV_PACKAGES (pnpm
-// --parallel, their output passed through as it comes), then the box of
-// scripts/dev-banner.mjs under their logs, each time the API has started or
-// restarted after a change and answers. The addresses stay at the bottom of
-// the terminal instead of scrolling away with the start-up logs. The mobile
-// app runs apart (`pnpm start`): Metro is interactive.
+// `pnpm dev`: the services the APIs need (PostgreSQL, Redis and Mailpit, with
+// Docker Compose), then the dev servers of this project's apps (pnpm
+// --parallel, their output passed through as it comes): the product API
+// (3070), Audit Hub's API (3071), the web app (5170), the Audit Hub panel
+// (5171) and the site (4370), whichever the project has
+// (scripts/lib/workspace.mjs). Then the box of scripts/dev-banner.mjs under
+// their logs, each time an API has started or restarted after a change and
+// the servers answer: the addresses stay at the bottom of the terminal
+// instead of scrolling away with the start-up logs. The mobile app runs apart
+// (`pnpm start`): Metro is interactive.
 //
-//   node scripts/dev.mjs
-import { spawn } from 'node:child_process';
-import { realpathSync } from 'node:fs';
+//   node scripts/dev.mjs [--only <app>[,<app>...]] [--no-services]
+//   node scripts/dev.mjs --services-only        (pnpm services:up)
+//
+// --only starts those apps' servers only (and the services only when one of
+// them is an API); --no-services skips Compose (the services run elsewhere);
+// --services-only starts the services the APIs present need, and returns.
+import { spawn, spawnSync } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
-import { stripVTControlCharacters } from 'node:util';
+import { parseArgs, stripVTControlCharacters } from 'node:util';
 import { currentBanner, currentSettings } from './dev-banner.mjs';
+import { pnpmCommand, resolvedExecPath } from './lib/pnpm.mjs';
+import { appHasScript, ROOT_PATH } from './lib/workspace.mjs';
+
+export { pnpmCommand, resolvedExecPath };
 
 // NestApplication's last start-up line, logged once app.listen has returned
-// (apps/api/src/server.ts): the API answers from then on.
+// (each API's src/server.ts): the API answers from then on.
 const API_READY = /Nest application successfully started/;
 
-/** The workspace packages whose `dev` script `pnpm dev` runs. */
-export const DEV_PACKAGES = ['api', 'landing'];
+/** The apps `pnpm dev` can start, in this order: their `dev` scripts. */
+export const DEV_SERVERS = ['api', 'audit-api', 'web', 'audit-panel', 'landing'];
+
+/** The APIs among them, and the Compose services they need. */
+export const API_SERVICES = /** @type {Record<string, string[]>} */ ({
+  api: ['db', 'redis', 'mailpit'],
+  // Redis is optional for Audit Hub: its .env names one to use it.
+  'audit-api': ['db', 'mailpit'],
+});
+
+/**
+ * What to start: the dev servers present (an app with a `dev` script), or
+ * those of `only`, and the Compose services the APIs among them need.
+ * @param {{ only?: string[]; present: string[] }} options
+ *   `present`: the apps that exist and have a dev script
+ * @returns {{ servers: string[]; services: string[] }}
+ */
+export function devPlan({ only, present }) {
+  if (only !== undefined) {
+    const unknown = only.filter((name) => !DEV_SERVERS.includes(name));
+    if (unknown.length > 0) {
+      throw new Error(
+        `--only: no dev server named ${unknown.join(', ')} (one of ${DEV_SERVERS.join(', ')}).`,
+      );
+    }
+    const missing = only.filter((name) => !present.includes(name));
+    if (missing.length > 0) {
+      throw new Error(`--only: this project has no ${missing.join(', ')} (apps/).`);
+    }
+  }
+  const servers = DEV_SERVERS.filter(
+    (name) => present.includes(name) && (only === undefined || only.includes(name)),
+  );
+  const services = [...new Set(servers.flatMap((name) => API_SERVICES[name] ?? []))];
+  return { servers, services };
+}
+
+/**
+ * The names `--only` lists, comma-separated, repeated, or both.
+ * @param {string[] | undefined} values
+ */
+export function parseOnly(values) {
+  if (values === undefined) return undefined;
+  return values
+    .flatMap((value) => value.split(','))
+    .map((name) => name.trim())
+    .filter((name) => name.length > 0);
+}
 
 /**
  * A consumer of the servers' output that calls `onReady` for every line that
- * says the API has started. Output comes in chunks that can split a line, and
- * with colors and pnpm's "apps/api dev:" prefix.
+ * says an API has started. Output comes in chunks that can split a line, and
+ * with colors and pnpm's "apps/<name> dev:" prefix.
  * @param {() => void} onReady
  */
 export function apiReadyWatcher(onReady) {
@@ -35,35 +93,6 @@ export function apiReadyWatcher(onReady) {
       if (API_READY.test(stripVTControlCharacters(line))) onReady();
     }
   };
-}
-
-/**
- * How to start pnpm without a shell: the pnpm that runs `pnpm dev`, which it
- * names in npm_execpath. A JavaScript entry point runs with this Node.js (no
- * .cmd shim, so Windows works too); a native binary runs as it is. Without
- * npm_execpath (this script started by hand), `pnpm` from the PATH.
- * @param {string | undefined} execPath npm_execpath, resolved
- * @param {string[]} args
- * @returns {[command: string, args: string[]]}
- */
-export function pnpmCommand(execPath, args) {
-  if (!execPath) return ['pnpm', args];
-  return /\.[cm]?js$/.test(execPath) ? [process.execPath, [execPath, ...args]] : [execPath, args];
-}
-
-/**
- * npm_execpath with its symbolic links resolved (a pnpm installed by npm is a
- * link to its pnpm.mjs); as given when it cannot be resolved, so a stale value
- * still reaches pnpmCommand instead of crashing here.
- * @param {string | undefined} value
- */
-export function resolvedExecPath(value) {
-  if (!value) return undefined;
-  try {
-    return realpathSync(value);
-  } catch {
-    return value;
-  }
 }
 
 /**
@@ -87,7 +116,7 @@ export async function answers(url, signal, timeoutMs = 30_000) {
 }
 
 /**
- * What the API's readiness probe says about email (ok, degraded, disabled);
+ * What an API's readiness probe says about email (ok, degraded, disabled);
  * undefined when it cannot tell (the box is printed without it).
  * @param {string} apiUrl the API's base URL, .../api
  * @param {AbortSignal} signal
@@ -108,15 +137,57 @@ export async function readMailStatus(apiUrl, signal) {
 
 const isCli = import.meta.url === pathToFileURL(process.argv[1] ?? '').href;
 if (isCli) {
+  const { values } = parseArgs({
+    options: {
+      only: { type: 'string', multiple: true },
+      'no-services': { type: 'boolean', default: false },
+      'services-only': { type: 'boolean', default: false },
+    },
+  });
+  /** @type {{ servers: string[]; services: string[] }} */
+  let plan;
+  try {
+    plan = devPlan({
+      only: parseOnly(values.only),
+      present: DEV_SERVERS.filter((name) => appHasScript(name, 'dev')),
+    });
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(2);
+  }
+  if (plan.servers.length === 0 && !values['services-only']) {
+    console.error('No dev server to start: this project has none of the apps `pnpm dev` runs.');
+    process.exit(1);
+  }
+
+  if (plan.services.length > 0 && !values['no-services']) {
+    // As `pnpm services:up`: wait until each one reports healthy.
+    const compose = spawnSync('docker', ['compose', 'up', '--detach', '--wait', ...plan.services], {
+      cwd: ROOT_PATH,
+      stdio: 'inherit',
+    });
+    if (compose.status !== 0) {
+      console.error(
+        `Could not start ${plan.services.join(', ')} with Docker Compose: is Docker running? (--no-services skips them.)`,
+      );
+      process.exit(compose.status ?? 1);
+    }
+  }
+  if (values['services-only']) {
+    if (plan.services.length === 0) console.log('No API in this project: no service to start.');
+    process.exit(0);
+  }
+
   // Piped, the servers would drop their colors: keep them when this output
   // is a terminal, as it would be without this script.
   const colors = process.stdout.isTTY && !process.env.NO_COLOR ? { FORCE_COLOR: '1' } : {};
   const [command, args] = pnpmCommand(resolvedExecPath(process.env.npm_execpath), [
     '--parallel',
-    ...DEV_PACKAGES.flatMap((name) => ['--filter', name]),
+    ...plan.servers.flatMap((name) => ['--filter', name]),
     'dev',
   ]);
   const servers = spawn(command, args, {
+    cwd: ROOT_PATH,
     stdio: ['inherit', 'pipe', 'pipe'],
     env: { ...process.env, ...colors },
   });
@@ -125,20 +196,32 @@ if (isCli) {
     process.exitCode = 1;
   });
 
-  // Aborted once the servers have exited: a pending wait for the API ends at
-  // once (it would keep this script alive) and prints nothing.
+  // Aborted once the servers have exited: a pending wait ends at once (it
+  // would keep this script alive) and prints nothing.
   const stopped = new AbortController();
 
-  // One box at a time, after the API and the site answer (at most 30 s each:
-  // a server that does not start still gets the box, under its error).
+  // One box at a time, after the APIs and the web servers answer (at most
+  // 30 s each, all at once: a server that does not start still gets the box,
+  // under its error).
   let shown = Promise.resolve();
   const showBanner = () => {
     shown = shown.then(async () => {
-      const settings = currentSettings();
-      await answers(`${settings.api}/health/live`, stopped.signal);
-      await answers(settings.site, stopped.signal);
-      const mailStatus = await readMailStatus(settings.api, stopped.signal);
-      if (!stopped.signal.aborted) process.stdout.write(`\n${currentBanner(mailStatus)}\n\n`);
+      const settings = currentSettings({ apps: plan.servers });
+      await Promise.all([
+        ...settings.apis.map((api) => answers(`${api.url}/health/live`, stopped.signal)),
+        ...settings.servers.map((url) => answers(url, stopped.signal)),
+      ]);
+      /** @type {Partial<Record<import('./dev-banner.mjs').ApiName, import('./dev-banner.mjs').MailStatus>>} */
+      const mailStatus = {};
+      for (const api of settings.apis) {
+        const status = await readMailStatus(api.url, stopped.signal);
+        if (status !== undefined) mailStatus[api.name] = status;
+      }
+      if (!stopped.signal.aborted) {
+        // The mobile app's row goes with the product API, though Metro runs apart.
+        const apps = appHasScript('mobile', 'start') ? [...plan.servers, 'mobile'] : plan.servers;
+        process.stdout.write(`\n${currentBanner({ apps, mailStatus })}\n\n`);
+      }
     });
   };
   const watch = apiReadyWatcher(showBanner);
@@ -149,6 +232,8 @@ if (isCli) {
   servers.stderr.setEncoding('utf8').on('data', (/** @type {string} */ chunk) => {
     process.stderr.write(chunk);
   });
+  // Without an API, no start-up line will come: the box once the servers answer.
+  if (!plan.servers.some((name) => name in API_SERVICES)) showBanner();
 
   // Ctrl+C reaches the servers directly (same process group): this script
   // waits for them to stop and exits with their status.

@@ -5,7 +5,7 @@ const APP = '0190b6a1-0000-7000-8000-00000000000a';
 const EVENT = '0190b6a1-0000-7000-8000-0000000000e1';
 
 // Values from the audit log reach an href only when they match the contract's
-// patterns, each part encoded (docs/adr/0014).
+// patterns, each part encoded (docs/audit/adr/0014).
 describe('links', () => {
   it('recognizes a UUID in either case, and nothing else', () => {
     expect(isUuid(APP)).toBe(true);

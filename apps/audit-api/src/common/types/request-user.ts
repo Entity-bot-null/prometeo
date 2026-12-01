@@ -5,7 +5,7 @@ export const ROLES = ['member', 'viewer', 'auditor', 'admin'] as const;
 export type Role = (typeof ROLES)[number];
 
 /**
- * The roles that may sign in to Audit Hub's panel (docs/security.md#who-may-sign-in):
+ * The roles that may sign in to Audit Hub's panel (docs/audit/security.md#who-may-sign-in):
  * administrators, and auditors and viewers with an application assigned. A
  * member keeps an account that cannot sign in.
  */

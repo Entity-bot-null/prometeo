@@ -1,7 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
-import { canonicalJson } from 'audit-contract';
+import { canonicalJson } from '@prometeo/audit-contract';
 
-// The arithmetic of integrity seals (docs/adr/0008): pure functions, shared by
+// The arithmetic of integrity seals (docs/audit/adr/0008): pure functions, shared by
 // the sealer, the verifier and the offline export. A seal covers one stream
 // (application, category) and one time window; its leaves are the window's
 // events in (recorded_at, id) order, each as its 16-byte id and its 32-byte

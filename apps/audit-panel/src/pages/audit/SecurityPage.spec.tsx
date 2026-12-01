@@ -276,7 +276,7 @@ describe('SecurityPage', () => {
     expect(screen.queryByText('Countries', { selector: 'strong' })).not.toBeInTheDocument();
     expect(
       screen.getByText(
-        'Countries need the IP geolocation files (docs/deploy-vps.md#ip-geolocation).',
+        'Countries need the IP geolocation files (docs/audit/operations.md#ip-geolocation).',
       ),
     ).toBeInTheDocument();
     expect(chart('When failed sign-ins happen').getByText('No activity.')).toBeInTheDocument();

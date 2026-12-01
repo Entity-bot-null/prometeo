@@ -37,7 +37,7 @@ import type { AuditEventDraft } from './contract/index.js';
 import type { AuditTx } from './host.js';
 
 // The connector's ports, implemented with this project's services
-// (docs/adr/0009): Prisma for its tables, LockService so one instance
+// (docs/audit/adr/0009): Prisma for its tables, LockService so one instance
 // forwards at a time, createExternalHttpClient for Audit Hub, and what the
 // project does when Audit Hub asks. Created by `pnpm connector add` and never
 // overwritten by an update: it is this project's code.
@@ -344,7 +344,7 @@ const ExpoTickets = z.object({
 });
 
 /**
- * "Was it you?" through Expo's push service (docs/adr/0013), with the
+ * "Was it you?" through Expo's push service (docs/audit/adr/0013), with the
  * project's HTTP client: high priority on Android's `security` channel,
  * carrying only the screen it opens. Tokens Expo reports as no longer
  * registered (`DeviceNotRegistered`) are answered, to be forgotten.

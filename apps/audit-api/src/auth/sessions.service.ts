@@ -103,7 +103,7 @@ export class SessionsService implements OnModuleInit, OnModuleDestroy {
   // with the old password can never outlive the revocation; nor for a
   // disabled account, refused like a wrong password; nor, 403, for one that
   // may not use the panel (panel-access.ts). `mfaVerifiedAt`:
-  // when the second factor was checked (docs/adr/0012); every refresh of the
+  // when the second factor was checked (docs/audit/adr/0012); every refresh of the
   // family carries it on, and a family without it cannot be refreshed.
   async create(
     userId: string,

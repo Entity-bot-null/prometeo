@@ -33,9 +33,9 @@ import { RetentionService } from './retention.service.js';
 
 const ClassParam = z.enum(RETENTION_CLASS_VALUES);
 
-// Retention and legal holds, administrators only (docs/adr/0007). There is
+// Retention and legal holds, administrators only (docs/audit/adr/0007). There is
 // no route that deletes an audit record: retention does, inside the database.
-// Every change needs a recent step-up and is recorded (docs/adr/0012).
+// Every change needs a recent step-up and is recorded (docs/audit/adr/0012).
 @ApiTags('retention')
 @Controller()
 @Auth('admin')

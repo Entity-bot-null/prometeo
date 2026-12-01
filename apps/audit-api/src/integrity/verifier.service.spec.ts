@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import type { ActionSpec } from 'audit-contract';
+import type { ActionSpec } from '@prometeo/audit-contract';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   buildRows,

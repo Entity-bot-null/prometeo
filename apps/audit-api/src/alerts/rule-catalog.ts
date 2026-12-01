@@ -14,11 +14,11 @@ import {
   TOKEN_REUSE_ACCOUNTS,
 } from '../rules/rules.constants.js';
 
-// The detection rules (docs/security.md#detection-rules): what each detects,
+// The detection rules (docs/audit/security.md#detection-rules): what each detects,
 // in words that claim no more than it does, its severity, how its detections
 // group into one alert, and the parameters an administrator may tune within
 // bounds (detection_rule_settings). The rules themselves live in
-// apps/api/src/rules; they read their parameters through RuleSettingsService.
+// apps/audit-api/src/rules; they read their parameters through RuleSettingsService.
 
 /** A tunable parameter: a whole number within bounds. */
 export interface RuleParam {

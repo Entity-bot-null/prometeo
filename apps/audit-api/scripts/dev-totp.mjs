@@ -1,5 +1,5 @@
 // Development only: the current code of the second factor the seed gives the
-// development accounts (apps/api/src/seed/seed.ts), for signing in without an
+// development accounts (apps/audit-api/src/seed/seed.ts), for signing in without an
 // authenticator app. Another key as the argument: its code instead.
 //   pnpm dev:totp [<base32 key>]
 import { Secret, TOTP } from 'otpauth';

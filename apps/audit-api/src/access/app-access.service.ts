@@ -6,7 +6,7 @@ import type { VisibleAppsResponse } from './dto/access.schemas.js';
 /** The applications a caller may see: every one, or a list (possibly empty). */
 export type VisibleApps = 'all' | readonly string[];
 
-// Which connected applications a person may see (docs/security.md#authorization):
+// Which connected applications a person may see (docs/audit/security.md#authorization):
 // an admin every one; an auditor or a viewer the ones assigned to them
 // (user_app_assignments); a member none. Services apply it next to their
 // queries, and answer a record of an application the caller may not see

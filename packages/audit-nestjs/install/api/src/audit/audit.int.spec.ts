@@ -298,7 +298,7 @@ describe('Audit Hub connector (integration)', () => {
     const session = await signIn(t.server, 'ana@example.com');
     await request(t.server)
       .post('/api/auth/logout')
-      .set('Cookie', session.refreshCookie)
+      .send({ refreshToken: session.refreshToken })
       .expect(204);
     await forwarder.tick();
 
@@ -427,7 +427,7 @@ describe('Audit Hub connector (integration)', () => {
 
     await request(t.server)
       .post('/api/auth/refresh')
-      .set('Cookie', session.refreshCookie)
+      .send({ refreshToken: session.refreshToken })
       .expect(401);
     await forwarder.tick();
     expect(
@@ -454,7 +454,7 @@ describe('Audit Hub connector (integration)', () => {
 
     await request(t.server)
       .post('/api/auth/refresh')
-      .set('Cookie', session.refreshCookie)
+      .send({ refreshToken: session.refreshToken })
       .expect(401);
     const account = await t.prisma.user.findUniqueOrThrow({ where: { id: user.id } });
     expect(account.securityVersion).toBe(1);

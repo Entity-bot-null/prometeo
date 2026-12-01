@@ -1,7 +1,7 @@
 import { type ReactNode, useId } from 'react';
 import { formatNumber } from './format';
 
-// The admin pages' charts (docs/adr/0014): a few SVG components, no library.
+// The admin pages' charts (docs/audit/adr/0014): a few SVG components, no library.
 // Shapes are drawn with SVG attributes and colored by CSS classes (index.css),
 // never inline styles, so the CSP stays as it is. Every chart has a title, a
 // description and its numbers as a table: a chart is never the only way to

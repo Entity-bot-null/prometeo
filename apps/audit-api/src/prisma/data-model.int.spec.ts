@@ -5,7 +5,7 @@ import { PrismaService } from './prisma.service.js';
 
 // The rules of the audit tables that only the database states (CHECK
 // constraints and partial unique indexes in the migrations): every writer,
-// not only this code, is held to them (docs/design/audit-hub/data-model.md).
+// not only this code, is held to them (docs/audit/design/data-model.md).
 describe('Audit Hub data model (integration)', () => {
   const prisma = new PrismaService();
 
@@ -52,7 +52,7 @@ describe('Audit Hub data model (integration)', () => {
   }
 
   // Events are written the way the ingestion writes them: in a transaction
-  // with a transaction_timeout, which the database requires (docs/adr/0008).
+  // with a transaction_timeout, which the database requires (docs/audit/adr/0008).
   function insertEvent(data: ReturnType<typeof event>) {
     return prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SET LOCAL transaction_timeout = '10s'`;

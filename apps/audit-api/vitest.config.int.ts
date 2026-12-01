@@ -12,8 +12,8 @@ export default defineConfig({
   // The contract's source, as in the unit specs (vitest.config.ts).
   resolve: {
     alias: [
-      { find: /^audit-contract\/node$/, replacement: contract('node/index.ts') },
-      { find: /^audit-contract$/, replacement: contract('index.ts') },
+      { find: /^@prometeo\/audit-contract\/node$/, replacement: contract('node/index.ts') },
+      { find: /^@prometeo\/audit-contract$/, replacement: contract('index.ts') },
     ],
   },
   test: {

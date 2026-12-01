@@ -14,7 +14,7 @@ import {
   TOKEN_REUSE_ACCOUNTS,
 } from '../rules/rules.constants.js';
 
-/** Why an alert fired, in words (docs/security.md#detection-rules). */
+/** Why an alert fired, in words (docs/audit/security.md#detection-rules). */
 export interface AlertExplanation {
   /** What its rule looks for, as configured now; null for a rule this version does not know. */
   looksFor: string | null;

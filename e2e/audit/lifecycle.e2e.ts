@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
+import { expect, test } from '../support/fixtures.js';
 import { createAccount } from './support/accounts.js';
-import { expect, test } from './support/fixtures.js';
 import { ADMIN, nextCode, SEED_TOTP_SECRET, signIn, submitPassword } from './support/session.js';
 
 // The ends of things in a real browser: an account that is disabled (signed

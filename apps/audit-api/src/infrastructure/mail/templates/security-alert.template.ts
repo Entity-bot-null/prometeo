@@ -16,7 +16,7 @@ export const SecurityAlertPayloadSchema = z.object({
 });
 
 // Audit Hub: a new security alert, to the administrators and to the auditors
-// assigned to its application (docs/adr/0013), and its escalations. Ids and
+// assigned to its application (docs/audit/adr/0013), and its escalations. Ids and
 // the rule only: the admin pages show the rest to whoever may see it. Checked
 // again when it is sent: a person who lost access to the application gets
 // nothing, and an escalation of an alert acknowledged since is not sent.

@@ -12,7 +12,7 @@ function baseDatabaseUrl(): string {
     if (fromFile !== undefined) return fromFile;
   }
   throw new Error(
-    'DATABASE_URL is not set: copy apps/api/.env.example to apps/api/.env (or set DATABASE_URL).',
+    'DATABASE_URL is not set: copy apps/audit-api/.env.example to apps/audit-api/.env (or set DATABASE_URL).',
   );
 }
 

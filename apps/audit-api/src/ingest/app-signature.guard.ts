@@ -18,8 +18,8 @@ import {
   parseTimestamp,
   SIGNATURE_HEADERS,
   SIGNATURE_WINDOW_SEC,
-} from 'audit-contract';
-import { bodyDigest, safeEqual, verifySignature } from 'audit-contract/node';
+} from '@prometeo/audit-contract';
+import { bodyDigest, safeEqual, verifySignature } from '@prometeo/audit-contract/node';
 import type { Request, Response } from 'express';
 import { clientIp, pathOf } from '../common/logging/request-context.middleware.js';
 import { ConnectedAppsService } from '../connected-apps/connected-apps.service.js';
@@ -47,7 +47,7 @@ function endpointOf(path: string): IngestEndpoint {
   return 'events';
 }
 
-// Machine-to-machine requests from connected applications (docs/adr/0006):
+// Machine-to-machine requests from connected applications (docs/audit/adr/0006):
 // HMAC-SHA256 over the method, path, query, timestamp, nonce, key id and the
 // digest of the body's canonical JSON. Cheap checks first, state last: the
 // nonce is stored only once the signature is valid, so nobody can fill the

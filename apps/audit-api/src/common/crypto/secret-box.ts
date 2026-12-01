@@ -3,7 +3,7 @@ import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } f
 // The secrets Audit Hub must use again later (an application's signing key
 // to verify its requests, a webhook secret to sign deliveries, a
 // pseudonymization key, a second factor) are stored encrypted with AES-256-GCM
-// (docs/adr/0006). Hashing would not do: an HMAC cannot be verified with the
+// (docs/audit/adr/0006). Hashing would not do: an HMAC cannot be verified with the
 // hash of its key.
 //
 // Each ciphertext is bound to a context (the row and column it belongs to) as

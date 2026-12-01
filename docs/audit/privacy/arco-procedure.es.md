@@ -21,7 +21,7 @@ para tramitar las solicitudes (LFPDPPP art. 29): [Nombre del departamento].
 **Audit Hub nunca ve a los solicitantes.** Solo conoce a una persona por el identificador de
 usuario de la aplicación (`:subject` en sus rutas) y solo responde a las solicitudes firmadas de la
 aplicación y a sus propios administradores
-([contract.md](../design/audit-hub/contract.md#query-api-for-applications-audit-hub-signed)). Una
+([contract.md](../design/contract.md#query-api-for-applications-audit-hub-signed)). Una
 solicitud enviada al operador se reenvía al departamento; el operador no la responde.
 
 ## Pasos
@@ -64,9 +64,9 @@ Le corresponde a la aplicación: Audit Hub no puede hacerlo.
 - El acceso se entrega solo después de acreditar la identidad (LFPDPPP art. 31).
 - Después, localice el **identificador de usuario** en la aplicación: es el `:subject` de las rutas
   de Audit Hub
-  ([contract.md](../design/audit-hub/contract.md#query-api-for-applications-audit-hub-signed)). Si
+  ([contract.md](../design/contract.md#query-api-for-applications-audit-hub-signed)). Si
   la persona no tiene cuenta, Audit Hub guarda a lo más un seudónimo con llave del correo que usó
-  ([connection-guide.md](../audit/connection-guide.md#integration-points)); el explorador de Audit
+  ([connection-guide.md](../connection-guide.md#integration-points)); el explorador de Audit
   Hub puede filtrar por un correo o una IP, y una exportación solo conserva ese filtro como
   `(given)` ([security.md](../security.md#audit-hubs-own-log-exports-and-the-query-api)).
 
@@ -101,18 +101,18 @@ art. 15).
    nombre o la etiqueta enmascarada, el teléfono enmascarado, dirección IP, agente de usuario y
    client hints, identificador del dispositivo, lugar y coordenadas, precisas o aproximadas), 100
    por página ([security.md](../security.md#audit-hubs-own-log-exports-and-the-query-api),
-   [contract.md](../design/audit-hub/contract.md#query-api-for-applications-audit-hub-signed)).
+   [contract.md](../design/contract.md#query-api-for-applications-audit-hub-signed)).
    Siga el cursor hasta la última página.
 2. O un administrador o auditor abre la página del usuario en las páginas de administración,
    `/apps/:app/actors/:id`: lo que el usuario hizo y lo que se hizo sobre él
-   ([manual.md](../manual.md#118-audit-hub-the-admin-pages)).
+   ([operations.md](../operations.md#the-admin-pages)).
 3. No use para esto las exportaciones del explorador: no llevan datos personales (ni IP, ni agente
    de usuario, ni client hints, ni etiqueta, ni teléfono)
    ([security.md](../security.md#audit-hubs-own-log-exports-and-the-query-api)).
 4. Agregue lo que la propia aplicación guarda para el conector: eventos aún en cola
    (`audit_outbox`), preguntas "¿Fue usted?" (7 días) y tokens de notificaciones push
-   ([connection-guide.md](../audit/connection-guide.md#webhooks-was-it-you-and-the-accounts-activity),
-   [connection-guide.md](../audit/connection-guide.md#push-notifications)).
+   ([connection-guide.md](../connection-guide.md#webhooks-was-it-you-and-the-accounts-activity),
+   [connection-guide.md](../connection-guide.md#push-notifications)).
 5. Entregue los datos de forma legible, explicando códigos y abreviaturas (Reglamento art. 98), por
    el medio previsto en el aviso (LFPDPPP art. 32). Agregue la atribución "IP Geolocation by
    DB-IP" donde se muestren lugares obtenidos de ella
@@ -129,17 +129,17 @@ El derecho aplica a datos inexactos, incompletos o no actualizados (LFPDPPP art.
   Sigue siendo exacto como registro de ese momento aunque los datos de la persona cambien después.
   Las tablas son de solo inserción y están selladas: modificar un registro le quitaría su valor
   como evidencia, y la verificación diaria lo reportaría
-  ([database.md](../database.md#audit-hubs-audit-tables),
+  ([security.md](../security.md#audit-hubs-audit-tables),
   [security.md](../security.md#audit-log-integrity-retention-and-erasure)).
 - **Los datos de perfil están en la aplicación.** La aplicación rectifica ahí el nombre, el correo,
   el teléfono o cualquier otro dato de perfil. Audit Hub no guarda perfiles: solo identificadores
   seudónimos, el seudónimo con llave del correo y, tal como eran en cada evento, el nombre de la
   persona o su etiqueta enmascarada y el teléfono enmascarado, que se borran a los 90 días; los
   eventos posteriores a la corrección llevan el nombre corregido
-  ([design README](../design/audit-hub/README.md#legal-framework-mexico-plus-the-gdpr)).
+  ([design README](../design/README.md#legal-framework-mexico-plus-the-gdpr)).
 - **Un evento que resulte erróneo** (por ejemplo, atribuido a otra cuenta): la aplicación registra
   un evento nuevo de su propio catálogo que deja constancia de la corrección
-  ([connection-guide.md](../audit/connection-guide.md#your-own-actions)); el original se conserva.
+  ([connection-guide.md](../connection-guide.md#your-own-actions)); el original se conserva.
   **Requiere revisión legal:** si esto cumple el art. 23 de la LFPDPPP y el art. 16 del RGPD.
 - Responda al titular qué se corrigió en la aplicación y por qué la bitácora no se modifica.
 
@@ -158,15 +158,15 @@ tratamiento, según la ley aplicable, y una vez cancelado el dato se avisa al ti
    coincidan con el usuario: impiden el borrado de lo que abarcan hasta que se liberan
    ([security.md](../security.md#audit-log-integrity-retention-and-erasure)); las páginas de
    administración las muestran con los plazos de conservación
-   ([manual.md](../manual.md#118-audit-hub-the-admin-pages)).
+   ([operations.md](../operations.md#the-admin-pages)).
 2. **Ejecute el borrado**, de una de estas formas:
    - la cuenta se elimina en la aplicación: su evento de eliminación (`account.user.deleted`) borra
      los datos personales del usuario en Audit Hub al llegar, aunque Audit Hub no estuviera
      disponible en ese momento ([security.md](../security.md#detection-rules),
-     [contract.md](../design/audit-hub/contract.md#query-api-for-applications-audit-hub-signed));
+     [contract.md](../design/contract.md#query-api-for-applications-audit-hub-signed));
    - la cuenta se conserva: la aplicación llama al `AuditErasureService.erase(userId)` de su
      conector (`POST /api/connector/subjects/:subject/erasure`, firmada)
-     ([connection-guide.md](../audit/connection-guide.md#a-users-data-erasure-and-blocking));
+     ([connection-guide.md](../connection-guide.md#a-users-data-erasure-and-blocking));
    - o un administrador borra desde la página del usuario en las páginas de administración, previa
      reautenticación (`POST /api/connected-apps/:appId/subjects/:subject/erasure`).
 3. **Qué hace.** Borra los datos personales satélite de cada evento en que el usuario es el actor
@@ -181,7 +181,7 @@ tratamiento, según la ley aplicable, y una vez cancelado el dato se avisa al ti
    ([security.md](../security.md#audit-log-integrity-retention-and-erasure)). Cada borrado queda en
    `erasure_runs` y en la bitácora propia de Audit Hub. Anote la ejecución en el registro.
 4. **En la aplicación:** los tokens de notificaciones push se borran con el usuario
-   ([connection-guide.md](../audit/connection-guide.md#push-notifications)). Los eventos que aún
+   ([connection-guide.md](../connection-guide.md#push-notifications)). Los eventos que aún
    estén en la cola de la aplicación (`audit_outbox`) llegan después a Audit Hub, en orden: uno que
    ocurrió antes del borrado pierde sus datos personales cuando las reglas de Audit Hub lo leen, y
    queda bloqueado como el resto. Si la cuenta se conserva, sus eventos nuevos son datos nuevos,
@@ -194,7 +194,7 @@ tratamiento, según la ley aplicable, y una vez cancelado el dato se avisa al ti
 6. **Respaldos:** los datos borrados permanecen en los respaldos hasta que estos expiran:
    [conservación de los respaldos]. Después de una restauración, los borrados solicitados después
    del punto de recuperación se ejecutan de nuevo a partir de este registro
-   ([disaster-recovery.md](../disaster-recovery.md#restore-procedure)).
+   ([disaster-recovery.md](../../disaster-recovery.md#restore-procedure)).
 7. **Avise al titular** el resultado, el periodo de bloqueo y la fecha en que se cancelaron los
    datos (LFPDPPP art. 24).
 
@@ -204,7 +204,7 @@ tratamiento, según la ley aplicable, y una vez cancelado el dato se avisa al ti
   con el usuario (LFPDPPP art. 24); la investigación detrás de este procedimiento no lo
   determinó. [Plazo de prescripción aplicable, por clase de evento.]
 - **Los plazos mínimos** (seguridad 730 días, auditoría 365, acceso 180, sistema 30) son valores
-  por omisión de Audit Hub ([database.md](../database.md#audit-hubs-audit-tables)), no plazos de la
+  por omisión de Audit Hub ([security.md](../security.md#audit-hubs-audit-tables)), no plazos de la
   LFPDPPP. Justifican conservar los eventos seudonimizados después de una cancelación solo en la
   medida en que una ley lo exija (art. 25 fr. II) o exista un impedimento legal (art. 33 fr. IV).
 - **Datos bloqueados.** Durante el bloqueo los datos no pueden ser objeto de tratamiento (LFPDPPP
@@ -236,10 +236,10 @@ cuando el tratamiento es necesario para cumplir una obligación legal del respon
   ([security.md](../security.md#webhooks-and-response-actions),
   [ADR 0013](../adr/0013-deliver-webhooks-and-response-actions-through-an-outbox.md)).
 - **"No fui yo"** cierra las sesiones del usuario porque él lo pidió
-  ([connection-guide.md](../audit/connection-guide.md#webhooks-was-it-you-and-the-accounts-activity)).
+  ([connection-guide.md](../connection-guide.md#webhooks-was-it-you-and-the-accounts-activity)).
 - **Qué puede detenerse:** la ubicación del dispositivo, desactivando su consentimiento en la app,
   o limitarse a la aproximada si la persona la elige en el diálogo de su teléfono
-  ([connection-guide.md](../audit/connection-guide.md#location-optional)); las acciones de respuesta
+  ([connection-guide.md](../connection-guide.md#location-optional)); las acciones de respuesta
   de la aplicación, por instrucción del responsable al operador. La documentación de Audit Hub no
   describe un interruptor que deje de registrar a un usuario; pondere la oposición frente a la
   finalidad de seguridad y la excepción por obligación legal.
@@ -339,13 +339,13 @@ Una fila por solicitud. Conserve el registro durante [conservación del registro
 
 Los administradores, auditores y lectores de Audit Hub dirigen sus solicitudes al operador, que es
 su responsable ([README.es.md](README.es.md#figuras)). Gestionan su contraseña, su correo y su
-segundo factor en su página de Cuenta ([manual.md](../manual.md#118-audit-hub-the-admin-pages)); sus
+segundo factor en su página de Cuenta ([operations.md](../operations.md#the-admin-pages)); sus
 acciones y consultas son eventos de la aplicación propia de Audit Hub, conservados 730 días para la
 rendición de cuentas ([security.md](../security.md#audit-hubs-own-log-exports-and-the-query-api)).
 Un administrador desactiva una cuenta (todas sus sesiones terminan a la vez; se rechaza su inicio
 de sesión) o la quita: se borran el correo, el nombre, la contraseña, el segundo factor, las
 sesiones y las asignaciones, y la cuenta conserva solo su id, que la bitácora propia de Audit Hub
-sigue nombrando ([manual.es.md](../manual.es.md#1110-audit-hub-solicitudes-de-privacidad-sus-cuentas-y-el-fin-de-una-aplicación)). Lo que la persona hizo permanece en esa bitácora,
+sigue nombrando ([operations.md](../operations.md#privacy-requests-accounts-and-the-end-of-an-application)). Lo que la persona hizo permanece en esa bitácora,
 con su propio plazo (sus datos de red y dispositivo vencen antes): es el registro de seguridad de
 la instancia, conservado conforme al art. 25 fr. II o III de la LFPDPPP cuando apliquen.
 **Requiere revisión legal:** ese fundamento y el plazo.

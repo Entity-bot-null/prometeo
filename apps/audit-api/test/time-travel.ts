@@ -2,7 +2,7 @@ import { contentHashOf, type EventRow } from '../src/ingest/event-rows.js';
 import type { Prisma } from '../src/prisma/generated/client.js';
 import type { PrismaService } from '../src/prisma/prisma.service.js';
 
-// The audit log's clock belongs to the database (recorded_at, docs/adr/0008),
+// The audit log's clock belongs to the database (recorded_at, docs/audit/adr/0008),
 // and the jobs that read it wait on purpose: sealing takes windows 2 minutes
 // old, the real-time rules events 20 s old, retention whole periods. The
 // suites move events back in time instead of waiting, as the superuser past

@@ -47,7 +47,7 @@ class NotSpent extends Error {
 
 type Tx = Prisma.TransactionClient;
 
-// Second factors (docs/adr/0012): every account signs in with a TOTP code
+// Second factors (docs/audit/adr/0012): every account signs in with a TOTP code
 // (or a recovery code) after its password, sets one up the first time, and
 // confirms both again (step-up) before a sensitive action. Secrets are
 // AES-256-GCM ciphertexts (AUDIT_SECRETS_KEY); a code works once
@@ -190,7 +190,7 @@ export class MfaService {
   }
 
   /**
-   * Recent authentication (docs/adr/0012): the password and a code again,
+   * Recent authentication (docs/audit/adr/0012): the password and a code again,
    * for a new access token that says so (ra). Refused with 403, not 401: the
    * session is fine, the confirmation is not.
    */

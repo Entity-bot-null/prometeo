@@ -1,8 +1,8 @@
 {
-  "name": "audit-expo",
-  "version": "0.2.1",
+  "name": "@prometeo/audit-expo",
+  "version": "0.2.2",
   "private": true,
-  "description": "Audit Hub connector for an app created from project-template-app: the device's own events, queued offline per user and sent through the app's API, the account's security (activity, \"Was it you?\") and the phone's push token. Installed as source (docs/adr/0009).",
+  "description": "Audit Hub connector for the Expo app of a project created from Prometeo (apps/mobile) or the former project-template-app: the device's own events, queued offline per user and sent through the app's API, the account's security (activity, \"Was it you?\") and the phone's push token. Installed as source (docs/audit/adr/0009).",
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
@@ -12,8 +12,8 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
+    "@prometeo/audit-contract": "workspace:*",
     "@tanstack/react-query": "^5.104.2",
-    "audit-contract": "workspace:*",
     "react": "^19.3.0",
     "zod": "^4.6.7"
   },

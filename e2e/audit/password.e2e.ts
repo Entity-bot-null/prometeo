@@ -1,6 +1,7 @@
 import type { Browser } from '@playwright/test';
+import { expect, test } from '../support/fixtures.js';
 import { type Account, createAccount } from './support/accounts.js';
-import { expect, test } from './support/fixtures.js';
+import { tokenLink } from './support/links.js';
 import { deleteMessagesTo, waitForMessage, withoutMailpit } from './support/mailpit.js';
 import { signIn, submitPassword } from './support/session.js';
 
@@ -48,7 +49,7 @@ test.describe('with email', () => {
     await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
 
     const text = await waitForMessage(ada.email, 'Reset your App password');
-    const link = /http:\/\/localhost:4273\/reset-password#token=[A-Za-z0-9_-]{43}/.exec(text)?.[0];
+    const link = tokenLink('/reset-password').exec(text)?.[0];
     expect(link, 'the reset link in the message').toBeDefined();
 
     await page.goto(link ?? '');

@@ -37,7 +37,7 @@ export default async function setup(): Promise<void> {
   });
 
   // The API's production role, with what roles.sql grants it and what the
-  // migration takes back (docs/adr/0007), so specs can SET ROLE app_runtime
+  // migration takes back (docs/audit/adr/0007), so specs can SET ROLE app_runtime
   // and see what the API itself may do. Roles are per server: an existing one
   // is reused. It cannot log in (no password): only SET ROLE reaches it.
   const db = new pg.Client({ connectionString: url.toString() });

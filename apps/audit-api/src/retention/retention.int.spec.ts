@@ -31,7 +31,7 @@ describe('retention and legal holds (integration)', () => {
     connected = await registerApp(t.app);
   });
 
-  // Changes need a recent step-up (docs/adr/0012): the suite's administrator has one.
+  // Changes need a recent step-up (docs/audit/adr/0012): the suite's administrator has one.
   const asAdmin = () => asUser(t.app, admin.id, 'admin', 0, { recent: true });
   const asMember = () => asUser(t.app, member.id, 'member');
   const retention = (appId = connected.id) => `/api/connected-apps/${appId}/retention`;

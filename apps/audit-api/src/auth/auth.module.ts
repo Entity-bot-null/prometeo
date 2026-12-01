@@ -31,7 +31,7 @@ import { SignUpService } from './sign-up.service.js';
     MfaService,
     RecentAuthGuard,
     {
-      // Recovery codes' HMAC keys (docs/adr/0012), from AUDIT_SECRETS_KEY:
+      // Recovery codes' HMAC keys (docs/audit/adr/0012), from AUDIT_SECRETS_KEY:
       // the current one, then the previous one during a rotation.
       provide: MFA_PEPPERS,
       useFactory: () =>

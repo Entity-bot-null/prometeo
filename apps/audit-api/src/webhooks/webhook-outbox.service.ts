@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { CONTRACT_VERSION, uuidv7, type WebhookType } from 'audit-contract';
-import { nodeRandomFill } from 'audit-contract/node';
+import { CONTRACT_VERSION, uuidv7, type WebhookType } from '@prometeo/audit-contract';
+import { nodeRandomFill } from '@prometeo/audit-contract/node';
 import { env } from '../env/env.js';
 import type { Prisma } from '../prisma/generated/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -18,7 +18,7 @@ export interface AppWebhook {
 
 type Writer = Pick<Prisma.TransactionClient, 'webhookDelivery'>;
 
-// Queues webhooks (docs/adr/0013): written in the transaction that calls for
+// Queues webhooks (docs/audit/adr/0013): written in the transaction that calls for
 // them, so an alert or a response action never exists without its delivery,
 // and none is sent for one that was rolled back. The worker signs and sends.
 @Injectable()

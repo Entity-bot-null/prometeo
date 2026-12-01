@@ -4,7 +4,7 @@ import type { ApiFailure, ApiResult } from '../api/errors';
 // Sensitive actions (exports, keys, roles, erasure, legal holds...) need a
 // recent step-up: the API answers 403 with `Audit-Error:
 // reauthentication_required` until the person types their password and a
-// fresh code again (docs/adr/0012). `recent` sends the request, and on that
+// fresh code again (docs/audit/adr/0012). `recent` sends the request, and on that
 // answer asks for both (StepUpProvider's dialog), then sends it once more.
 
 export interface StepUp {

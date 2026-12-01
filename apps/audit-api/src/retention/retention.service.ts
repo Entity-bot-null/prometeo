@@ -6,8 +6,8 @@ import {
   type OnApplicationBootstrap,
   type OnModuleDestroy,
 } from '@nestjs/common';
-import { MIN_RETENTION_DAYS } from 'audit-contract';
-import { emailHmac } from 'audit-contract/node';
+import { MIN_RETENTION_DAYS } from '@prometeo/audit-contract';
+import { emailHmac } from '@prometeo/audit-contract/node';
 import { errorSummary } from '../common/logging/error-summary.js';
 import { ConnectedAppsService } from '../connected-apps/connected-apps.service.js';
 import { completePendingErasures } from '../explorer/erasure.service.js';
@@ -41,7 +41,7 @@ export type SweepSummary = Partial<
   Record<RetentionClass | 'erased_events' | 'ingest_exceptions' | 'rule_state', number>
 >;
 
-// Retention (docs/adr/0007): a daily sweep, in the template's pattern for
+// Retention (docs/audit/adr/0007): a daily sweep, in the template's pattern for
 // jobs (timers unref'd and LockService, with an advisory lock inside the
 // database function as well; JobRunsService.due says when a day has passed
 // since the last success), that deletes only through audit_purge():

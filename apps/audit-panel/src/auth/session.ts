@@ -218,7 +218,7 @@ export function boot(): Promise<boolean> {
 
 /**
  * The password step of a sign-in. No session starts yet: the API answers with
- * a challenge for the second factor (docs/adr/0012), `verify` with the
+ * a challenge for the second factor (docs/audit/adr/0012), `verify` with the
  * authenticator app, or `enroll` to set one up first (verifyMfa,
  * startEnrollment). Nothing here touches the refresh cookie.
  */

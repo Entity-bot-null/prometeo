@@ -122,7 +122,7 @@ const EVENT_SELECT = {
 
 type StoredEvent = Prisma.AuditEventGetPayload<{ select: typeof EVENT_SELECT }>;
 
-// Recomputes what the seals promise (docs/adr/0008): the chain of seal
+// Recomputes what the seals promise (docs/audit/adr/0008): the chain of seal
 // hashes and their signatures, the leaves of each window against the events
 // stored in it, every event's content hash from its columns, and the
 // satellite rows' digests. A missing event is accounted for only by the

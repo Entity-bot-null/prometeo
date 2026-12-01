@@ -10,7 +10,7 @@ import { routes } from '../router';
 //
 // What leaves the browser: the metric, its value, the navigation type, and the
 // route pattern of the page ("/admin/users"), never its URL, query string or
-// anything about the user (docs/security.md#web-vitals).
+// anything about the user (docs/audit/security.md#web-vitals).
 
 type Report =
   paths['/api/telemetry/web-vitals']['post']['requestBody']['content']['application/json'];

@@ -49,7 +49,7 @@ export class AuthService implements OnModuleInit {
   // like a wrong password; the record says so). The right password of an
   // account that may not use the panel (a member, an auditor or a viewer
   // without an application: panel-access.ts) is told so at once, 403, before
-  // any second factor. The password alone starts no session (docs/adr/0012):
+  // any second factor. The password alone starts no session (docs/audit/adr/0012):
   // it opens the second factor's step, to verify it or, the first time, to
   // set it up. The session this browser already had ends when the new one
   // starts (mfa.service.ts).
@@ -111,7 +111,7 @@ export class AuthService implements OnModuleInit {
   // applies at the next refresh, at most ACCESS_TOKEN_TTL_SEC later; a new
   // password at once (the guard compares the securityVersion). Every session
   // passed a second factor (mfa); `reauthAt` only for the token a step-up
-  // mints (docs/adr/0012).
+  // mints (docs/audit/adr/0012).
   async sessionFor(
     user: AuthUser,
     securityVersion: number,

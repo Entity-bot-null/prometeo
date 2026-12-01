@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config';
 
-// The contract is copied into connected projects (docs/adr/0009), whose
+// The contract is copied into connected projects (docs/audit/adr/0009), whose
 // coverage thresholds are the strictest in the family: those apply here.
 export default defineConfig({
   test: {

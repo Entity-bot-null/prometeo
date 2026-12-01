@@ -2,7 +2,7 @@ import { createHmac, randomInt } from 'node:crypto';
 import { Secret, TOTP } from 'otpauth';
 import { encode } from 'uqr';
 
-// Second factors (docs/adr/0012): TOTP (RFC 6238, SHA-1, 6 digits, 30 s, one
+// Second factors (docs/audit/adr/0012): TOTP (RFC 6238, SHA-1, 6 digits, 30 s, one
 // step of tolerance either way) with otpauth, the enrollment QR with uqr
 // (rows of modules the SPA draws as SVG), and recovery codes.
 

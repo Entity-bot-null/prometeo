@@ -1,14 +1,14 @@
 import { z } from 'zod';
 
 // What the web app reports about its page loads (POST /api/telemetry/web-vitals,
-// docs/observability.md#web-vitals). Every value ends up as a metric attribute
+// docs/audit/operations.md#web-vitals). Every value ends up as a metric attribute
 // or a histogram sample, so every field is bounded: a public route must not
 // let a client create series at will or skew the sums.
 
 /**
- * The route patterns of the web app (apps/web/src/router.tsx), the only page
+ * The route patterns of the web app (apps/audit-panel/src/router.tsx), the only page
  * labels accepted: the pattern, never the URL, so no id, token or query string
- * reaches the metrics. apps/web/src/monitoring/webVitalsReporter.spec.ts fails
+ * reaches the metrics. apps/audit-panel/src/monitoring/webVitalsReporter.spec.ts fails
  * when a route of the app is missing here: add it, then run `pnpm contract`.
  */
 export const WEB_VITALS_ROUTES = [
@@ -25,7 +25,7 @@ export const WEB_VITALS_ROUTES = [
   '/account/notifications',
   '/admin/users',
   '/admin/invitations',
-  // The admin pages (docs/adr/0014).
+  // The admin pages (docs/audit/adr/0014).
   '/events',
   '/events/:eventId',
   '/apps/:appId/actors/:actorId',

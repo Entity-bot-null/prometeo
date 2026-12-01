@@ -105,20 +105,20 @@ Option 1 with `otpauth`. Option 2 is left for a later ADR.
 - **Readiness:** the health and readiness routes do not change: they need no session.
 - **Seed and tests:** the development seed gives its accounts a fixed, public TOTP secret and
   prints it. It refuses production as it already does. E2E computes codes from that secret, or from
-  the key the enrollment page shows, with its own RFC 6238 code (`e2e/support/session.ts`): an
-  independent check of the API's library. It never presents a step twice for the same secret.
+  the key the enrollment page shows, with its own RFC 6238 code
+  (`e2e/audit/support/session.ts`): an independent check of the API's library. It never presents a step twice for the same secret.
 
 ## Consequences
 
 - Signing in to Audit Hub takes one more screen for everyone. The SPA gains three screens
   (verify, enroll, recovery codes) in one lazy chunk, fetched while the password is checked: 2.4 kB
   gzip, with its own budget of 3 kB, and the JavaScript total grows from 157 to 160 kB
-  (`apps/web/performance-budget.json`). The initial bundle stays within its 110 kB.
+  (`apps/audit-panel/performance-budget.json`). The initial bundle stays within its 110 kB.
 - The template's auth flow changes (sign-in answer, token claims, guard), so Audit Hub's contract
   differs from the template's from F5 on. Rebasing template updates touches these files; the ADR
   records why.
 - Losing `AUDIT_SECRETS_KEY` disables every factor, and admins then recover through
-  `pnpm --filter api user:reset-mfa`, a CLI run on the server like `user:create`.
+  `pnpm --filter audit-api user:reset-mfa`, a CLI run on the server like `user:create`.
 - We would know this was wrong if phishing of TOTP codes became a real risk for Audit Hub's users
   (then add WebAuthn and make it mandatory for admins), or if step-up prompts were so frequent
   that people worked around them (then widen the window per action, never globally).

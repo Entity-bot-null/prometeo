@@ -1,7 +1,13 @@
-import { CATEGORIES, CLIENT_TYPES, ID_PATTERN, OUTCOMES, SEVERITIES } from 'audit-contract';
+import {
+  CATEGORIES,
+  CLIENT_TYPES,
+  ID_PATTERN,
+  OUTCOMES,
+  SEVERITIES,
+} from '@prometeo/audit-contract';
 import { z } from 'zod';
 
-// The admin pages' view of the audit log (docs/design/audit-hub): filters in
+// The admin pages' view of the audit log (docs/audit/design/): filters in
 // the URL, cursor pagination, one query per answer.
 
 const HUB_CATEGORY_VALUES = [...CATEGORIES, 'audit_access'] as const;

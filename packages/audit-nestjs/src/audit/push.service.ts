@@ -34,7 +34,7 @@ const PROMPT_PUSH = {
 };
 
 /**
- * The push module (docs/adr/0013): with AUDIT_HUB_PUSH=expo, the app registers
+ * The push module (docs/audit/adr/0013): with AUDIT_HUB_PUSH=expo, the app registers
  * each phone's push token after a sign-in and removes it at sign-out, and a
  * "Was it you?" prompt is pushed to the user's phones. The push carries only
  * the screen it opens (`data.url`), never an action: the user answers there.

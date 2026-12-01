@@ -8,7 +8,7 @@ import { TextField } from '../components/TextField';
 
 const CODE = /^\d{6}$/;
 
-/** The password and a fresh code again (docs/adr/0012), for StepUpProvider. */
+/** The password and a fresh code again (docs/audit/adr/0012), for StepUpProvider. */
 export function StepUpDialog({ onDone }: { onDone: (confirmed: boolean) => void }) {
   const auth = useAuth();
   const [password, setPassword] = useState('');

@@ -48,7 +48,7 @@ const INVITATION_SELECT = {
 class HeldBack extends Error {}
 
 // Administrators invite people to create an account with a given role
-// (docs/security.md#invitations). No account exists until the invitation is
+// (docs/audit/security.md#invitations). No account exists until the invitation is
 // accepted, with the link sent to the address, by a person who chooses their
 // own name and password; the role is the administrator's choice and cannot
 // be changed on the way. Inviting an address again replaces its invitation
@@ -148,7 +148,7 @@ export class InvitationsService {
    * the password the person chooses (the policy first: a refused password
    * keeps the link), with the invitation's role, and answers the challenge to
    * set up its second factor: the session starts once it is confirmed
-   * (docs/adr/0012).
+   * (docs/audit/adr/0012).
    */
   async accept(
     token: string,
@@ -230,7 +230,7 @@ export class InvitationsService {
       throw error;
     }
     this.logger.log(`Account ${user.id} (${user.role}) created from invitation ${invitation.id}`);
-    // No session yet: the account sets up its second factor first (docs/adr/0012).
+    // No session yet: the account sets up its second factor first (docs/audit/adr/0012).
     return this.challenges.create({ id: user.id, securityVersion: 0 }, 'enroll');
   }
 }

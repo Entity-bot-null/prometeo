@@ -8,7 +8,7 @@ import { SignInPage } from './pages/SignInPage';
 // Every route, guarded as a layout route. Add a screen by placing its route
 // under the guard it needs; the matching API routes need @Auth() as well, and
 // its pattern goes in the API's Web Vitals pages (WEB_VITALS_ROUTES, in
-// apps/api/src/telemetry/web-vitals.schemas.ts: webVitalsReporter.spec.ts
+// apps/audit-api/src/telemetry/web-vitals.schemas.ts: webVitalsReporter.spec.ts
 // fails until it is there). Screens few visits need are loaded when opened
 // (lazy): the bundle every visit downloads stays within its budget
 // (docs/testing.md#performance-budget).
@@ -96,7 +96,7 @@ export const routes = createRoutesFromElements(
             import('./pages/AccountPage').then(({ AccountPage }) => ({ Component: AccountPage }))
           }
         />
-        {/* The admin pages (docs/adr/0014): every one a lazy chunk of its own. */}
+        {/* The admin pages (docs/audit/adr/0014): every one a lazy chunk of its own. */}
         <Route element={<RequireRole role={READERS} />}>
           <Route
             path="events"

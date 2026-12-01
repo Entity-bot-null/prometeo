@@ -1,6 +1,6 @@
-// The integration contract of Audit Hub (docs/design/audit-hub/contract.md).
+// The integration contract of Audit Hub (docs/audit/design/contract.md).
 // Platform-neutral: Node.js, browsers and React Native. Node.js-only helpers
-// (hashing, signing) are in 'audit-contract/node'.
+// (hashing, signing) are in '@prometeo/audit-contract/node'.
 export * from './account-api.js';
 export * from './canonical-json.js';
 export * from './catalog.js';

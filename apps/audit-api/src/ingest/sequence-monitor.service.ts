@@ -4,7 +4,11 @@ import {
   type OnApplicationBootstrap,
   type OnModuleDestroy,
 } from '@nestjs/common';
-import { type Heartbeat, type HeartbeatResult, SUPPORTED_CONTRACT_VERSIONS } from 'audit-contract';
+import {
+  type Heartbeat,
+  type HeartbeatResult,
+  SUPPORTED_CONTRACT_VERSIONS,
+} from '@prometeo/audit-contract';
 import { errorSummary } from '../common/logging/error-summary.js';
 import { type ConnectedAppGaugeValues, observeConnectedApps } from '../observability/metrics.js';
 import { Prisma } from '../prisma/generated/client.js';
@@ -58,7 +62,7 @@ export function sequenceRanges(
 
 const overlaps = (a: SeqRange, b: SeqRange) => a.from <= b.to && b.from <= a.to;
 
-// Completeness of what each application sends (docs/adr/0005): heartbeats,
+// Completeness of what each application sends (docs/audit/adr/0005): heartbeats,
 // the sequence's contiguous prefix and its gaps, and the gauges the alerts
 // read (AuditHubAppSilent, AuditHubSequenceGap, AuditHubConnectorBacklog).
 // Every pass is idempotent: two instances running it at once write the same

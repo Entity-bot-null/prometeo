@@ -11,7 +11,7 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 // The way back when nobody can reset a second factor from the admin pages
 // (the last administrator lost their phone and their recovery codes, or
 // AUDIT_SECRETS_KEY was lost): run on the server like user:create
-// (docs/adr/0012). The person sets up a new factor at their next sign-in;
+// (docs/audit/adr/0012). The person sets up a new factor at their next sign-in;
 // every session of theirs ends. The reason is recorded in Audit Hub's own log
 // (hub.mfa.reset), like a reset from the admin pages.
 //   pnpm --filter api user:reset-mfa --email <email> --reason "<why>"

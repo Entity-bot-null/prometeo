@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { expect, test } from '../support/fixtures.js';
 import { createAccount } from './support/accounts.js';
-import { expect, test } from './support/fixtures.js';
+import { tokenLink } from './support/links.js';
 import { deleteMessagesTo, waitForMessage, withoutMailpit } from './support/mailpit.js';
 import { sameSecondFactor, signIn, submitPassword } from './support/session.js';
 
@@ -14,9 +15,6 @@ const addresses: string[] = [];
 test.afterEach(async () => {
   for (const email of addresses.splice(0)) await deleteMessagesTo(email);
 });
-
-const CONFIRM_LINK = /http:\/\/localhost:4273\/confirm-email-change#token=[A-Za-z0-9_-]{43}/;
-const REVERT_LINK = /http:\/\/localhost:4273\/revert-email-change#token=[A-Za-z0-9_-]{43}/;
 
 function linkIn(text: string, link: RegExp): string {
   const found = link.exec(text)?.[0];
@@ -46,7 +44,10 @@ test.describe('with email', () => {
 
     // From the new address: opening the link changes nothing, the button does.
     await page.goto(
-      linkIn(await waitForMessage(target, 'Confirm your new App address'), CONFIRM_LINK),
+      linkIn(
+        await waitForMessage(target, 'Confirm your new App address'),
+        tokenLink('/confirm-email-change'),
+      ),
     );
     await expect(page).toHaveURL(/\/confirm-email-change$/);
     await page.getByRole('button', { name: 'Use this address' }).click();
@@ -58,7 +59,7 @@ test.describe('with email', () => {
 
     // From the previous address: undo, with a new password.
     const notice = await waitForMessage(ada.email, 'Your App address was changed');
-    await page.goto(linkIn(notice, REVERT_LINK));
+    await page.goto(linkIn(notice, tokenLink('/revert-email-change')));
     await page.getByLabel('New password', { exact: true }).fill(NEW_PASSWORD);
     await page.getByRole('button', { name: 'Undo the change' }).click();
     await expect(page.getByRole('heading', { name: 'Your address is back' })).toBeVisible();

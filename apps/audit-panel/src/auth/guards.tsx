@@ -4,7 +4,7 @@ import { returnPath } from './return-path';
 import type { Role } from './types';
 import { useAuth } from './useAuth';
 
-// Layout routes (docs/security.md#route-protection):
+// Layout routes (docs/audit/security.md#route-protection):
 //   <Route element={<RequireAuth />}> ... </Route>
 //   <Route element={<RequireRole role="admin" />}> ... </Route>
 // While the boot refresh runs nothing is decided, so they show a loading

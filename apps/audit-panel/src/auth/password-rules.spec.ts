@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newPasswordError } from './password-rules';
 
 // The quick feedback on a new password; the API checks it again
-// (apps/api/src/auth/password-policy.spec.ts), plus the most used passwords.
+// (apps/audit-api/src/auth/password-policy.spec.ts), plus the most used passwords.
 
 describe('newPasswordError', () => {
   it('accepts a long passphrase, spaces and any characters included', () => {

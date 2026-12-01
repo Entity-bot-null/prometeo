@@ -1,6 +1,6 @@
 import { BadRequestException, Logger } from '@nestjs/common';
-import { catalogVersionOf } from 'audit-contract';
-import { sha256Hex } from 'audit-contract/node';
+import { catalogVersionOf } from '@prometeo/audit-contract';
+import { sha256Hex } from '@prometeo/audit-contract/node';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { testCatalog } from '../../test/ingest.js';

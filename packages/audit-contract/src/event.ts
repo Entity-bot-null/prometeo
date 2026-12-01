@@ -23,7 +23,7 @@ import {
 } from './patterns.js';
 import { CONTRACT_VERSION, LIMITS } from './version.js';
 
-// The audit event, version 1 (docs/design/audit-hub/contract.md). These
+// The audit event, version 1 (docs/audit/design/contract.md). These
 // schemas are strict: they describe exactly what a connector sends, and the
 // JSON Schema in schema/v1/ is generated from them. Audit Hub reads incoming
 // events more leniently (normalize.ts), field by field.

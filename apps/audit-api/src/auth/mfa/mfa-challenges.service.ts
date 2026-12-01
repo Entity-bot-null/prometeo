@@ -21,7 +21,7 @@ const invalid = () => new UnauthorizedException('Sign in again: this step expire
 
 type Writer = Pick<Prisma.TransactionClient, 'mfaChallenge'>;
 
-// The step between the password and the second factor (docs/adr/0012): 32
+// The step between the password and the second factor (docs/audit/adr/0012): 32
 // random bytes the client holds, only their SHA-256 stored, single use, 5
 // minutes, 5 attempts, bound to the account's securityVersion (a new password
 // or a reset voids it), and void once the account is disabled.

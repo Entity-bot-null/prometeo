@@ -10,8 +10,8 @@ const contract = (entry: string) =>
 export default defineConfig({
   resolve: {
     alias: [
-      { find: /^audit-contract\/node$/, replacement: contract('node/index.ts') },
-      { find: /^audit-contract$/, replacement: contract('index.ts') },
+      { find: /^@prometeo\/audit-contract\/node$/, replacement: contract('node/index.ts') },
+      { find: /^@prometeo\/audit-contract$/, replacement: contract('index.ts') },
     ],
   },
   test: {
@@ -38,7 +38,7 @@ export default defineConfig({
         'src/**/*.controller.ts',
         'src/**/*.module.ts',
         // Process entry points: exercised by the integration and E2E suites
-        // (the mail CLI by hand, docs/manual.md#115-email; what it calls, the
+        // (the mail CLI by hand, docs/audit/operations.md#email; what it calls, the
         // outbox and MailStore, by mail-outbox.int.spec.ts).
         'src/main.ts',
         'src/server.ts',

@@ -443,6 +443,9 @@ importers:
       '@prisma/client':
         specifier: 7.10.0
         version: 7.10.0(prisma@7.10.0(@types/node@24.19.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(typescript@6.0.3)
+      '@prometeo/audit-contract':
+        specifier: workspace:*
+        version: link:../../packages/audit-contract
       '@redis/client':
         specifier: ^6.3.0
         version: 6.3.1(@opentelemetry/api@1.10.0)
@@ -452,9 +455,6 @@ importers:
       argon2:
         specifier: ^0.45.1
         version: 0.45.2
-      audit-contract:
-        specifier: workspace:*
-        version: link:../../packages/audit-contract
       bowser:
         specifier: 2.14.1
         version: 2.14.1
@@ -878,12 +878,12 @@ importers:
 
   packages/audit-expo:
     dependencies:
+      '@prometeo/audit-contract':
+        specifier: workspace:*
+        version: link:../audit-contract
       '@tanstack/react-query':
         specifier: ^5.104.2
         version: 5.107.1(@types/react@19.3.0)(react@19.3.0)
-      audit-contract:
-        specifier: workspace:*
-        version: link:../audit-contract
       react:
         specifier: ^19.3.0
         version: 19.3.0
@@ -927,7 +927,7 @@ importers:
       '@opentelemetry/api':
         specifier: ^1.9.1
         version: 1.10.0
-      audit-contract:
+      '@prometeo/audit-contract':
         specifier: workspace:*
         version: link:../audit-contract
       reflect-metadata:
@@ -967,7 +967,7 @@ importers:
 
   packages/audit-web:
     dependencies:
-      audit-contract:
+      '@prometeo/audit-contract':
         specifier: workspace:*
         version: link:../audit-contract
     devDependencies:

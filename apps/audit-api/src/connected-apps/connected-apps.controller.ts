@@ -34,9 +34,9 @@ import {
 } from './dto/connected-app.schemas.js';
 
 // Administrators register applications and manage their credentials
-// (docs/adr/0006). Secrets appear only in the answer that creates them. Every
+// (docs/audit/adr/0006). Secrets appear only in the answer that creates them. Every
 // change needs a recent step-up and is recorded in Audit Hub's own audit log
-// (docs/adr/0012).
+// (docs/audit/adr/0012).
 @ApiTags('connected-apps')
 @Controller('connected-apps')
 @Auth('admin')

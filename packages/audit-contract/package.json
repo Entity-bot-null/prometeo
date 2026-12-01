@@ -1,6 +1,6 @@
 {
-  "name": "audit-contract",
-  "version": "0.1.0",
+  "name": "@prometeo/audit-contract",
+  "version": "0.1.1",
   "private": true,
   "description": "Integration contract of Audit Hub: event, catalog, ingestion and webhook schemas, canonical JSON, UUIDv7 and request signing.",
   "type": "module",

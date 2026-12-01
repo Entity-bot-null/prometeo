@@ -20,7 +20,7 @@ const fetchApps = () => call(api.GET('/api/connected-apps'));
 
 type InvitationPage = Extract<Awaited<ReturnType<typeof fetchInvitations>>, { ok: true }>['data'];
 type Invitation = InvitationPage['items'][number];
-/** The roles that sign in to the panel: a member could not (docs/security.md#who-may-sign-in). */
+/** The roles that sign in to the panel: a member could not (docs/audit/security.md#who-may-sign-in). */
 type InvitedRole = Exclude<Role, 'member'>;
 
 const ROLE_OPTIONS: readonly (readonly [InvitedRole, string])[] = [

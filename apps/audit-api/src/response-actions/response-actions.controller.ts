@@ -28,8 +28,8 @@ import {
 } from './dto/response-action.schemas.js';
 import { ResponseActionsService } from './response-actions.service.js';
 
-// Response actions, administrators only (docs/adr/0013): requesting and
-// approving need a recent step-up (docs/adr/0012); every step is recorded.
+// Response actions, administrators only (docs/audit/adr/0013): requesting and
+// approving need a recent step-up (docs/audit/adr/0012); every step is recorded.
 @ApiTags('response-actions')
 @Controller('response-actions')
 @Auth('admin')

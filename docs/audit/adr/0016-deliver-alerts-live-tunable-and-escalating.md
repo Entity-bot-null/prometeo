@@ -91,7 +91,7 @@ kilobytes for the panel.
   schedule. Each is a later decision if asked for.
 - A rule turned off detects nothing: the catalog and the Detection rules page say so, and the
   change is in Audit Hub's own log.
-- The panel's admin pages grew from 44.6 to 60.0 kB gzip (apps/web/performance-budget.json).
+- The panel's admin pages grew from 44.6 to 60.0 kB gzip (apps/audit-panel/performance-budget.json).
 - We would know this was wrong if the per-instance polling showed in the database's load, or if
   people missed alerts with the panel closed: the first would call for `LISTEN/NOTIFY` as a wake-up
   in front of the same replay, the second for push notifications.

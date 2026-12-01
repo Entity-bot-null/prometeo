@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
-import type { AuditEvent } from 'audit-contract';
+import type { AuditEvent } from '@prometeo/audit-contract';
 import type { Enrichment } from '../ingest/event-rows.js';
 import { observeGeoIp } from '../observability/metrics.js';
 import { GEOIP_READER, HOSTING_ASNS } from './enrichment.constants.js';
@@ -10,7 +10,7 @@ import { parseUserAgent } from './user-agent.js';
 /** Risk points of an address in a hosting or VPN network (risk.ts adds them). */
 export const HOSTING_RISK_POINTS = 20;
 
-// What Audit Hub adds to an event at ingest (docs/adr/0011): the place and
+// What Audit Hub adds to an event at ingest (docs/audit/adr/0011): the place and
 // network of a public IP, when a database is loaded, and the family of the
 // user agent. Pure lookups in memory: nothing leaves the process.
 @Injectable()

@@ -40,7 +40,7 @@ const KEY = Buffer.alloc(32, 7).toString('base64url');
 /** The rules' thresholds, as the API defines them. */
 const THRESHOLDS = Object.fromEntries(
   [
-    ...readFileSync(join(ROOT, 'apps/api/src/rules/rules.constants.ts'), 'utf8').matchAll(
+    ...readFileSync(join(ROOT, 'apps/audit-api/src/rules/rules.constants.ts'), 'utf8').matchAll(
       /^export const ([A-Z_]+) = ([\d_]+);/gm,
     ),
   ].map(([, name, value]) => [name, Number((value ?? '').replaceAll('_', ''))]),
@@ -330,15 +330,15 @@ describe('totpCode', () => {
 
 describe('localApi', () => {
   test('the API on this machine, as its origin', () => {
-    assert.equal(localApi('http://127.0.0.1:3200/api'), 'http://127.0.0.1:3200');
-    assert.equal(localApi('http://localhost:3200'), 'http://localhost:3200');
-    assert.equal(localApi('http://[::1]:3200'), 'http://[::1]:3200');
+    assert.equal(localApi('http://127.0.0.1:3071/api'), 'http://127.0.0.1:3071');
+    assert.equal(localApi('http://localhost:3071'), 'http://localhost:3071');
+    assert.equal(localApi('http://[::1]:3071'), 'http://[::1]:3071');
   });
 
   test("refuses any other: the seed's credentials are public", () => {
     for (const url of [
       'https://audit.example.com',
-      'http://10.0.0.5:3200',
+      'http://10.0.0.5:3071',
       'http://127.0.0.1.nip.io',
     ]) {
       assert.throws(() => localApi(url), /not on this machine/, url);

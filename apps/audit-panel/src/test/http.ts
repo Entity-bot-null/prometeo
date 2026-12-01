@@ -56,7 +56,7 @@ export function clearSessionHint(): void {
   document.cookie = 'has_session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
 }
 
-/** The password step's answer: the second factor's challenge (docs/adr/0012). */
+/** The password step's answer: the second factor's challenge (docs/audit/adr/0012). */
 export const challenge = (mfa: 'verify' | 'enroll' = 'verify', challengeToken = 'c'.repeat(43)) =>
   ok({ mfa, challengeToken, expiresIn: 300 });
 

@@ -230,7 +230,7 @@ describe('SessionsService', () => {
       familyId: FAMILY,
       familyExpiresAt: rows[0]?.familyExpiresAt,
       revokedAt: null,
-      // The family's second factor goes on with it (docs/adr/0012).
+      // The family's second factor goes on with it (docs/audit/adr/0012).
       mfaVerifiedAt: MFA_AT,
     });
     expect($queryRaw).toHaveBeenCalled();

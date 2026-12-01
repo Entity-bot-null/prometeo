@@ -65,12 +65,12 @@ consent for what is not needed for the service, and a short retention for what i
   digest only when present. Rows written before keep verifying (migration
   `20261019183000_record_phones_hints_and_precise_locations`).
 - **Contract:** every change is additive (new optional fields, a looser minimum accuracy): the
-  version stays 1. Connectors: `audit-nestjs` 0.3.0, `audit-expo` 0.2.0.
+  version stays 1. Connectors: `@prometeo/audit-nestjs` 0.3.0, `@prometeo/audit-expo` 0.2.0.
 
 ## Consequences
 
 - The privacy notice, the impact assessment, the ARCO procedure and the processor contract
-  (docs/privacy, both languages) declare the name, the masked phone, the client hints and the
+  (docs/audit/privacy, both languages) declare the name, the masked phone, the client hints and the
   precise position, and the stores' forms must declare precise location for an app that asks for
   it.
 - The tracking risk grows with precise positions; it is bounded by the double consent, sign-in

@@ -9,7 +9,7 @@ const classed = (container: HTMLElement, name: string) =>
   [...container.querySelectorAll(`.${name}`)].map((element) => element.textContent);
 
 // Events carry whatever an application sent: every string must end up as
-// text, never markup, a URL or a style (docs/adr/0014).
+// text, never markup, a URL or a style (docs/audit/adr/0014).
 describe('JsonView and hostile values', () => {
   const HOSTILE = [
     '<script>alert(1)</script>',

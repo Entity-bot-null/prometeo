@@ -14,7 +14,7 @@ import type { AuthenticatedApp } from './ingest.types.js';
 export const APP_SIGNATURE_SCHEME = 'auditSignature';
 
 // Machine-to-machine routes: no user, a request signed with an application's
-// key instead (docs/adr/0006). Documents the scheme, its headers and the 401.
+// key instead (docs/audit/adr/0006). Documents the scheme, its headers and the 401.
 export function AppSignature() {
   return applyDecorators(
     UseGuards(AppSignatureGuard),

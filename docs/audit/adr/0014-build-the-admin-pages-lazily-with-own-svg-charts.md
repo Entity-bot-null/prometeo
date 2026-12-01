@@ -102,7 +102,7 @@ Option 2. Every new screen is a lazy route.
     `generate_series` for empty buckets, a `GROUP BY` of weekday and hour for the heatmap);
   - an integration spec counts the queries per request (Prisma's `query` event, already used for
     slow queries) and asserts the same count for 10 and 10,000 events
-    (`apps/api/src/explorer/panel.int.spec.ts`: the overview, security, the explorer and a user's
+    (`apps/audit-api/src/explorer/panel.int.spec.ts`: the overview, security, the explorer and a user's
     activity).
 - **Step-up:** a sensitive action answers 403 with `Audit-Error: reauthentication_required`;
   the page sends it through `useStepUp().recent(...)`, which shows the dialog (password and a

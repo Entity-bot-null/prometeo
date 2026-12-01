@@ -1,4 +1,4 @@
-// Generated from openapi/openapi.json by `pnpm contract`. Do not edit.
+// Generated from openapi/audit-api.json by `pnpm contract`. Do not edit.
 
 export interface paths {
     "/api/connected-apps": {
@@ -128,7 +128,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in with email and password: the second factor comes next
-         * @description Audit Hub (docs/adr/0012): a right password answers a challenge, mfa: verify (POST /api/auth/mfa/verify with a code) or, for an account without a second factor yet, mfa: enroll (POST /api/auth/mfa/enroll, then enroll/confirm). The session (an access token, and the refresh token as an httpOnly cookie: __Host-refresh_token on Path=/ in production, refresh_token scoped to /api/auth elsewhere) starts there; a session this browser already had ends then. 403: the password is right, but the account may not use the panel (a member, or an auditor or a viewer without an application: docs/security.md#who-may-sign-in); no second factor is asked.
+         * @description Audit Hub (docs/audit/adr/0012): a right password answers a challenge, mfa: verify (POST /api/auth/mfa/verify with a code) or, for an account without a second factor yet, mfa: enroll (POST /api/auth/mfa/enroll, then enroll/confirm). The session (an access token, and the refresh token as an httpOnly cookie: __Host-refresh_token on Path=/ in production, refresh_token scoped to /api/auth elsewhere) starts there; a session this browser already had ends then. 403: the password is right, but the account may not use the panel (a member, or an auditor or a viewer without an application: docs/audit/security.md#who-may-sign-in); no second factor is asked.
          */
         post: operations["AuthController_signIn"];
         delete?: never;
@@ -148,7 +148,7 @@ export interface paths {
         put?: never;
         /**
          * Rotate the refresh cookie and mint a new access token
-         * @description Reads the refresh cookie (__Host-refresh_token in production, refresh_token elsewhere). Each refresh token works once; presenting one that was rotated more than 30 seconds ago ends its whole session family. An account that may no longer use the panel (docs/security.md#who-may-sign-in) gets 401, and its session ends.
+         * @description Reads the refresh cookie (__Host-refresh_token in production, refresh_token elsewhere). Each refresh token works once; presenting one that was rotated more than 30 seconds ago ends its whole session family. An account that may no longer use the panel (docs/audit/security.md#who-may-sign-in) gets 401, and its session ends.
          */
         post: operations["AuthController_refresh"];
         delete?: never;
@@ -222,7 +222,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm a sign-up with its link's token and its password
-         * @description Creates the account and answers a challenge to set up its second factor (mfa: enroll): the session starts once it is confirmed (docs/adr/0012). 401: not the password chosen at sign-up (a few wrong ones drop the sign-up). 403: sign-up is closed here. 404: the link is invalid, replaced, used or expired. 409: the address got an account meanwhile.
+         * @description Creates the account and answers a challenge to set up its second factor (mfa: enroll): the session starts once it is confirmed (docs/audit/adr/0012). 401: not the password chosen at sign-up (a few wrong ones drop the sign-up). 403: sign-up is closed here. 404: the link is invalid, replaced, used or expired. 409: the address got an account meanwhile.
          */
         post: operations["AuthController_confirmSignUp"];
         delete?: never;
@@ -282,7 +282,7 @@ export interface paths {
         put?: never;
         /**
          * Finish signing in with a code from the authenticator app, or a recovery code
-         * @description Starts the session like the template's sign-in did (refresh cookie, access token). A recovery code works once and sends a notice by email. 401: the code is wrong or used (5 attempts per challenge), or the challenge expired or was used: sign in again. 403: the account may no longer use the panel (docs/security.md#who-may-sign-in).
+         * @description Starts the session like the template's sign-in did (refresh cookie, access token). A recovery code works once and sends a notice by email. 401: the code is wrong or used (5 attempts per challenge), or the challenge expired or was used: sign in again. 403: the account may no longer use the panel (docs/audit/security.md#who-may-sign-in).
          */
         post: operations["MfaController_verify"];
         delete?: never;
@@ -322,7 +322,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm the new second factor with a code: the session starts
-         * @description Answers the session and ten recovery codes, shown this once. 401: the code is wrong (5 attempts per challenge) or the challenge expired. 403: the account may not use the panel (docs/security.md#who-may-sign-in): nothing is set up, and no session starts. 409: start the set-up again.
+         * @description Answers the session and ten recovery codes, shown this once. 401: the code is wrong (5 attempts per challenge) or the challenge expired. 403: the account may not use the panel (docs/audit/security.md#who-may-sign-in): nothing is set up, and no session starts. 409: start the set-up again.
          */
         post: operations["MfaController_confirm"];
         delete?: never;
@@ -555,7 +555,7 @@ export interface paths {
         put?: never;
         /**
          * Accept an invitation with its link's token, choosing a name and a password
-         * @description Creates the account with the invitation's role and applications, and answers a challenge to set up its second factor (mfa: enroll): the session starts once it is confirmed (docs/adr/0012). 400: the password is refused (too short, too common, too easy to guess, or containing the email or name); the link still works. 404: the invitation is invalid, replaced, revoked, used or expired, or no longer opens the panel (its applications were retired, or it invites a member). 409: the address got an account meanwhile.
+         * @description Creates the account with the invitation's role and applications, and answers a challenge to set up its second factor (mfa: enroll): the session starts once it is confirmed (docs/audit/adr/0012). 400: the password is refused (too short, too common, too easy to guess, or containing the email or name); the link still works. 404: the invitation is invalid, replaced, revoked, used or expired, or no longer opens the panel (its applications were retired, or it invites a member). 409: the address got an account meanwhile.
          */
         post: operations["InvitationAcceptController_accept"];
         delete?: never;
@@ -1530,7 +1530,7 @@ export interface paths {
         put?: never;
         /**
          * Report the Web Vitals of a page load
-         * @description Sent by the web app when the page is hidden. Recorded as metrics by route pattern, metric, rating and navigation type (docs/observability.md#web-vitals); answered 204 also when metrics are off.
+         * @description Sent by the web app when the page is hidden. Recorded as metrics by route pattern, metric, rating and navigation type (docs/audit/operations.md#web-vitals); answered 204 also when metrics are off.
          */
         post: operations["WebVitalsController_report"];
         delete?: never;

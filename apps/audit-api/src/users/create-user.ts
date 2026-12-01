@@ -7,7 +7,7 @@ import type { PrismaClient } from '../prisma/generated/client.js';
 
 // Creates one account in any environment, production included: the audited
 // way to get the first administrator (Audit Hub has no public sign-up:
-// docs/deploy-vps.md#9-create-the-first-administrator). Run by
+// docs/audit/operations.md#create-the-first-administrator). Run by
 // create-user.cli.ts, which reads the password from standard input, never
 // from the command line or the environment, where it would end up in shell
 // history and process listings.

@@ -10,7 +10,7 @@ import type {
 } from './contract';
 
 // What the connector needs from the app, each implemented once by the app's
-// own code (docs/adr/0009): the API through src/api (audit.ts), storage
+// own code (docs/audit/adr/0009): the API through src/api (audit.ts), storage
 // through src/lib/storage (auditQueue.ts), and the device through the Expo
 // modules (audit.wiring.ts). The core never imports React Native or Expo.
 

@@ -6,8 +6,8 @@ import {
   type OnApplicationBootstrap,
   type OnModuleDestroy,
 } from '@nestjs/common';
-import { WebhookReplySchema } from 'audit-contract';
-import { signWebhook } from 'audit-contract/node';
+import { WebhookReplySchema } from '@prometeo/audit-contract';
+import { signWebhook } from '@prometeo/audit-contract/node';
 import { createExternalHttpClient, ExternalServiceError } from '../common/http/external-http.js';
 import { errorSummary } from '../common/logging/error-summary.js';
 import { ConnectedAppsService } from '../connected-apps/connected-apps.service.js';
@@ -53,7 +53,7 @@ interface Attempt {
 
 const RETRYABLE_STATUS = new Set([408, 425, 429]);
 
-// Sends the webhook outbox (docs/adr/0013), as MailWorker sends the mail's: one
+// Sends the webhook outbox (docs/audit/adr/0013), as MailWorker sends the mail's: one
 // worker per instance, one delivery at a time, claimed with a lease, signed
 // when it is sent (the application's current and previous webhook secrets),
 // the outcome recorded under the claim. Delivery is at least once: the

@@ -573,8 +573,26 @@ describe('the audit client', () => {
     const t = testClient();
     await signIn(t);
     t.transport.answer = unreachable;
-    await recordMany(t, LIMITS.clientQueueEvents + 1);
-    expect((await queued(t)).length).toBe(LIMITS.clientQueueEvents);
+    await recordMany(t, 1);
+    const [oldest] = await queued(t);
+    if (oldest === undefined) throw new Error('nothing queued');
+    // The rest of a full queue, written to it directly and dated before the
+    // next event: recording a thousand one by one would time the machine's
+    // load, not the client (a busy CI runner).
+    for (let index = 1; index < LIMITS.clientQueueEvents; index += 1) {
+      await t.queue.add({
+        eventId: `queued-${String(index).padStart(4, '0')}`,
+        userRef: ANA,
+        occurredAt: new Date(NOW + 1_000 + index).toISOString(),
+        payload: oldest.payload,
+      });
+    }
+    expect(t.logger.lines).toEqual([]);
+
+    await recordMany(t, 1);
+    const left = await queued(t);
+    expect(left).toHaveLength(LIMITS.clientQueueEvents);
+    expect(left.map((row) => row.eventId)).not.toContain(oldest.eventId);
     expect(t.logger.lines).toEqual([
       {
         message: 'Audit queue full: its oldest events were dropped',

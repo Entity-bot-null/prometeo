@@ -171,6 +171,29 @@ export const OWNERSHIP = Object.freeze([
       'scripts/client-hints.test.mjs',
     ],
   },
+  // The decision records of one target alone (docs/adr/README.md): the
+  // product API's, and the mobile app's, recorded before the monorepo. The
+  // repository's records stay in every project.
+  {
+    targets: ['api'],
+    paths: [
+      'docs/adr/0005-transactional-email-outbox.md',
+      'docs/adr/0006-security-version-in-access-tokens.md',
+      'docs/adr/0007-mobile-sessions-with-refresh-tokens-in-the-body.md',
+      'docs/adr/0012-account-deletion.md',
+      'docs/adr/0014-one-api-for-browser-and-mobile-sessions.md',
+    ],
+  },
+  {
+    targets: ['mobile'],
+    paths: [
+      'docs/adr/0001-stack.md',
+      'docs/adr/0008-public-site-and-app-links.md',
+      'docs/adr/0010-minimum-supported-app-version.md',
+      'docs/adr/0011-push-notifications-outbox.md',
+      'docs/adr/0013-real-api-only.md',
+    ],
+  },
 ]);
 
 /**
@@ -209,15 +232,20 @@ export const JSON_EDITS = Object.freeze([
 
 /**
  * Files that name every target by design, never searched for references to
- * a dropped one (their markers are still checked): the CLI itself, and the CI
+ * a dropped one (their markers are still checked): the CLI itself; the CI
  * planner, which maps every app the template knows to its jobs and plans only
- * those a project holds (scripts/ci/plan.mjs), with its tests.
+ * those a project holds (scripts/ci/plan.mjs), with its tests; and the
+ * numbered decision records, history that names what existed when each
+ * decision was taken and is never rewritten (docs/adr/, docs/audit/adr/). An
+ * entry matches every path that starts with it.
  * @type {readonly string[]}
  */
 export const REFERENCE_EXEMPT = Object.freeze([
   'tooling/prometeo/',
   'scripts/ci/plan.mjs',
   'scripts/ci/plan.test.mjs',
+  'docs/adr/0',
+  'docs/audit/adr/0',
 ]);
 
 /** @type {Readonly<Record<string, readonly TargetName[]>>} */

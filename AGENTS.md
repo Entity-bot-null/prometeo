@@ -1,34 +1,91 @@
 # Instructions for AI coding agents
 
-This is an Expo / React Native mobile application (Android and iOS) for commercial release, the
-NestJS API it talks to, and its public site. In the app, prioritize mobile-first patterns,
-performance, accessibility and cross-platform behavior; in the API, correctness, authorization and
-backwards compatibility with the app versions still installed; on the site, static pages with no
-JavaScript, both languages and accessibility.
-
-The repository is a pnpm workspace: the app is the package `mobile` in `apps/mobile`, the API the
-package `api` in `apps/api`, the public site and its web image the package `landing` in
-`apps/landing`; the root holds the repository's tooling (hooks, gates, CI, supply-chain settings)
-and runs every command ([docs/adr/0002-pnpm-monorepo.md](docs/adr/0002-pnpm-monorepo.md),
-[docs/adr/0008-public-site-and-app-links.md](docs/adr/0008-public-site-and-app-links.md)). Paths
-below start at the repository root.
-
-Read [docs/engineering-standards.md](docs/engineering-standards.md) first, then the doc for the area you
-touch. The app: [docs/mobile-architecture.md](docs/mobile-architecture.md) (layers, navigation,
-state, API, auth, storage, errors, native code), [docs/performance.md](docs/performance.md),
-[docs/releases.md](docs/releases.md). The API: [docs/architecture.md](docs/architecture.md),
-[docs/api-conventions.md](docs/api-conventions.md), [docs/authorization.md](docs/authorization.md),
-[docs/database.md](docs/database.md), [docs/security.md](docs/security.md),
-[docs/observability.md](docs/observability.md), [docs/environment.md](docs/environment.md). The
-server: [docs/deploy-vps.md](docs/deploy-vps.md), [docs/incident-response.md](docs/incident-response.md),
-[docs/alerting.md](docs/alerting.md). Both:
-[docs/error-handling.md](docs/error-handling.md), [docs/testing.md](docs/testing.md),
-[SECURITY.md](SECURITY.md). [docs/manual.md](docs/manual.md) lists every command. A change is done
-when it meets [docs/definition-of-done.md](docs/definition-of-done.md).
-
 This file is the shared context for every agent (Claude Code reads it through `CLAUDE.md`; Codex,
 Cursor and other tools read `AGENTS.md`). Tools with their own rules files should point them here
 instead of copying it.
+
+## What this repository is
+
+A pnpm + Turborepo monorepo created from Prometeo ([docs/monorepo.md](docs/monorepo.md)). It keeps
+the targets listed in `prometeo.json`; the apps live in `apps/` (package names are the folder
+names), the libraries in `packages/` (`@prometeo/*`), and the root holds the repository's tooling
+(hooks, gates, CI, supply-chain settings) and runs every command. Paths below start at the
+repository root.
+
+<!-- prometeo:begin api -->
+
+- **`apps/api`** (package `api`): the product's NestJS API on PostgreSQL. Identity (sessions for
+  browsers on `/api/auth/*` with an httpOnly refresh cookie, for phones on `/api/mobile/*` with the
+  refresh token in the body, each session bound to its client), roles, invitations, users, account
+  deletion, push notifications. Prioritize correctness, authorization and backwards compatibility
+  with the clients already deployed or installed. It generates `openapi/api.json`.
+
+<!-- prometeo:end api -->
+<!-- prometeo:begin web -->
+
+- **`apps/web`** (package `web`): the React SPA (Vite, React Router) served under `/app/`, on the
+  same origin as the API. Prioritize accessibility, the session's safety in the browser and the
+  bundle budget.
+
+<!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
+
+- **`apps/mobile`** (package `mobile`): the Expo / React Native app for Android and iOS, released
+  through the stores. Prioritize mobile-first patterns, performance, accessibility and
+  cross-platform behavior.
+
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin landing -->
+
+- **`apps/landing`** (package `landing`): the public site, static Astro pages in English and
+  Spanish with no client JavaScript.
+
+<!-- prometeo:end landing -->
+<!-- prometeo:begin audit -->
+
+- **Audit Hub**: `apps/audit-api` (package `audit-api`, its NestJS API and its own database),
+  `apps/audit-panel` (package `audit-panel`, its admin panel, a React SPA) and `packages/audit-*`
+  (the event contract and the connectors other projects install). An independent audit platform:
+  prioritize the integrity of the audit log, least privilege for its users and compatibility with
+  the connectors already installed. It generates `openapi/audit-api.json`.
+
+<!-- prometeo:end audit -->
+
+## Read first
+
+[docs/engineering-standards.md](docs/engineering-standards.md), then the doc for the area you
+touch. [docs/how-to.md](docs/how-to.md) has the recipe for the usual changes (a table, an API
+module, a screen, a variable, a role, a dependency); [docs/testing.md](docs/testing.md) every
+suite; [docs/troubleshooting.md](docs/troubleshooting.md) the errors and their fixes;
+[docs/manual.md](docs/manual.md) every command. A change is done when it meets
+[docs/definition-of-done.md](docs/definition-of-done.md).
+
+- The monorepo, its targets and markers: [docs/monorepo.md](docs/monorepo.md).
+- The APIs: [docs/architecture.md](docs/architecture.md),
+  [docs/api-conventions.md](docs/api-conventions.md), [docs/authorization.md](docs/authorization.md),
+  [docs/database.md](docs/database.md), [docs/error-handling.md](docs/error-handling.md),
+  [docs/security.md](docs/security.md), [docs/observability.md](docs/observability.md),
+  [docs/environment.md](docs/environment.md).
+- The servers: [docs/deploy-vps.md](docs/deploy-vps.md), [docs/ci-cd.md](docs/ci-cd.md),
+  [docs/incident-response.md](docs/incident-response.md), [docs/alerting.md](docs/alerting.md).
+- Security and data: [SECURITY.md](SECURITY.md).
+
+<!-- prometeo:begin mobile -->
+
+- The mobile app: [docs/mobile-architecture.md](docs/mobile-architecture.md) (layers, navigation,
+  state, API, auth, storage, errors, native code), [docs/performance.md](docs/performance.md),
+  [docs/releases.md](docs/releases.md), [docs/accessibility.md](docs/accessibility.md).
+
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin audit -->
+
+- Audit Hub: [docs/audit/operations.md](docs/audit/operations.md),
+  [docs/audit/security.md](docs/audit/security.md),
+  [docs/audit/connection-guide.md](docs/audit/connection-guide.md), its decisions in
+  [docs/audit/adr/](docs/audit/adr/).
+
+<!-- prometeo:end audit -->
+<!-- prometeo:begin mobile -->
 
 ## Expo has changed: do not trust your training data
 
@@ -50,44 +107,152 @@ Expo's tooling for agents, already configured in this repository:
   `.mcp.json` (Claude Code) and `.cursor/mcp.json` (Cursor); sign in with `/mcp` in Claude Code.
   Codex: `codex mcp add expo --url https://mcp.expo.dev/mcp`.
 
+<!-- prometeo:end mobile -->
+
 ## Commands
 
 pnpm only (`pnpm-lock.yaml`); never `npm`, `yarn` or `bunx` for the project. Run commands from the
-repository root; `pnpm --filter mobile <script>` and `pnpm --filter api <script>` run one of a
-package's own scripts. A dependency goes to the package that uses it: the app's with `expo install`
-(below), the API's with `pnpm --filter api add <package>`, the repository's tooling with
-`pnpm add -D -w <package>`. EAS CLI is not a
-project dependency (expo-doctor refuses it): `eas <command>` from a global install, or
-`pnpm dlx eas-cli <command>`, run in `apps/mobile` (where `eas.json` is); the CI workflows pin its
-version (`EAS_CLI_VERSION`).
+repository root; `pnpm --filter <package> <script>` runs one package's own script.
+
+```sh
+pnpm dev                           # PostgreSQL, Redis, Mailpit up, then every dev server (--only <apps>)
+pnpm db:migrate --name <name>      # a migration from schema.prisma, applied, client regenerated (--app with two APIs)
+pnpm db:seed                       # the development accounts
+pnpm lint                          # every package's ESLint, then the root's; zero warnings
+pnpm typecheck                     # every package (each client's contract types included), then the tooling
+pnpm test                          # every package's unit and component suites
+pnpm test:integration              # each API against PostgreSQL, Redis and Mailpit (services up)
+pnpm test:e2e                      # the Playwright suites (E2E_SUITES=<suite>,... for some; build first)
+pnpm test:scripts                  # tests of the repository's scripts and of the prometeo CLI
+pnpm contract                      # each API's openapi/*.json, then each client's types
+pnpm prometeo check                # nothing refers to a dropped target; markers well formed
+pnpm verify                        # the local gates: run before declaring a task done
+```
+
+<!-- prometeo:begin mobile -->
+
+The mobile app (EAS CLI is not a project dependency, expo-doctor refuses it: `eas <command>` from a
+global install, or `pnpm dlx eas-cli <command>`, run in `apps/mobile`; the CI workflows pin its
+version, `EAS_CLI_VERSION`):
 
 ```sh
 pnpm --filter mobile exec expo install <package>   # ALWAYS to add a dependency to the app: SDK-compatible versions
 EXPO_OFFLINE=1 pnpm --filter mobile exec expo install --check   # versions that do not match the installed SDK
-pnpm start                         # dev server (needs a development build, not Expo Go)
+pnpm start                         # Metro (needs a development build, not Expo Go)
 pnpm android | pnpm ios            # compile and run a development build locally
 pnpm prebuild                      # regenerate apps/mobile/android/ and apps/mobile/ios/: after a native change
-pnpm dev                           # PostgreSQL, Redis, Mailpit up, then the API on :3010
-pnpm db:migrate                    # create (from schema.prisma) and apply migrations, regenerate the client
-pnpm db:seed                       # the example accounts and items
-pnpm lint                          # ESLint, zero warnings
-pnpm typecheck                     # contract drift + typed routes + tsc (apps and tooling scripts)
-pnpm test                          # Jest (app) and Vitest (API unit, OpenAPI drift spec)
-pnpm test:integration              # the API against PostgreSQL, Redis and Mailpit (services up)
-pnpm test:scripts                  # tests of the repository's scripts (the e2e proxy, the web image, deploy/vps)
-pnpm test:e2e                      # Playwright: the built landing and the web image (Docker)
-pnpm smoke --url <url> --api <url> # read-only checks of a deployment or the local stack
-pnpm iac:check                     # Terraform, TFLint, Trivy, cloud-init, the database roles (Docker)
-pnpm observability:check           # dashboards and alert rules: catalog, runbooks, promtool tests (Docker)
 pnpm expo:doctor                   # expo-doctor
-pnpm contract                      # openapi/openapi.json from the API, then apps/mobile/src/api/schema.d.ts
-pnpm verify                        # the local gates: run before declaring a task done
+pnpm test:e2e:mobile               # Maestro, on an emulator or simulator, through the e2e proxy
 ```
 
-Run `pnpm lint`, `pnpm typecheck` and `pnpm test` before declaring any task done, and
-`pnpm test:integration` when the API changed; `pnpm verify` before a pull request.
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin audit -->
+
+Audit Hub:
+
+```sh
+pnpm db:migrate --app audit-api --name <name>   # its own database
+pnpm dev:totp                      # the development accounts' second-factor code
+pnpm dev:demo                      # demo data for the panel (pnpm dev running)
+pnpm connector:check               # each connector in a copy of the product apps, through their gates
+```
+
+<!-- prometeo:end audit -->
+
+Run `pnpm lint`, `pnpm typecheck` and `pnpm test` before declaring any task done,
+`pnpm test:integration` when an API changed, and `pnpm verify` before a pull request.
 
 ## Rules
+
+### Everywhere
+
+- **The task contract.** A package exposes whichever of `generate`, `build`, `typecheck`, `lint`,
+  `test`, `test:coverage`, `test:integration` and `perf:check` apply, under those names; the root
+  runs them with Turborepo (`turbo.json`). A new package declares its dependencies on others as
+  `workspace:*` and never imports an app.
+- **Dependencies** go to the package that uses it (`pnpm --filter <package> add <dependency>`), the
+  repository's tooling to the root (`pnpm add -D -w <dependency>`). One that another package
+  already uses is declared once in the catalog of `pnpm-workspace.yaml` and as `catalog:` in each
+  `package.json` (`pnpm deps:check` fails otherwise; `node scripts/catalog.mjs --write` moves it).
+  Justify every new dependency in the pull request.
+- **Lint per package**: each package has its own `eslint.config.mjs`, composed from
+  `@prometeo/eslint-config`; change a rule there, not at the root. Never weaken a rule to pass.
+- **Profile-aware tooling**: a script or workflow never assumes an app exists; it asks
+  `scripts/lib/workspace.mjs` (`hasApp`, `apps`, `appHasScript`).
+- **Target markers**: content of a shared file that applies to some targets only goes between
+  `prometeo:begin <targets>` and `prometeo:end <targets>` lines in the file's comment syntax; a file
+  of one target goes in `OWNERSHIP` of `tooling/prometeo/targets.mjs`
+  ([docs/monorepo.md](docs/monorepo.md#target-markers)). `pnpm prometeo check` must pass.
+- **Configuration**: an API reads `process.env` only in its `src/env/env.ts` (lint rule); a new
+  variable goes in its `src/env/env.schema.ts`, its `.env.example` and docs/environment.md.
+  Optional integrations keep working when unconfigured.
+- **The APIs generate their contracts**: change the controllers and Zod schemas, run
+  `pnpm contract`, commit `openapi/*.json` and the clients' `src/api/schema.d.ts`; never edit
+  either by hand. Contract changes are additive ([docs/api-conventions.md](docs/api-conventions.md)).
+- **API modules**: Zod schemas in `dto/` with bounds, `@ZodBody`/`@ZodQuery`/`@ApiData`/`@ApiErrors`
+  on handlers, `@Auth(...)` on every non-public route, ownership checks in the service's query
+  (another user's record answers 404), `fieldError()` for a 400 about one field, an explicit
+  `select` on every query, bounded lists ([docs/authorization.md](docs/authorization.md)).
+- **Database**: edit the API's `prisma/schema.prisma`, then `pnpm db:migrate --name <name>`; never
+  edit a committed migration; a step that drops or renames what the running version reads needs its
+  `-- contract:` reason ([docs/database.md](docs/database.md#expand-and-contract)). No
+  `$queryRawUnsafe` / `$executeRawUnsafe` (lint rule).
+- **Errors and logs** in the APIs: `new Logger(...)` (redacted output: log ids, never personal
+  data) and `errorTracker()` for unexpected errors; external services through
+  `createExternalHttpClient`; `CacheService`, `LockService` and `IdempotencyService`, never Redis,
+  Sentry or the OpenTelemetry SDK directly (lint rule). Never `console.log`, never tokens, passwords
+  or personal data in logs, analytics or error reports.
+- **Tests** next to the code: `*.spec.ts(x)` for unit and component tests, `*.int.spec.ts` for an
+  API's integration tests (the real app over HTTP on PostgreSQL, with the authorization matrix of
+  every owned record), `e2e/<suite>/*.e2e.ts` for the browser suites. Never weaken a test, a lint
+  rule, a type or a threshold to make a check pass; fix the cause.
+- **Git**: branches `<type>/<description>`, Conventional Commits, never push to `main`.
+- **Never commit** `.env` files, keystores, certificates, service account keys, tokens or personal
+  data. Never weaken a supply-chain or security setting to get past a failure
+  (`minimumReleaseAge`, `trustPolicy`, `allowBuilds`, `scripts/dependency-policy.json`, workflow
+  `permissions`, pins); a `nosemgrep` or `eslint-disable` needs its reason on the same line and a
+  human reviewer.
+- **Releases** (builds, store submissions, OTA updates, deployments) are started by people through
+  the GitHub workflows, never by an agent.
+- **Bilingual docs**: `docs/manual.md`/`docs/manual.es.md` and `docs/step-by-step.md`/
+  `docs/step-by-step.es.md` exist in English and Spanish: a change to one (a command, a step, a
+  variable) goes to the other in the same change.
+
+<!-- prometeo:begin api -->
+
+### The product API
+
+- Browser sessions live on `/api/auth/*` (refresh token in an httpOnly cookie), mobile sessions on
+  `/api/mobile/*` (refresh token in the body, refused to browsers); each session is bound to its
+  client and access tokens carry it
+  ([docs/adr/0014-one-api-for-browser-and-mobile-sessions.md](docs/adr/0014-one-api-for-browser-and-mobile-sessions.md)).
+  `/api/auth/` is for anonymous routes only: a route that needs a session goes elsewhere.
+- Nothing ready-made in the database beyond the development accounts: a product feature brings its
+  own tables, module and tests ([docs/how-to.md](docs/how-to.md#add-an-api-module)).
+- Email and push go through their outboxes, queued in the transaction of the change they report.
+
+<!-- prometeo:end api -->
+<!-- prometeo:begin web -->
+
+### The web app
+
+- Call the API only through `apps/web/src/api/client.ts` and fold every result with `call()`
+  (`apps/web/src/api/errors.ts`); show failures with `describeFailure()`.
+- The access token lives in the session module's memory (`apps/web/src/auth/session.ts`): never in
+  `localStorage`, `sessionStorage` or a readable cookie. The refresh token is the API's httpOnly
+  cookie.
+- The browser has no `process.env`: the app's settings come from its runtime configuration
+  (`/app/app-config.json`, `apps/web/src/monitoring/runtimeConfig.ts`); a `VITE_*` value is public.
+  Sentry only through `apps/web/src/monitoring` (lint rule); `console.warn`/`console.error` only.
+- A new screen: a page in `apps/web/src/pages/`, its route under the guard it needs in
+  `apps/web/src/router.tsx` (lazy when few visits need it), its pattern in the API's Web Vitals
+  routes, a component test with `fetch` stubbed. The bundle stays within
+  `apps/web/performance-budget.json` (`pnpm perf:check`).
+
+<!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
+
+### The mobile app
 
 - **Native projects are generated.** `apps/mobile/android/` and `apps/mobile/ios/` are produced by
   `expo prebuild` (Continuous Native Generation) and never committed or edited by hand. Configure
@@ -96,9 +261,8 @@ Run `pnpm lint`, `pnpm typecheck` and `pnpm test` before declaring any task done
 - **No Expo Go.** After adding a library with native code, the app needs a new development build.
   A native change also means a new store build: it cannot ship as an OTA update.
 - **Dependencies**: prefer Expo SDK modules, then maintained New Architecture libraries
-  (reactnative.directory). Add with `pnpm --filter mobile exec expo install`, justify every new
-  dependency in the pull request, and never pin an older version than the SDK expects.
-  `pnpm expo:doctor` must pass.
+  (reactnative.directory). Add with `pnpm --filter mobile exec expo install`, and never pin an
+  older version than the SDK expects. `pnpm expo:doctor` must pass.
 - **Routes** live in `apps/mobile/src/app/` (Expo Router): every file there is a route,
   `_layout.tsx` files are navigators. Routes stay thin: they validate parameters and render a
   screen from `apps/mobile/src/features/`. Never navigate after auth events; the `Stack.Protected`
@@ -106,20 +270,10 @@ Run `pnpm lint`, `pnpm typecheck` and `pnpm test` before declaring any task done
 - **Data**: server data only through TanStack Query hooks in
   `apps/mobile/src/features/<feature>/api.ts`, using `api` from `apps/mobile/src/api/client.ts` and
   `unwrapWith(..., Schema)` (each schema `satisfies` its generated type); never `fetch` directly
-  (lint rule), never copy server data into Zustand or React state.
-- **The API generates the contract**: change the API's controllers and Zod schemas, run
-  `pnpm contract`, commit `openapi/openapi.json` and `apps/mobile/src/api/schema.d.ts`; never edit
-  either by hand. The app runs against that API only, locally and in the Maestro flows (no mock
-  API: [docs/adr/0013-real-api-only.md](docs/adr/0013-real-api-only.md)). Contract changes are
-  additive: installed apps keep the old contract ([docs/api-conventions.md](docs/api-conventions.md)).
-- **API modules**: Zod schemas in `dto/` with bounds, `@ZodBody`/`@ZodQuery`/`@ApiData`/`@ApiErrors`
-  on handlers, `@Auth(...)` on every non-public route, ownership checks in the service's query
-  (another user's record answers 404), `fieldError()` for a 400 about one field, an explicit
-  `select` on every query, bounded lists ([docs/authorization.md](docs/authorization.md)).
-- **Database**: edit `apps/api/prisma/schema.prisma`, then `pnpm db:migrate --name <name>`; never
-  edit a committed migration; a step that drops or renames what the running version reads needs its
-  `-- contract:` reason ([docs/database.md](docs/database.md#expand-and-contract)). No
-  `$queryRawUnsafe` / `$executeRawUnsafe` (lint rule).
+  (lint rule), never copy server data into Zustand or React state. The app runs against the real
+  API only, locally and in the Maestro flows
+  ([docs/adr/0013-real-api-only.md](docs/adr/0013-real-api-only.md)); installed apps keep the old
+  contract, so the API's changes stay additive.
 - **UI**: components from `apps/mobile/src/ui` only (`Text`, `Button`, `TextField`, `Image`…), theme
   values only (no color literals), every control with an accessible role and label, 48 dp touch
   targets, loading/empty/error/offline states; messages that appear without navigation use
@@ -129,42 +283,58 @@ Run `pnpm lint`, `pnpm typecheck` and `pnpm test` before declaring any task done
 - **Configuration**: the app reads it from `apps/mobile/src/config/env.ts` only; a new variable goes
   in `apps/mobile/src/config/env.schema.ts`, its line in `apps/mobile/src/config/env.ts`,
   `apps/mobile/.env.example` and docs/releases.md#environment-variables. `EXPO_PUBLIC_*` values are
-  public: never a secret. The API reads `process.env` only in `apps/api/src/env/env.ts` (lint rule);
-  a new variable goes in `apps/api/src/env/env.schema.ts`, `apps/api/.env.example` and
-  docs/environment.md. Optional integrations keep working when unconfigured.
+  public: never a secret.
 - **Storage**: through `apps/mobile/src/lib/storage` only; credentials in `secureStorage`, nothing
   sensitive in `persistentStorage`, no AsyncStorage. New data the app keeps or sends gets its row in
   the data inventory (SECURITY.md#data-inventory) and, if it belongs to the user, is cleared at
   sign-out.
 - **Offline**: online-only writes unless the five requirements of
   docs/mobile-architecture.md#offline are met; never add a generic sync engine.
-- **Errors and logs**: in the app, `AppError` + `userMessage()` for users, `reportError()` and
-  `logger` for developers; in the API, `new Logger(...)` (redacted output: log ids, never personal
-  data) and `errorTracker()` for unexpected errors; external services through
-  `createExternalHttpClient`; `CacheService`, `LockService` and `IdempotencyService`, never Redis,
-  Sentry or the OpenTelemetry SDK directly (lint rule). Never `console.log`, never tokens, passwords
-  or personal data in logs, analytics or error reports.
+- **Errors and logs**: `AppError` + `userMessage()` for users, `reportError()` and `logger` for
+  developers.
 - **Links and notifications** are untrusted input: accepted paths go in
   `apps/mobile/src/lib/links.ts` with a test; a link never performs an action by itself.
-- **Tests** next to the code: in the app, `*.spec.ts(x)` for unit and component tests,
-  `*.int.spec.tsx` for screen-to-API integration, queried by role and label, and Maestro flows in
-  `apps/mobile/.maestro/flows/` for critical journeys; in the API, `*.spec.ts` (no database) and
-  `*.int.spec.ts` (the real app over HTTP on PostgreSQL), with the authorization matrix of every
-  owned record. Never weaken a test, a lint rule, a type or a threshold to make a check pass; fix
-  the cause.
-- **Git**: branches `<type>/<description>`, Conventional Commits, never push to `main`.
-- **Never commit** `.env` files, keystores, certificates, service account keys, tokens or personal
-  data. Never weaken a supply-chain or security setting to get past a failure
-  (`minimumReleaseAge`, `trustPolicy`, `allowBuilds`, `scripts/dependency-policy.json`, workflow
-  `permissions`, pins); a `nosemgrep` or `eslint-disable` needs its reason on the same line and a
-  human reviewer.
-- **Releases** (builds, store submissions, OTA updates, deployments of the API) are started by
-  people through the GitHub workflows, never by an agent.
-- **The landing** (`apps/landing`): every text in `src/i18n/en.ts` and `es.ts` in the same change
-  (the build refuses a missing one); no client JavaScript (the CSP has `script-src 'none'` and the
-  budget 0 kB); Tailwind classes from `src/styles/global.css` only (lint). The app's links live
-  under `/app/` in three places that change together: the API's `APP_BASE_PATH`,
-  `apps/mobile/src/lib/links.ts` and the web image (`apps/landing/nginx`); tests check they agree.
-- **Bilingual docs**: `docs/manual.md`/`docs/manual.es.md` and `docs/step-by-step.md`/
-  `docs/step-by-step.es.md` exist in English and Spanish: a change to one (a command, a step, a
-  variable) goes to the other in the same change.
+- **Tests**: `*.int.spec.tsx` for screen-to-API integration with `fetch` stubbed, queried by role
+  and label; Maestro flows in `apps/mobile/.maestro/flows/` for critical journeys.
+
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin landing -->
+
+### The landing
+
+- Every text in `apps/landing/src/i18n/en.ts` and `es.ts` in the same change (the build refuses a
+  missing one).
+- No client JavaScript, no inline style, nothing from another origin: the CSP refuses them and the
+  JavaScript budget is 0 kB (`apps/landing/performance-budget.json`).
+- Tailwind classes from `apps/landing/src/styles/global.css` only, in Tailwind's order (lint).
+
+<!-- prometeo:end landing -->
+<!-- prometeo:begin mobile -->
+
+- The app's links live under `/app/` in three places that change together: the API's
+  `APP_BASE_PATH`, `apps/mobile/src/lib/links.ts` and the public web image (`deploy/web-image`);
+  tests check they agree.
+
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin audit -->
+
+### Audit Hub
+
+- It is independent of the product: its own database (`audit`), server, images and contract.
+  Never import from the product API or share its tables; `pnpm db:migrate --app audit-api` for its
+  migrations.
+- The audit log is append-only: its tables (events, catalogs, seals, retention and erasure runs,
+  legal holds) refuse UPDATE, and DELETE outside the database's own retention and erasure
+  functions, through a trigger and the runtime role's grants
+  ([ADR 0007](docs/audit/adr/0007-make-audit-tables-append-only-with-retention-in-the-database.md)).
+  Never write code that updates or deletes them, or that widens those grants.
+- Every account signs in with a second factor; sensitive actions ask for a recent authentication.
+  Never add a route that skips either.
+- The event contract (`packages/audit-contract`) and the connectors (`packages/audit-nestjs`,
+  `-web`, `-expo`) are installed as source in other projects: keep them compatible with the
+  versions already installed, and run `pnpm connector:check` after changing a connector, the
+  contract or a product app a connector goes into.
+- The panel follows the web app's rules: the API through `apps/audit-panel/src/api/client.ts` and
+  `call()`, the access token in memory, Sentry through `src/monitoring` only.
+
+<!-- prometeo:end audit -->

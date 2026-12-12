@@ -1,6 +1,6 @@
 # pnpm settings of Prometeo: one workspace for every deployable in apps/ and
 # every shared library and configuration in packages/
-# (docs/adr/0026-one-monorepo-for-every-profile.md). A project keeps the apps
+# (docs/adr/0015-one-monorepo-for-every-profile.md). A project keeps the apps
 # of its profile only (`pnpm prometeo init`); every setting below applies to
 # whichever remain. Isolated installs (pnpm's default) are supported by Expo
 # since SDK 54: every import must be a declared dependency of the package that

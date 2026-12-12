@@ -3,8 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { DatabasePrivilegesService } from './database-privileges.service.js';
 
-function service(rows: Promise<unknown[]>) {
-  const prisma = { $queryRaw: vi.fn(() => rows) };
+/** `tables`: the append-only tables' rights; `open`: definer functions anyone may run. */
+function service(tables: Promise<unknown[]>, open: Promise<unknown[]> = Promise.resolve([])) {
+  const prisma = { $queryRaw: vi.fn().mockReturnValueOnce(tables).mockReturnValueOnce(open) };
   return new DatabasePrivilegesService(prisma as unknown as PrismaService);
 }
 
@@ -40,6 +41,18 @@ describe('DatabasePrivilegesService', () => {
       expect.stringContaining('can update or delete audit_events, integrity_seals'),
     );
     expect(Logger.prototype.error).not.toHaveBeenCalled();
+  });
+
+  it('names the SECURITY DEFINER functions every role may run, as after a restore', async () => {
+    const privileges = service(
+      Promise.resolve([{ table: 'audit_events', mutable: false }]),
+      Promise.resolve([{ name: 'audit_delete_events' }, { name: 'audit_erase_subject' }]),
+    );
+    await expect(privileges.check()).resolves.toBe('too_broad');
+    const [message] = vi.mocked(Logger.prototype.log).mock.calls[0] ?? [];
+    expect(message).toContain('Every role may execute audit_delete_events, audit_erase_subject');
+    expect(message).toContain("audit_apply_runtime_privileges('app_runtime')");
+    expect(message).not.toContain('can update or delete');
   });
 
   it('is unknown when the database cannot answer', async () => {

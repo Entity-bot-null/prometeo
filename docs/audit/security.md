@@ -332,11 +332,15 @@ The audit log is append-only in the database itself, whoever writes to it
     application's whole log) and `audit_finish_application_deletion` (what was derived from that
     log, once it is empty).
 - **The API's role cannot change them either.** `audit_apply_runtime_privileges('app_runtime')`
-  takes `UPDATE`, `DELETE` and `TRUNCATE` on those tables away from the API's role and grants it
-  those functions. The migration calls it; call it again, as the migrator, after any
-  `GRANT … ON ALL TABLES` (in Audit Hub's deployment, under `deploy/`, and after a restore:
-  [disaster-recovery.md](../disaster-recovery.md#restore-procedure)). The API checks its own
-  rights at boot (`app_database_privileges_ok`, alert `AuditHubDatabasePrivilegesTooBroad`); in
+  takes `UPDATE`, `DELETE` and `TRUNCATE` on those tables away from the API's role, takes
+  `EXECUTE` on those functions away from `PUBLIC` and grants them to the API's role. The migration
+  calls it; call it again, as the migrator, after any `GRANT … ON ALL TABLES` (in Audit Hub's
+  deployment, under `deploy/`) and after every restore
+  ([disaster-recovery.md](../disaster-recovery.md#restore-procedure)): the nightly backup is
+  dumped with `--no-privileges`, so a restore brings the functions back with PostgreSQL's default,
+  `EXECUTE` for every role, and they delete audit records as their owner. The API checks its own
+  rights at boot: append-only tables it can change, or a `SECURITY DEFINER` function every role
+  may run (`app_database_privileges_ok`, alert `AuditHubDatabasePrivilegesTooBroad`); in
   development it connects as the owner and says so in its log.
 - **`recorded_at` belongs to the database:** a trigger sets it to the transaction's start, to the
   millisecond, whatever the insert says, and refuses a transaction without a `transaction_timeout`

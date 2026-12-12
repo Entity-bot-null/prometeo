@@ -12,7 +12,10 @@ export const APPEND_ONLY_TABLES = ['audit_events', 'event_personal', 'integrity_
 // The API's own role must not be able to change audit records: the trigger
 // refuses it anyway, and the missing grant is the first wall. Running as the
 // tables' owner (a copied development configuration), or after roles.sql gave
-// UPDATE back without audit_apply_runtime_privileges(), shows here: an error
+// UPDATE back without audit_apply_runtime_privileges(), shows here, and so does
+// a SECURITY DEFINER function anyone may run (they delete audit records as
+// their owner: a restore of a --no-privileges backup gives PUBLIC their
+// EXECUTE back until audit_apply_runtime_privileges() runs again): an error
 // in production and the gauge app_database_privileges_ok, which
 // AuditHubDatabasePrivilegesTooBroad reads. Readiness is left alone: the
 // template's health contract stays as it is, and the API still works.
@@ -39,10 +42,29 @@ export class DatabasePrivilegesService implements OnApplicationBootstrap {
         SELECT t AS "table",
                has_table_privilege(current_user, t, 'UPDATE') OR has_table_privilege(current_user, t, 'DELETE') AS "mutable"
         FROM unnest(${[...APPEND_ONLY_TABLES]}::text[]) AS t`;
+      // The schema's SECURITY DEFINER functions every role may execute.
+      const open = await this.prisma.$queryRaw<{ name: string }[]>`
+        SELECT DISTINCT p.proname AS "name"
+        FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = current_schema() AND p.prosecdef
+          AND has_function_privilege('public', p.oid, 'EXECUTE')
+        ORDER BY 1`;
       const mutable = rows.filter((row) => row.mutable).map((row) => row.table);
-      this.state = mutable.length === 0 ? 'ok' : 'too_broad';
-      if (mutable.length > 0) {
-        const message = `The API's database role can update or delete ${mutable.join(', ')}: run it as app_runtime, and audit_apply_runtime_privileges('app_runtime') after any GRANT (docs/audit/adr/0007).`;
+      const problems = [
+        ...(mutable.length === 0
+          ? []
+          : [
+              `The API's database role can update or delete ${mutable.join(', ')}: run it as app_runtime`,
+            ]),
+        ...(open.length === 0
+          ? []
+          : [
+              `Every role may execute ${open.map((row) => row.name).join(', ')} (a restore without privileges?)`,
+            ]),
+      ];
+      this.state = problems.length === 0 ? 'ok' : 'too_broad';
+      if (problems.length > 0) {
+        const message = `${problems.join('. ')}. Run audit_apply_runtime_privileges('app_runtime') after any GRANT or restore (docs/audit/adr/0007).`;
         // Expected in development and tests, where the API connects as the owner.
         if (env.NODE_ENV === 'production') this.logger.error(message);
         else this.logger.log(`${message} (Expected outside production.)`);

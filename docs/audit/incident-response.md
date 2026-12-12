@@ -70,7 +70,7 @@ started with a deployment, roll back first and investigate after.
 
 ### 1. API down
 
-- **Alerts:** `ApiMetricsAbsent` (no metrics at all); the external uptime checks.
+- **Alerts:** `AuditApiMetricsAbsent` (no metrics at all); the external uptime checks.
 - **Symptoms:** the uptime check on a page that calls the API fails; `/api/*` answers nginx's 502
   or 504 while `/healthz` (nginx alone) still answers 200; no access log lines from the API.
 - **Impact:** total for signed-in use: the app shell loads, every API call fails, nobody can sign in.
@@ -95,7 +95,7 @@ started with a deployment, roll back first and investigate after.
 
 ### 2. Readiness failing
 
-- **Alerts:** `ApiReadinessFailing`.
+- **Alerts:** `AuditApiReadinessFailing`.
 - **Symptoms:** instances marked unready, taken out of the load balancer; `GET /api/health/ready`
   answers 503 with the reason in the message: `Database unreachable`, `Redis unreachable` (only
   with `REDIS_REQUIRED=true`) or `Shutting down`. `status: "degraded"` with 200 is not a failure.
@@ -118,7 +118,7 @@ started with a deployment, roll back first and investigate after.
 
 ### 3. Database unavailable
 
-- **Alerts:** `ApiDatabaseErrors`; often `ApiReadinessFailing` with it.
+- **Alerts:** `AuditApiDatabaseErrors`; often `AuditApiReadinessFailing` with it.
 - **Symptoms:** readiness 503 `Database unreachable`; 5xx lines ending `, database)`;
   `app_server_errors_total{error_origin="database"}` rising; Sentry issues with `error.origin:
 database`; failing pg spans. The API keeps running (it even starts without a database, and
@@ -148,7 +148,7 @@ database system is in recovery mode` (restart or failover). The provider's statu
 
 ### 4. Redis unavailable
 
-- **Alerts:** `ApiDegradedMode` (`feature`, `dependency_name` labels).
+- **Alerts:** `AuditApiDegradedMode` (`feature`, `dependency_name` labels).
 - **Symptoms:** `Redis unavailable (<host>): <reason>` once per outage, or
   `Redis is not answering (<host>)` when it stays connected but stops replying; readiness
   `status: "degraded"`, `checks.redis: "unavailable"` (200); `Rate limiting falls back to
@@ -178,8 +178,8 @@ per-instance counters`; `Cache unavailable, serving from the source`;
 
 ### 5. High 5xx rate
 
-- **Alerts:** `ApiAvailabilityBudgetFastBurn` (CRITICAL), `ApiAvailabilityBudgetSlowBurn`,
-  `ApiRouteErrorRatioHigh` (one route).
+- **Alerts:** `AuditApiAvailabilityBudgetFastBurn` (CRITICAL), `AuditApiAvailabilityBudgetSlowBurn`,
+  `AuditApiRouteErrorRatioHigh` (one route).
 - **Symptoms:** availability burn rate alert; Sentry spike; 5xx lines
   `METHOD /path -> 5xx (request <id>, <origin>)`.
 - **Impact:** the routes affected, for every user who calls them.
@@ -201,8 +201,8 @@ per-instance counters`; `Cache unavailable, serving from the source`;
 
 ### 6. High latency
 
-- **Alerts:** `ApiLatencyBudgetFastBurn` (CRITICAL), `ApiLatencyBudgetSlowBurn`,
-  `ApiRouteLatencyHigh` (one route), `ApiDatabasePoolSaturated`.
+- **Alerts:** `AuditApiLatencyBudgetFastBurn` (CRITICAL), `AuditApiLatencyBudgetSlowBurn`,
+  `AuditApiRouteLatencyHigh` (one route), `AuditApiDatabasePoolSaturated`.
 - **Symptoms:** p95 or p99 of `http.server.request.duration` above the latency SLO, latency burn
   rate alert, users reporting slowness; nginx's access log `request_time`.
 - **Impact:** slow pages, client timeouts, retries that add load.
@@ -224,7 +224,7 @@ per-instance counters`; `Cache unavailable, serving from the source`;
 
 ### 7. Memory or CPU pressure
 
-- **Alerts:** `ApiEventLoopDelayHigh`.
+- **Alerts:** `AuditApiEventLoopDelayHigh`.
 - **Symptoms:** CPU near the container's limit or throttled; `process.memory.usage` (RSS) or
   `v8js.memory.heap.used` growing toward the memory limit; longer `v8js.gc.duration`; event loop
   delay; restarts with exit code 137 (killed for memory).
@@ -364,7 +364,7 @@ per-instance counters`; `Cache unavailable, serving from the source`;
 
 ### 12. External dependency outage
 
-- **Alerts:** `ApiDependencyFailing` (`dependency_name` label).
+- **Alerts:** `AuditApiDependencyFailing` (`dependency_name` label).
 - **Symptoms:** 502 (`An upstream service failed`) or 504 (`An upstream service did not answer in
 time`) on the routes that call a provider; 5xx lines ending `dependency: <name>)`; warnings from
   the `External:<name>` logger (`METHOD /path <status|timeout|network_error> <ms>ms attempts=<n>`);
@@ -423,7 +423,7 @@ time`) on the routes that call a provider; 5xx lines ending `dependency: <name>)
 
 ### 15. Poor Web Vitals
 
-- **Alerts:** `WebVitalsLcpPoor`, `WebVitalsInpPoor`, `WebVitalsClsPoor` (`page_route` label).
+- **Alerts:** `AuditWebVitalsLcpPoor`, `AuditWebVitalsInpPoor`, `AuditWebVitalsClsPoor` (`page_route` label).
 - **Symptoms:** a page's p75 above "good" for 30 minutes: LCP above 2.5 s (the main content
   appears late), INP above 200 ms (clicks and typing respond late), CLS above 0.1 (the layout
   jumps); users reporting a slow or jumpy page.
@@ -448,7 +448,7 @@ time`) on the routes that call a provider; 5xx lines ending `dependency: <name>)
 
 ### 16. Email not delivered
 
-- **Alerts:** `ApiMailBacklog` (messages wait more than 15 minutes), `ApiMailDeliveryFailed`
+- **Alerts:** `AuditApiMailBacklog` (messages wait more than 15 minutes), `AuditApiMailDeliveryFailed`
   (`mail_kind` label: messages given up on).
 - **Symptoms:** users do not receive password resets or confirmations; readiness
   `checks.mail: "degraded"` (200, the instance still serves); in the log
@@ -663,14 +663,15 @@ time`) on the routes that call a provider; 5xx lines ending `dependency: <name>)
 ### 23. Database role can change audit records
 
 - **Alerts:** `AuditHubDatabasePrivilegesTooBroad` (critical: the API's role has UPDATE or
-  DELETE on the append-only tables).
+  DELETE on the append-only tables, or every role may run a `SECURITY DEFINER` function).
 - **Symptoms:** `app_database_privileges_ok` at 0; Audit Hub's log at boot: `The API's database
-role can update or delete audit_events, …`.
+role can update or delete audit_events, …` or `Every role may execute audit_delete_events, …`.
 - **Impact:** the triggers still refuse any update or delete, but the first wall is down: whoever
   takes over the API's credentials is one step closer to changing the audit log (docs/audit/adr/0007).
 - **First checks:** which role the API connects as (`DATABASE_URL`: it must be `app_runtime`, not
   the migrator that owns the tables); whether a `GRANT … ON ALL TABLES` ran after the last
-  migration (roles.sql, a manual grant) without `audit_apply_runtime_privileges` after it.
+  migration (roles.sql, a manual grant), or a restore (its backup has no privileges), without
+  `audit_apply_runtime_privileges` after it.
 - **Signals:** `app_database_privileges_ok`; `SELECT has_table_privilege('app_runtime',
 'audit_events', 'UPDATE')`.
 - **Immediate actions:** connected as the migrator: `SELECT

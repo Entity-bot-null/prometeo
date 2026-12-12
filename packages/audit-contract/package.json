@@ -25,14 +25,14 @@
     "schemas": "tsc -p tsconfig.build.json && node scripts/generate-schemas.mjs"
   },
   "dependencies": {
-    "zod": "^4.6.7"
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@prometeo/eslint-config": "workspace:*",
-    "@types/node": "^24.19.2",
-    "@vitest/coverage-v8": "^5.0.4",
-    "eslint": "^10.15.0",
-    "typescript": "~6.0.3",
-    "vitest": "^5.0.4"
+    "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }

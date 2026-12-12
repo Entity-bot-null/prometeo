@@ -16,19 +16,19 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "tailwindcss": "^4.3.5"
+    "tailwindcss": "catalog:"
   },
   "devDependencies": {
-    "@astrojs/check": "^0.9.12",
-    "@astrojs/sitemap": "^3.7.4",
+    "@astrojs/check": "catalog:",
+    "@astrojs/sitemap": "catalog:",
     "@prometeo/eslint-config": "workspace:*",
-    "@tailwindcss/vite": "^4.3.5",
-    "@types/node": "^24.19.2",
-    "@vitest/coverage-v8": "^5.1.0",
-    "astro": "^7.4.7",
-    "eslint": "^10.15.0",
-    "eslint-plugin-jsx-a11y-x": "^0.2.0",
-    "typescript": "~6.0.3",
-    "vitest": "^5.1.0"
+    "@tailwindcss/vite": "catalog:",
+    "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "astro": "catalog:",
+    "eslint": "catalog:",
+    "eslint-plugin-jsx-a11y-x": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }

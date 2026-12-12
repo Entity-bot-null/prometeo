@@ -13,17 +13,17 @@
   },
   "dependencies": {
     "@prometeo/audit-contract": "workspace:*",
-    "@tanstack/react-query": "^5.104.2",
-    "react": "^19.3.0",
-    "zod": "^4.6.7"
+    "@tanstack/react-query": "catalog:",
+    "react": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@prometeo/eslint-config": "workspace:*",
-    "@types/node": "^24.19.2",
-    "@types/react": "^19.3.0",
-    "@vitest/coverage-v8": "^5.0.4",
-    "eslint": "^10.15.0",
-    "typescript": "~6.0.3",
-    "vitest": "^5.0.4"
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }

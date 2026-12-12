@@ -64,8 +64,8 @@
     "@playwright/test": "^1.65.0",
     "@prometeo/eslint-config": "workspace:*",
     "@secretlint/secretlint-rule-preset-recommend": "^13.1.0",
-    "@types/node": "^24.19.2",
-    "eslint": "^10.15.0",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
     "husky": "^9.1.7",
     "lint-staged": "^17.6.0",
     "parse5": "^8.1.0",
@@ -73,7 +73,7 @@
     "prettier-plugin-astro": "^1.1.2",
     "secretlint": "^13.1.0",
     "turbo": "^2.11.0",
-    "typescript": "~6.0.3",
+    "typescript": "catalog:",
     "yaml": "^2.9.1"
   },
   "type": "module"

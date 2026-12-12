@@ -11,6 +11,80 @@ packages:
   - apps/*
   - packages/*
 
+# Every dependency two or more packages use, at one version: each
+# package.json declares it as `catalog:` (scripts/catalog.mjs; pnpm deps:check
+# fails on a shared dependency declared apart). Expo-managed versions of the
+# mobile app stay in its own package.json (scripts/catalog.mjs).
+catalog:
+  '@astrojs/check': ^0.9.12
+  '@astrojs/sitemap': ^3.7.4
+  '@nestjs/cli': ^12.0.12
+  '@nestjs/common': ^12.4.0
+  '@nestjs/core': ^12.4.0
+  '@nestjs/jwt': ^12.0.4
+  '@nestjs/platform-express': ^12.4.0
+  '@nestjs/schematics': ^12.0.13
+  '@nestjs/swagger': ^12.1.1
+  '@nestjs/testing': ^12.4.0
+  '@nestjs/throttler': ^6.7.1
+  '@opentelemetry/api': ^1.10.0
+  '@opentelemetry/context-async-hooks': ^3.1.0
+  '@opentelemetry/core': ^3.1.0
+  '@opentelemetry/exporter-metrics-otlp-http': ^0.301.0
+  '@opentelemetry/exporter-trace-otlp-http': ^0.301.0
+  '@opentelemetry/instrumentation': ^0.301.0
+  '@opentelemetry/instrumentation-express': ^0.73.0
+  '@opentelemetry/instrumentation-http': ^0.301.0
+  '@opentelemetry/instrumentation-pg': ^0.78.0
+  '@opentelemetry/instrumentation-runtime-node': ^0.38.0
+  '@opentelemetry/instrumentation-undici': ^0.35.0
+  '@opentelemetry/resources': ^3.1.0
+  '@opentelemetry/sdk-metrics': ^3.1.0
+  '@opentelemetry/sdk-trace': ^3.1.0
+  '@opentelemetry/semantic-conventions': ^1.45.0
+  '@prisma/adapter-pg': 7.10.1
+  '@prisma/client': 7.10.1
+  '@redis/client': ^6.3.1
+  '@sentry/browser': ^11.16.0
+  '@sentry/core': ^11.11.0
+  '@tailwindcss/vite': ^4.3.5
+  '@tanstack/react-query': ^5.107.1
+  '@testing-library/jest-dom': ^8.0.0
+  '@testing-library/react': ^16.3.3
+  '@testing-library/user-event': ^14.6.13
+  '@types/express': ^5.0.6
+  '@types/node': ^24.19.2
+  '@types/pg': ^8.23.1
+  '@types/react': ^19.3.0
+  '@types/react-dom': ^19.3.0
+  '@types/supertest': ^7.2.1
+  '@vitejs/plugin-react': ^6.3.0
+  '@vitest/coverage-v8': ^5.1.1
+  argon2: ^0.45.2
+  astro: ^7.4.7
+  eslint: ^10.15.0
+  eslint-plugin-jsx-a11y-x: ^0.2.0
+  helmet: ^8.3.0
+  import-in-the-middle: ^3.6.0
+  jsdom: ^31.0.1
+  nodemailer: ^10.3.1
+  openapi-fetch: ^0.17.0
+  openapi-typescript: ^7.13.0
+  pg: ^8.23.1
+  prisma: 7.10.1
+  react: ^19.3.1
+  react-dom: ^19.3.1
+  react-router: ^8.5.2
+  reflect-metadata: ^0.2.2
+  rxjs: ^7.8.2
+  supertest: ^7.3.1
+  tailwindcss: ^4.3.5
+  typescript: ~6.0.3
+  vite: ^8.3.8
+  vitest: ^5.1.1
+  web-vitals: ^6.2.3
+  zod: ^4.6.7
+
 # Fail the install on a Node.js version outside package.json "engines".
 engineStrict: true
 

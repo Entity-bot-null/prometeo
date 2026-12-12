@@ -62,6 +62,7 @@ function fixture() {
     'apps/landing/package.json': '{"name":"landing"}',
     'apps/audit-api/package.json': '{"name":"audit-api"}',
     'apps/audit-panel/package.json': '{"name":"audit-panel"}',
+    'apps/site/package.json': '{"name":"site"}',
     'packages/audit-contract/package.json': '{"name":"@prometeo/audit-contract"}',
     '.github/workflows/eas-build.yml': 'name: EAS build\n',
     'docker-compose.yml': [

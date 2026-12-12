@@ -30,6 +30,20 @@ export const CONTRACTS = [
 ];
 
 /**
+ * The environment each API exports its contract in: the fixed, fake values of
+ * its unit specs (its vitest.config.ts), so the document is the one its drift
+ * spec builds. Under NODE_ENV=test an API reads no .env file: a developer's
+ * own settings never change the contract, and a project just created, with no
+ * .env yet (`pnpm prometeo init` runs this), exports it too. The app is never
+ * initialized: nothing connects to that database.
+ */
+export const EXPORT_ENV = Object.freeze({
+  NODE_ENV: 'test',
+  DATABASE_URL: 'postgresql://unit@127.0.0.1:5432/unit',
+  JWT_ACCESS_SECRET: 'unit-only-secret-not-for-real-use-'.padEnd(64, '0'),
+});
+
+/**
  * The steps for the packages present.
  * @param {{ dir: string; name: string; scripts: string[] }[]} present the
  *   workspace packages, each with its folder, package name and scripts
@@ -86,7 +100,8 @@ if (isCli) {
   }
   for (const { package: name, dir, script, contract } of steps) {
     console.log(`\n▸ ${dir}: ${script} (${contract})`);
-    const status = runPnpm(['--filter', name, 'run', script]);
+    const env = script === 'openapi:export' ? { ...process.env, ...EXPORT_ENV } : process.env;
+    const status = runPnpm(['--filter', name, 'run', script], env);
     if (status !== 0) {
       console.error(`\`pnpm --filter ${name} ${script}\` failed: the contract is not up to date.`);
       process.exit(status);

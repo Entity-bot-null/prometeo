@@ -844,7 +844,7 @@ Web Vitals se activan por despliegue ([Monitorización y alertas](#monitorizaci�
    `apps/mobile/app.config.ts`. `pnpm test` comprueba el contraste del texto en los dos temas.
 1. Los textos de las pantallas (`apps/mobile/src/features/*`), los puntos del onboarding, el nombre
    de la app.
-1. Una pantalla por funcionalidad: [how-to.md](how-to.md#add-a-screen-to-the-app). Los flujos de
+1. Una pantalla por funcionalidad: [how-to.md](how-to.md#add-a-screen-to-the-mobile-app). Los flujos de
    Maestro esperan `Hello, Member` en la pantalla de inicio después de iniciar sesión: apúntalos a
    la tuya cuando la sustituyas.
 1. Los iconos y la splash son nativos: `pnpm prebuild`, y después `pnpm android` / `pnpm ios`, para

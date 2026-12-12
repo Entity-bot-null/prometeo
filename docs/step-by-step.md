@@ -809,7 +809,7 @@ the typed client ([how-to.md](how-to.md)). Error reports and Web Vitals turn on 
 1. Colors: `apps/mobile/src/ui/theme/tokens.ts` (palette, light and dark) and `APP.colors` in
    `apps/mobile/app.config.ts`. `pnpm test` checks the contrast of text in both themes.
 1. The texts of the screens (`apps/mobile/src/features/*`), the onboarding points, the app name.
-1. A screen for each feature: [how-to.md](how-to.md#add-a-screen-to-the-app). The Maestro flows
+1. A screen for each feature: [how-to.md](how-to.md#add-a-screen-to-the-mobile-app). The Maestro flows
    wait for `Hello, Member` on the home screen after sign-in: point them at yours when you
    replace it.
 1. Icons and splash are native: `pnpm prebuild`, then `pnpm android` / `pnpm ios`, to see them.

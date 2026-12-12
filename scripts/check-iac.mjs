@@ -38,12 +38,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { rolesScript } from './iac-database.mjs';
+// prometeo:begin api,audit
 import { hasApp } from './lib/workspace.mjs';
+// prometeo:end api,audit
 import { ensureImage, pullableImage, toolImage } from './tool-image.mjs';
 
 const INFRA = fileURLToPath(new URL('../infra/terraform', import.meta.url));
+// prometeo:begin api,audit
 /** @param {string} path from the repository root */
 const repositoryPath = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
+// prometeo:end api,audit
 
 // prometeo:begin audit
 // Audit Hub's migrations take UPDATE, DELETE and TRUNCATE on the audit log

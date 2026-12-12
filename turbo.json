@@ -8,7 +8,7 @@
       "dependsOn": ["^transit"]
     },
     "generate": {
-      "outputs": ["src/prisma/generated/**", "expo-env.d.ts", ".expo/types/**"]
+      "outputs": ["src/prisma/generated/**", "expo-env.d.ts", ".expo/types/**", ".astro/**"]
     },
     "build": {
       "dependsOn": ["^build", "generate"],

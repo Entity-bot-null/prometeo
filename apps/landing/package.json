@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/astro.mjs dev",
+    "generate": "node scripts/astro.mjs sync",
     "build": "node scripts/astro.mjs check --minimumFailingSeverity warning && node scripts/astro.mjs build",
     "preview": "node scripts/astro.mjs preview",
     "typecheck": "node scripts/astro.mjs check --minimumFailingSeverity warning",

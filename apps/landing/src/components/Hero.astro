@@ -3,7 +3,7 @@
 // what this is, and the one action; the app itself on a phone beside them on
 // wide screens, below them on narrow ones.
 import { localePath, messages, type Locale } from '../i18n';
-import ItemsScreen from './fragments/ItemsScreen.astro';
+import HomeScreen from './fragments/HomeScreen.astro';
 import Headline from './Headline.astro';
 
 interface Props {
@@ -31,6 +31,6 @@ const t = messages(locale);
     </div>
   </div>
   <div class="reveal-load flex justify-center [--d:640ms] lg:col-span-4 lg:justify-end">
-    <ItemsScreen label={t.home.phone} />
+    <HomeScreen label={t.home.phone} />
   </div>
 </section>

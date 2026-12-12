@@ -3,7 +3,9 @@ import { fieldError } from '../common/errors/validation-failed.exception.js';
 import { errorSummary } from '../common/logging/error-summary.js';
 import { MailOutboxService } from '../infrastructure/mail/mail-outbox.service.js';
 import type { PasswordChangedPayload } from '../infrastructure/mail/templates/password-changed.template.js';
+// prometeo:begin mobile
 import { PushOutboxService } from '../infrastructure/push/push-outbox.service.js';
+// prometeo:end mobile
 import { Prisma } from '../prisma/generated/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { consumeAccountToken, tokenOwner } from './account-tokens.js';
@@ -29,7 +31,9 @@ export class PasswordResetService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly mail: MailOutboxService,
+    // prometeo:begin mobile
     private readonly push: PushOutboxService,
+    // prometeo:end mobile
   ) {}
 
   /** A link can be sent: email is configured. */
@@ -111,10 +115,14 @@ export class PasswordResetService {
         userId: account.id,
         payload,
       });
+      // prometeo:begin mobile
       await this.push.enqueue(tx, { kind: 'password_changed', userId: account.id });
+      // prometeo:end mobile
     }, ACCOUNT_TRANSACTION);
     this.mail.notifyQueued();
+    // prometeo:begin mobile
     this.push.notifyQueued();
+    // prometeo:end mobile
     this.logger.log(`Password reset for user ${owner.id}: every session ended`);
   }
 

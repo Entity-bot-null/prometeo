@@ -10,8 +10,7 @@ import {
 import { fieldError } from '../common/errors/validation-failed.exception.js';
 import { hashAccountToken, matchesLinkToken } from '../auth/account-tokens.js';
 import { normalizeEmail } from '../auth/auth.constants.js';
-import { AuthService, type SignInResult } from '../auth/auth.service.js';
-import type { SessionClient } from '../common/types/request-user.js';
+import { AuthService, type SessionStart, type SignInResult } from '../auth/auth.service.js';
 import type { AuthUser } from '../auth/dto/auth.schemas.js';
 import { hashPassword } from '../auth/password.js';
 import { passwordProblem } from '../auth/password-policy.js';
@@ -127,16 +126,14 @@ export class InvitationsService {
   /**
    * Creates the account of an invitation with its link's token, the name and
    * the password the person chooses (the policy first: a refused password
-   * keeps the link), with the invitation's role, and signs it in, for
-   * `client`; like a browser's sign-in, it ends the session the browser's
-   * cookie already held (previousToken).
+   * keeps the link), with the invitation's role, and signs it in as a sign-in
+   * does (`start`: its client, and a browser's previous session, which ends).
    */
   async accept(
     token: string,
     name: string,
     password: string,
-    client: SessionClient,
-    previousToken?: string,
+    start: SessionStart,
     now = Date.now(),
   ): Promise<SignInResult> {
     const tokenHash = hashAccountToken(token);
@@ -186,8 +183,13 @@ export class InvitationsService {
       throw error;
     }
     this.logger.log(`Account ${user.id} (${user.role}) created from invitation ${invitation.id}`);
-    await this.auth.retirePrevious(client, previousToken);
-    return this.auth.sessionFor(user, await this.sessions.create(user.id, passwordHash, client));
+    // prometeo:begin web
+    await this.auth.retirePrevious(start);
+    // prometeo:end web
+    return this.auth.sessionFor(
+      user,
+      await this.sessions.create(user.id, passwordHash, start.client),
+    );
   }
 }
 

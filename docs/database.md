@@ -103,10 +103,17 @@ The product API's migrations, in order:
 | Migration                                      | What it changes                                                                                                                                                                                                                                                                                                                                                                                               |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `20261201000000_identity_baseline`             | the identity schema, squashed from the app template's migrations (`20261003050918_init` to `20261026193200_keep_link_copies_of_invitations`): enums `Role`, `MailKind`, `MailStatus`, `AccountTokenPurpose`; tables `users`, `sessions`, `mail_messages`, `account_tokens`, `sign_ups`, `invitations`, with their CHECK constraints; the rights on `_prisma_migrations` revoked from every role but its owner |
-| `20261201000050_add_push_notifications`        | the mobile app's push notifications, from the same migrations (only in projects with the mobile app: `pnpm prometeo init` drops it with the app): enums `DevicePlatform`, `PushTokenKind`, `PushKind`, `PushStatus`; tables `devices`, `push_messages`, with their CHECK constraints                                                                                                                          |
 | `20261201000100_bind_sessions_to_their_client` | `SessionClient` enum (`browser`, `mobile`); `sessions.client`, required, no default: a refresh token works only for the client that started its family ([ADR 0014](adr/0014-one-api-for-browser-and-mobile-sessions.md))                                                                                                                                                                                      |
 
+The table lists the migrations every project has.
 <!-- prometeo:end api -->
+<!-- prometeo:begin mobile -->
+
+With the mobile app, `20261201000050_add_push_notifications` runs between the two: its push
+notifications, from the same migrations of the app template (enums `DevicePlatform`,
+`PushTokenKind`, `PushKind`, `PushStatus`; tables `devices`, `push_messages`, with their CHECK
+constraints). `pnpm prometeo init` drops it with the app.
+<!-- prometeo:end mobile -->
 <!-- prometeo:begin audit -->
 
 Audit Hub's migrations are in `apps/audit-api/prisma/migrations`, small and split by the phases of

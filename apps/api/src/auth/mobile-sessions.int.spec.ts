@@ -2,7 +2,13 @@ import { Logger } from '@nestjs/common';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestApp, resetDatabase, type TestApp } from '../../test/app.js';
-import { bearer, seedUser, sessionOf, signIn, TEST_PASSWORD } from '../../test/auth.js';
+import {
+  bearer,
+  seedUser,
+  sessionOf,
+  signInMobile as signIn,
+  TEST_PASSWORD,
+} from '../../test/auth.js';
 import { envelopeOf } from '../../test/http.js';
 import { clientWithDefaultIsolation } from '../../test/isolation.js';
 import { REFRESH_REUSE_LEEWAY_SEC, SIGN_IN_RATE_LIMIT } from './auth.constants.js';

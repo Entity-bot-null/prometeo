@@ -128,8 +128,8 @@ The mobile app's session: `POST /api/mobile/auth/sign-in` `{ email, password }` 
 `/logout` take `{ refreshToken }`; every `/api/mobile` route refuses browsers (403), and
 `/api/mobile/auth/*` is public. A refresh token presented again within the reuse window is a retry
 (a new pair). The API reads `X-App-Platform` (`ios`, `android`) and `X-App-Version`; below
-`MOBILE_MIN_VERSION_<PLATFORM>` it answers 426. A route for the mobile app only answers 403 to another
-client's token. The design (tokens in the body, rotation, the reuse window, why):
+`MOBILE_MIN_VERSION_<PLATFORM>` it answers 426. A route for the mobile app only answers 403 to
+another client's token. The design (tokens in the body, rotation, the reuse window, why):
 [docs/adr/0007-mobile-sessions-with-refresh-tokens-in-the-body.md](../docs/adr/0007-mobile-sessions-with-refresh-tokens-in-the-body.md).
 <!-- prometeo:end mobile -->
 <!-- prometeo:begin api -->

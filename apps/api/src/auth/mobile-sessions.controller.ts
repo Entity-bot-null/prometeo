@@ -73,7 +73,7 @@ export class MobileSessionsController {
   @ApiData(MobileSessionSchema)
   @ApiErrors(400, 401, 403)
   async signIn(@Body() body: SignInDto): Promise<ApiEnvelope<MobileSession>> {
-    const result = await this.auth.signIn(body.email, body.password, 'mobile');
+    const result = await this.auth.signIn(body.email, body.password, { client: 'mobile' });
     return { data: mobileSession(result), message: 'Signed in' };
   }
 
@@ -124,7 +124,7 @@ export class MobileSessionsController {
   @ApiData(MobileSessionSchema)
   @ApiErrors(400, 401, 403, 404, 409)
   async confirmSignUp(@Body() body: SignUpConfirmDto): Promise<ApiEnvelope<MobileSession>> {
-    const result = await this.signUp.confirm(body.token, body.password, 'mobile');
+    const result = await this.signUp.confirm(body.token, body.password, { client: 'mobile' });
     return { data: mobileSession(result), message: 'Account created' };
   }
 
@@ -145,7 +145,9 @@ export class MobileSessionsController {
   @ApiData(MobileSessionSchema)
   @ApiErrors(400, 403, 404, 409)
   async acceptInvitation(@Body() body: InvitationAcceptDto): Promise<ApiEnvelope<MobileSession>> {
-    const result = await this.invitations.accept(body.token, body.name, body.password, 'mobile');
+    const result = await this.invitations.accept(body.token, body.name, body.password, {
+      client: 'mobile',
+    });
     return { data: mobileSession(result), message: 'Invitation accepted' };
   }
 

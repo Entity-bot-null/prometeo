@@ -2,7 +2,6 @@ import type { Request, Response } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 import { REFRESH_COOKIE, SESSION_HINT_COOKIE } from './auth.constants.js';
 import {
-  carriesRefreshCookie,
   clearSessionCookies,
   hasAmbiguousRefreshCookie,
   refreshTokenOf,
@@ -105,14 +104,5 @@ describe('reading the refresh cookie', () => {
     expect(refreshTokensOf(withCookie('refresh_token=; refresh_token=b'))).toEqual(['b']);
     const many = Array.from({ length: 6 }, (_, i) => `refresh_token=t${String(i)}`).join('; ');
     expect(refreshTokensOf(withCookie(many))).toEqual(['t0', 't1', 't2', 't3']);
-  });
-
-  it("tells a browser's jar by either name of the refresh cookie, whatever this process runs as", () => {
-    expect(carriesRefreshCookie(withCookie('refresh_token=a'))).toBe(true);
-    expect(carriesRefreshCookie(withCookie('AWSALB=x; __Host-refresh_token=a'))).toBe(true);
-    expect(carriesRefreshCookie(withCookie('refresh_token='))).toBe(true);
-    // A load balancer's or another cookie is not a browser's session.
-    expect(carriesRefreshCookie(withCookie('AWSALB=x; has_session=1'))).toBe(false);
-    expect(carriesRefreshCookie(withCookie())).toBe(false);
   });
 });

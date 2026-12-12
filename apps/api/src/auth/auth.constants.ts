@@ -1,6 +1,10 @@
+// prometeo:begin web
 import type { CookieOptions } from 'express';
+// prometeo:end web
 import type { RouteLimit } from '../common/guards/rate-limit.guard.js';
+// prometeo:begin web
 import { env } from '../env/env.js';
+// prometeo:end web
 
 /** Access token lifetime: short, the refresh token (or cookie) renews it. */
 export const ACCESS_TOKEN_TTL_SEC = 15 * 60;
@@ -70,18 +74,25 @@ export const SIGN_IN_RATE_LIMIT: RouteLimit = {
   ipCeiling: { limit: 300, ttlSec: 60 },
 };
 // Renewal: a refresh token works once (plus its retries), so a handful per
-// token is plenty; the ceiling bounds lookups of made-up tokens. The app
-// presents it in the body, a browser in its cookie.
+// token is plenty; the ceiling bounds lookups of made-up tokens.
+// prometeo:begin mobile
+// The app presents it in the body.
 export const REFRESH_RATE_LIMIT: RouteLimit = {
   limit: 10,
   ttlSec: 60,
   per: 'refreshToken',
   ipCeiling: { limit: 600, ttlSec: 60 },
 };
+// prometeo:end mobile
+// prometeo:begin web
+// A browser presents it in its cookie.
 export const BROWSER_REFRESH_RATE_LIMIT: RouteLimit = {
-  ...REFRESH_RATE_LIMIT,
+  limit: 10,
+  ttlSec: 60,
   per: 'refreshCookie',
+  ipCeiling: { limit: 600, ttlSec: 60 },
 };
+// prometeo:end web
 // Asking for a reset link, per address; each address also gets at most one
 // message a minute and MAIL_DAILY_LIMIT_PER_ADDRESS a day (the outbox). The
 // ceiling is tighter than the others': each request may send a message.
@@ -144,6 +155,7 @@ export const INVITATION_ACCEPT_RATE_LIMIT: RouteLimit = {
   ipCeiling: PUBLIC_IP_CEILING,
 };
 
+// prometeo:begin web
 // A browser's session (docs/adr/0014-one-api-for-browser-and-mobile-sessions.md).
 // In production the refresh cookie carries the __Host- prefix: browsers then
 // accept it only when Secure, without Domain and on Path=/, so a site on a
@@ -157,8 +169,6 @@ const PRODUCTION = env.NODE_ENV === 'production';
 export const REFRESH_COOKIE = PRODUCTION ? '__Host-refresh_token' : 'refresh_token';
 export const REFRESH_COOKIE_PATH = PRODUCTION ? '/' : '/api/auth';
 export const SESSION_HINT_COOKIE = 'has_session';
-/** Both names a refresh cookie can have, whatever this process's NODE_ENV. */
-export const REFRESH_COOKIE_NAMES: readonly string[] = ['__Host-refresh_token', 'refresh_token'];
 
 // The refresh token: httpOnly (scripts never see it), Secure in production,
 // SameSite from AUTH_COOKIE_SAMESITE. It expires with its session row.
@@ -186,4 +196,5 @@ export function sessionHintCookieOptions(expiresAt?: Date): CookieOptions {
   };
 }
 
+// prometeo:end web
 export { normalizeEmail } from '../common/utils/email.js';

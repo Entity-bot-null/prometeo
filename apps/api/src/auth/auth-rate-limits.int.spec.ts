@@ -3,19 +3,23 @@ import { getOptionsToken } from '@nestjs/throttler';
 import request from 'supertest';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTestApp, resetDatabase, type TestApp } from '../../test/app.js';
-import { asUser, seedUser } from '../../test/auth.js';
+import { anyClient, asUser, seedUser } from '../../test/auth.js';
 import { rateLimitOptions } from '../common/guards/rate-limit.guard.js';
 import {
   RATE_LIMIT_STORE,
   type RateLimitStore,
 } from '../infrastructure/rate-limit/rate-limit.store.js';
 import {
-  BROWSER_REFRESH_RATE_LIMIT,
   PASSWORD_CHANGE_RATE_LIMIT,
-  REFRESH_RATE_LIMIT,
   SIGN_IN_RATE_LIMIT,
   SIGN_UP_RATE_LIMIT,
 } from './auth.constants.js';
+// prometeo:begin mobile
+import { REFRESH_RATE_LIMIT } from './auth.constants.js';
+// prometeo:end mobile
+// prometeo:begin web
+import { BROWSER_REFRESH_RATE_LIMIT } from './auth.constants.js';
+// prometeo:end web
 import { signedInUserOf } from './jwt-auth.guard.js';
 
 // The routes' own limits are counted on top of the global limit: whichever is
@@ -25,7 +29,7 @@ import { signedInUserOf } from './jwt-auth.guard.js';
 // limits must tell their people apart (docs/security.md#rate-limiting).
 
 const signInAttempt = (t: TestApp, email = 'nobody@example.com') =>
-  request(t.server).post('/api/mobile/auth/sign-in').send({ email, password: 'wrong-password' });
+  request(t.server).post(anyClient().paths.signIn).send({ email, password: 'wrong-password' });
 
 describe('Auth rate limits (integration)', () => {
   const apps: TestApp[] = [];
@@ -79,6 +83,7 @@ describe('Auth rate limits (integration)', () => {
     expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0);
   });
 
+  // prometeo:begin mobile
   it('counts renewals per refresh token', async () => {
     const t = await app();
     const refresh = (refreshToken: string) =>
@@ -90,6 +95,8 @@ describe('Auth rate limits (integration)', () => {
     await refresh('B'.repeat(43)).expect(401);
   });
 
+  // prometeo:end mobile
+  // prometeo:begin web
   it("counts a browser's renewals per refresh cookie", async () => {
     const t = await app();
     const refresh = (token: string) =>
@@ -101,6 +108,7 @@ describe('Auth rate limits (integration)', () => {
     await refresh('B'.repeat(43)).expect(401);
   });
 
+  // prometeo:end web
   it('caps one address across accounts on a route that sends email', async () => {
     const t = await app();
     const ceiling = SIGN_UP_RATE_LIMIT.ipCeiling?.limit ?? 0;
@@ -123,7 +131,7 @@ describe('Auth rate limits (integration)', () => {
     const grace = await seedUser(t.prisma, { email: 'grace@example.com' });
     const change = (id: string) =>
       request(t.server)
-        .post('/api/mobile/account/password')
+        .post(anyClient().paths.password)
         .set(asUser(t.app, id))
         .send({ currentPassword: 'not the password', newPassword: 'violet harbour lantern 7' });
     for (let attempt = 0; attempt < PASSWORD_CHANGE_RATE_LIMIT.limit; attempt += 1) {

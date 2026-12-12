@@ -1,16 +1,23 @@
 # Alerting and SLOs
 
-What to measure, what to promise, and when to wake someone up, for the API and the public site on
-the server and for the app on the phones. The template emits the signals
-([observability.md](observability.md); the app's own:
-[mobile-architecture.md](mobile-architecture.md#observability)), and the metric-based part of this
-page ships as code: the SLOs and
-alerts as Prometheus rule files with unit tests, and the dashboards to read them
-(`observability/`, [observability.md](observability.md#dashboards-and-alerts-as-code)). Loading
-them into the backend each project picks, routing their notifications, and the alerts that live
-elsewhere (the uptime service, Sentry's alert rules for the API and the app, the stores' vitals,
-the backup job, log patterns):
-**REQUIERE CONFIGURACIÓN**. Nothing here depends on one provider.
+What to measure, what to promise, and when to wake someone up, for each API on its server and for
+the clients that call it. The APIs emit the signals ([observability.md](observability.md)), and the
+metric-based part of this page ships as code: the SLOs and alerts as Prometheus rule files with
+unit tests, one set per API job, and the dashboards to read them (`observability/`,
+[observability.md](observability.md#dashboards-and-alerts-as-code)). Loading them into the backend
+each project picks, routing their notifications, and the alerts that live elsewhere (the uptime
+service, Sentry's alert rules, the backup job, log patterns): **REQUIERE CONFIGURACIÓN**. Nothing
+here depends on one provider.
+<!-- prometeo:begin mobile -->
+
+The mobile app's own signals ([mobile-architecture.md](mobile-architecture.md#observability)) add
+its Sentry project's release health and the stores' vitals.
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin audit -->
+
+Audit Hub's API follows the same SLOs, catalog and escalation with its own rules (`audit-*.yaml`)
+and its own runbooks ([audit/incident-response.md](audit/incident-response.md)).
+<!-- prometeo:end audit -->
 
 Thresholds marked "starting point" are where to begin, not universal values: the right numbers
 depend on traffic, infrastructure and what the product promises. Tune them with real data and keep
@@ -21,55 +28,82 @@ a record of why each one changed.
 An **SLI** is a ratio of good events to all events; an **SLO** is the target for it over a window;
 the **error budget** is what the SLO allows to fail.
 
-| SLI           | Good events / all events                                                            | Fed by                                                        | Example SLO (adjust per product)       |
-| ------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------- | -------------------------------------- |
-| Availability  | API responses other than 5xx / all API responses (health probes are never measured) | `http.server.request.duration` (count, by status)             | 99.9 % over 30 days                    |
-| Latency       | API responses faster than the threshold / all API responses, per route class        | `http.server.request.duration` (histogram buckets)            | 95 % within 500 ms over 30 days        |
-| Uptime        | successful external checks / all external checks                                    | the uptime service (docs/observability.md#uptime-monitoring)  | 99.9 % over 30 days                    |
-| App stability | sessions of the app's newest release that did not crash / all its sessions          | the app's Sentry project (release health), the stores' vitals | 99.5 % crash-free sessions per release |
+| SLI          | Good events / all events                                                            | Fed by                                                       | Example SLO (adjust per product) |
+| ------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------------------ | -------------------------------- |
+| Availability | API responses other than 5xx / all API responses (health probes are never measured) | `http.server.request.duration` (count, by status)            | 99.9 % over 30 days              |
+| Latency      | API responses faster than the threshold / all API responses, per route class        | `http.server.request.duration` (histogram buckets)           | 95 % within 500 ms over 30 days  |
+| Uptime       | successful external checks / all external checks                                    | the uptime service (docs/observability.md#uptime-monitoring) | 99.9 % over 30 days              |
 
 How to compute them (PromQL on the OTLP metrics converted by Prometheus; any backend has the same
-arithmetic):
+arithmetic; `<job>` is the API's `OTEL_SERVICE_NAME`):
 
 ```
 # Availability over 30 days ("or vector(0)": with no 5xx at all the series does not exist, and
-# the ratio would be empty instead of 1)
-1 - (sum(increase(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[30d])) or vector(0))
-  / sum(increase(http_server_request_duration_seconds_count[30d]))
+# the ratio would be empty instead of 1); the Web Vitals beacons are left out (below)
+1 - (sum(increase(http_server_request_duration_seconds_count{job="<job>", http_response_status_code=~"5..", http_route!="/api/telemetry/web-vitals"}[30d])) or vector(0))
+  / sum(increase(http_server_request_duration_seconds_count{job="<job>", http_route!="/api/telemetry/web-vitals"}[30d]))
 
-# Latency: share of requests within 500 ms over 30 days (authentication routes excluded, below)
-sum(increase(http_server_request_duration_seconds_bucket{le="0.5", http_route!~"/api/auth/.*"}[30d]))
-  / sum(increase(http_server_request_duration_seconds_count{http_route!~"/api/auth/.*"}[30d]))
+# Latency: share of requests within 500 ms over 30 days (`/api/auth/*` and the
+# beacons excluded, below)
+sum(increase(http_server_request_duration_seconds_bucket{job="<job>", le="0.5", http_route!~"/api/auth/.*|/api/telemetry/web-vitals"}[30d]))
+  / sum(increase(http_server_request_duration_seconds_count{job="<job>", http_route!~"/api/auth/.*|/api/telemetry/web-vitals"}[30d]))
 ```
 
-Both SLOs are implemented in `observability/prometheus/rules/api-slo.yaml`: recording rules for
-the error ratio of each window (`slo:sli_error:ratio_rate5m` to `ratio_rate30d`, label `slo`), the
-targets (`slo:objective:ratio`), and the burn-rate alerts below. Changing a target or the latency
-threshold means changing that file and its unit tests together.
+Both SLOs of an API are implemented in its set's `observability/prometheus/rules/<job>-slo.yaml`:
+recording rules for the error ratio of each window (`slo:sli_error:ratio_rate5m` to
+`ratio_rate30d`, label `slo`), the targets (`slo:objective:ratio`), and the burn-rate alerts below.
+Changing a target or the latency threshold means changing that file and its unit tests together.
+<!-- prometeo:begin api -->
+
+The product API's are `api-slo.yaml` (`api-availability`, `api-latency`).
+<!-- prometeo:end api -->
+<!-- prometeo:begin audit -->
+
+Audit Hub's are `audit-api-slo.yaml` (`audit-api-availability`, `audit-api-latency`).
+<!-- prometeo:end audit -->
 
 - **The latency threshold must be a bucket boundary.** The HTTP histogram's buckets are 5, 10, 25,
   50, 75, 100, 250, 500, 750 ms, 1, 2.5, 5, 7.5 and 10 s; a threshold between two of them (300 ms)
-  cannot be computed from the buckets. Pick a boundary, or add one with a metrics View in
-  `apps/api/src/observability/telemetry-sdk.ts`.
+  cannot be computed from the buckets. Pick a boundary, or add one with a metrics View in the API's
+  `src/observability/telemetry-sdk.ts`.
 - **Route classes:** sign-in hashes passwords with argon2id, slow on purpose; give authentication
-  routes their own latency SLO (or none) so they do not hide regressions elsewhere.
-- **Telemetry is not traffic:** a route a project adds that clients call constantly, fast and
-  without the database (a heartbeat, a beacon), dilutes both ratios as usage grows and hides a
-  failing API behind it; leave it out of the SLOs (an `http_route!=` selector in every rule of
-  `api-slo.yaml` and its tests), and watch it on its own.
-- **426 is not an error:** a request refused because the app is older than the minimum is answered
-  on purpose; it counts as a good event for availability, and the share of them has its own alert
-  (`ApiClientsRefusedAsOutdated`, below).
+  routes their own latency SLO (or none) so they do not hide regressions elsewhere. The rules leave
+  out `/api/auth/*`.
+- **Telemetry is not traffic:** Web Vitals beacons (`POST /api/telemetry/web-vitals`, where a
+  browser client reports them) come with every page load, are fast and never touch the database.
+  Counted, they would dilute both ratios as page views grow and hide a failing API behind them, so
+  the SLO rules leave that route out; its own errors and latency still show on the API's service
+  dashboard and in the route alerts. Do the same for any route a project adds that clients call
+  constantly (a heartbeat): an `http_route!=` selector in every rule of the SLO file and its tests.
 - **What the API cannot see:** when no instance answers, there are no API metrics at all. The
-  uptime SLI covers that blind spot; count both. Nor does the API see a crash on the phones: the
-  app's stability SLI comes from its own reports, per release, and a crash at launch shows there
-  first.
+  uptime SLI covers that blind spot; count both.
 - **Low traffic:** with a few hundred requests a day one failure moves the ratio by whole percents.
   Require a minimum number of requests before an SLO alert fires, or rely on the uptime checks.
 - **Without OpenTelemetry** (CORE setup), the same SLIs come from the access log lines
   (`statusCode`, `durationMs`) in the log platform, or from the load balancer's metrics. A
   `request aborted` line (`aborted: true`) is a client that gave up: its `statusCode` is `null` when
   no response had started; count it apart, not as a success or a 5xx.
+
+The SLOs measure the API; what users of each client experience beyond it comes from the client's
+own signals.
+<!-- prometeo:begin mobile -->
+
+The mobile app adds one SLI, and two notes:
+
+| SLI           | Good events / all events                                                   | Fed by                                                        | Example SLO (adjust per product)       |
+| ------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------- | -------------------------------------- |
+| App stability | sessions of the app's newest release that did not crash / all its sessions | the app's Sentry project (release health), the stores' vitals | 99.5 % crash-free sessions per release |
+
+- **426 is not an error:** a request refused because the app is older than the minimum is answered
+  on purpose; it counts as a good event for availability, and the share of them has its own alert
+  (`ApiClientsRefusedAsOutdated`, below).
+- **The API does not see a crash on the phones:** the app's stability SLI comes from its own
+  reports, per release, and a crash at launch shows there first.
+- **The mobile session routes are in the latency SLO:** `/api/mobile/auth/*` (sign-in, renewal)
+  is not left out like `/api/auth/*`, so a slow mobile sign-in spends the latency budget; give
+  those routes the same treatment in `api-slo.yaml` if they dominate it.
+
+<!-- prometeo:end mobile -->
 
 ### Error budget
 
@@ -80,22 +114,31 @@ outage. The **burn rate** is how fast it is spent: the error ratio over a window
 ```
 # Burn rate over the last hour, 99.9 % availability SLO
 (
-  (sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[1h])) or vector(0))
-  / sum(rate(http_server_request_duration_seconds_count[1h]))
+  (sum(rate(http_server_request_duration_seconds_count{job="<job>", http_response_status_code=~"5.."}[1h])) or vector(0))
+  / sum(rate(http_server_request_duration_seconds_count{job="<job>"}[1h]))
 ) / 0.001
 ```
 
 Alert on burn rate over two windows, a long one that proves it is sustained and a short one that
 proves it is still happening (the multiwindow method of Google's SRE workbook):
 
-| Burn rate | Long window | Short window | Budget spent        | Severity | Alert (availability, latency)                               |
-| --------- | ----------- | ------------ | ------------------- | -------- | ----------------------------------------------------------- |
-| 14.4      | 1 hour      | 5 minutes    | 2 % in one hour     | CRITICAL | `ApiAvailabilityBudgetFastBurn`, `ApiLatencyBudgetFastBurn` |
-| 6         | 6 hours     | 30 minutes   | 5 % in six hours    | WARNING  | `ApiAvailabilityBudgetSlowBurn`, `ApiLatencyBudgetSlowBurn` |
-| 1         | 3 days      | 6 hours      | on track to run out | WARNING  | `ApiAvailabilityBudgetSlowBurn`, `ApiLatencyBudgetSlowBurn` |
+| Burn rate | Long window | Short window | Budget spent        | Severity | Alert (availability, latency)                           |
+| --------- | ----------- | ------------ | ------------------- | -------- | ------------------------------------------------------- |
+| 14.4      | 1 hour      | 5 minutes    | 2 % in one hour     | CRITICAL | `*AvailabilityBudgetFastBurn`, `*LatencyBudgetFastBurn` |
+| 6         | 6 hours     | 30 minutes   | 5 % in six hours    | WARNING  | `*AvailabilityBudgetSlowBurn`, `*LatencyBudgetSlowBurn` |
+| 1         | 3 days      | 6 hours      | on track to run out | WARNING  | `*AvailabilityBudgetSlowBurn`, `*LatencyBudgetSlowBurn` |
 
 The same table applies to the latency SLO, with "slower than the threshold" as the bad event. Each
-alert also needs 100 requests in its long window (low traffic, above).
+alert also needs 100 requests in its long window (low traffic, above). The alerts carry their API's
+prefix.
+<!-- prometeo:begin api -->
+
+The product API's: `ApiAvailabilityBudgetFastBurn`, `ApiLatencyBudgetSlowBurn`...
+<!-- prometeo:end api -->
+<!-- prometeo:begin audit -->
+
+Audit Hub's: `AuditApiAvailabilityBudgetFastBurn`, `AuditApiLatencyBudgetSlowBurn`...
+<!-- prometeo:end audit -->
 
 ### When the budget runs out
 
@@ -114,13 +157,25 @@ the engineering lead. A policy to start from:
 
 ## Alert catalog
 
-Every alert links to its runbook (docs/incident-response.md) and to a dashboard, and has an owner.
-Each condition has a log-based equivalent, so alerting works without OpenTelemetry (patterns in the
-last column of [Log patterns](#log-patterns)). The metric-based conditions ship as rules, named in
+Every alert links to its runbook and to a dashboard, and has an owner. Each condition has a
+log-based equivalent, so alerting works without OpenTelemetry (patterns in
+[Log patterns](#log-patterns)). The metric-based conditions ship as rules, named in
 [observability.md](observability.md#alerts); the others belong to the service that sees them (the
 uptime service, Sentry, the orchestrator, the backup job, the log platform).
+<!-- prometeo:begin audit -->
+
+Audit Hub's API has the conditions of any API, its alerts named `AuditApi*` and read for its job
+`audit-api`; its panel's Web Vitals (`AuditWebVitals*`); and its own `AuditHub*` alerts (connected
+applications, ingestion, integrity, webhooks, detection rules). Their responses are in
+[audit/incident-response.md](audit/incident-response.md).
+<!-- prometeo:end audit -->
 
 ### CRITICAL: page the on-call person
+
+An outage, data at risk or a security breach: someone acts now, at any hour.
+<!-- prometeo:begin api -->
+
+The product's:
 
 | Alert                    | Signal                                                                                                                                      | Threshold                                                                                                       | Evaluation window                             | Response                                                                                    | Escalation                                     |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------- |
@@ -131,63 +186,155 @@ uptime service, Sentry, the orchestrator, the backup job, the log platform).
 | Repeated crashes         | Container restarts; `fatal` log lines                                                                                                       | starting point: 3 restarts of one instance in 15 minutes, or `fatal` lines on several instances                 | 15 minutes                                    | [Repeated crashes](incident-response.md#8-repeated-application-crashes)                     | on-call                                        |
 | Security-critical signal | `Refresh token reuse for user` lines across users; a secret found in the repository or its history; a confirmed breach report (SECURITY.md) | starting point: reuse lines for 3 or more users in 10 minutes; any leaked production secret                     | 10 minutes; immediate for a leaked secret     | [Security attack](incident-response.md#11-authentication-or-security-attack)                | on-call and the security contact               |
 | Backups behind the RPO   | The provider's latest restorable time (PITR) or the last successful backup                                                                  | older than the RPO (docs/disaster-recovery.md#rpo-and-rto)                                                      | 15 minutes                                    | Fix the backup job or storage; [disaster-recovery.md](disaster-recovery.md#backup-strategy) | on-call; database owner                        |
-| App crashing at launch   | Crash-free sessions of the app's newest release or OTA update (Sentry release health; Android vitals, App Store crashes)                    | starting point: below 97 % over 1 hour, with at least 100 sessions                                              | 1 hour                                        | [A bad app release or OTA update](incident-response.md#17-a-bad-app-release-or-ota-update)  | on-call; the release owner                     |
+
+<!-- prometeo:end api -->
+<!-- prometeo:begin mobile -->
+
+The mobile app's:
+
+| Alert                  | Signal                                                                                                                   | Threshold                                                          | Evaluation window | Response                                                                                   | Escalation                 |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ | ----------------- | ------------------------------------------------------------------------------------------ | -------------------------- |
+| App crashing at launch | Crash-free sessions of the app's newest release or OTA update (Sentry release health; Android vitals, App Store crashes) | starting point: below 97 % over 1 hour, with at least 100 sessions | 1 hour            | [A bad app release or OTA update](incident-response.md#17-a-bad-app-release-or-ota-update) | on-call; the release owner |
+
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin audit -->
+
+Audit Hub's: for its API, the external uptime checks of its origin, readiness
+(`AuditApiReadinessFailing`), sustained 5xx or slow responses (`AuditApiAvailabilityBudgetFastBurn`,
+`AuditApiLatencyBudgetFastBurn`), the database (`AuditApiDatabaseErrors`), repeated crashes,
+security-critical signals and backups behind the RPO, each answered by the runbook of the same
+name; and two of its own, about the audit log itself:
+
+| Alert                                | Fires when                                                                               | Runbook                                                                                                              |
+| ------------------------------------ | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `AuditHubIntegrityCheckFailed`       | a verification in the last day found records that no longer match their seals            | [20. Audit log integrity verification failed](audit/incident-response.md#20-audit-log-integrity-verification-failed) |
+| `AuditHubDatabasePrivilegesTooBroad` | the API's database role can update or delete the append-only audit tables, for 5 minutes | [23. Database role can change audit records](audit/incident-response.md#23-database-role-can-change-audit-records)   |
+
+<!-- prometeo:end audit -->
 
 ### WARNING: a channel, looked at the same working day
 
-| Alert                        | Signal                                                                                                                                  | Threshold                                                                                                 | Evaluation window                  | Response                                                                                     | Escalation                                                        |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| High p95/p99 latency         | `histogram_quantile(0.95, sum by (le, http_route) (rate(http_server_request_duration_seconds_bucket[5m])))`, and p99; latency burn rate | above the latency SLO threshold, or latency burn rate 6 over 6 hours                                      | 15 minutes; 6 hours and 30 minutes | [High latency](incident-response.md#6-high-latency)                                          | CRITICAL when the latency burn rate reaches 14.4                  |
-| Elevated error rate          | Availability burn rate                                                                                                                  | 6 over 6 hours and 30 minutes; 1 over 3 days and 6 hours                                                  | as stated                          | [High 5xx rate](incident-response.md#5-high-5xx-rate)                                        | CRITICAL at 14.4                                                  |
-| Sentry issue increase        | Sentry alert rules on the production environment: a new issue, a regression (a resolved issue back), an issue's events per hour         | any new issue or regression; frequency REQUIERE CONFIGURACIÓN                                             | Sentry's rule interval             | [Sentry spike](incident-response.md#13-sentry-critical-error-spike)                          | CRITICAL if it matches a 5xx burn                                 |
-| CPU or memory pressure       | Container CPU against its limit (platform), `process.memory.usage` (RSS) against the memory limit, `nodejs.eventloop.delay.p99`         | starting point: CPU above 80 % or RSS above 85 % of the limit for 15 minutes; event loop p99 above 200 ms | 15 minutes                         | [Memory or CPU pressure](incident-response.md#7-memory-or-cpu-pressure)                      | CRITICAL on out-of-memory restarts                                |
-| Database pool saturation     | `db_client_connection_pending_requests` (pg pool); slow query warnings                                                                  | pending requests above zero for 5 minutes; slow queries well above their usual count                      | 5 minutes                          | [High latency](incident-response.md#6-high-latency)                                          | CRITICAL if requests fail on the 5-second pool wait               |
-| External dependency failures | `app_dependency_duration_seconds_count{outcome!="success"}` against all calls, per `dependency_name`; `error.origin=dependency` issues  | starting point: more than 5 % failed calls of one dependency for 10 minutes                               | 10 minutes                         | [External dependency outage](incident-response.md#12-external-dependency-outage)             | CRITICAL when the feature is critical for the product             |
-| Redis degraded mode          | Readiness `status: "degraded"`; `app_degraded_operations_total` increasing; `Redis unavailable` lines                                   | degraded for 5 minutes                                                                                    | 5 minutes                          | [Redis unavailable](incident-response.md#4-redis-unavailable)                                | CRITICAL when `REDIS_REQUIRED=true` (readiness 503)               |
-| Security anomalies           | 401 and 429 on `/api/auth/sign-in`; 403 `Cross-origin request refused`; a single `Refresh token reuse` line                             | starting point: three times the usual rate for 10 minutes; any reuse line                                 | 10 minutes                         | [Security attack](incident-response.md#11-authentication-or-security-attack)                 | the security contact; CRITICAL when it spreads                    |
-| Backup missed                | The backup job or the provider's backup status                                                                                          | one scheduled backup missing or failed                                                                    | per schedule                       | [disaster-recovery.md](disaster-recovery.md#backup-strategy)                                 | CRITICAL once behind the RPO                                      |
-| Certificate expiry           | The uptime service's TLS check                                                                                                          | starting point: certificate expiring within 14 days                                                       | daily                              | renew at the edge (CDN, load balancer)                                                       | CRITICAL within 3 days                                            |
-| App stability                | Crash-free sessions of the newest release or update; new issues in the app's Sentry project                                             | starting point: below the stability SLO (99.5 %) over a day; any new issue in a release                   | Sentry's rule interval             | [A bad app release or OTA update](incident-response.md#17-a-bad-app-release-or-ota-update)   | CRITICAL below 97 % (above)                                       |
-| Installed apps refused       | `app_client_outdated_total` by `app_platform`, as a share of all requests (`ApiClientsRefusedAsOutdated`)                               | more than 20 % of the requests refused with 426, at least 20 in 15 minutes, for 30 minutes                | 15 minutes, for 30 minutes         | [Installed apps refused](incident-response.md#15-installed-apps-refused-as-outdated)         | SEV1 or SEV2 when the store offers no newer version               |
-| App link files missing       | Uptime checks on `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json`, expecting 200 JSON                       | failing from 2 or more locations                                                                          | 2 to 3 consecutive checks          | [App links open the browser](incident-response.md#18-app-links-open-the-browser)             | none: links still reach the open-in-app page                      |
-| Email backlog                | `app_mail_outbox_oldest_age_seconds` (`ApiMailBacklog`); readiness `checks.mail: "degraded"`                                            | the oldest waiting message older than 15 minutes, for 10 minutes                                          | 10 minutes                         | [Email not delivered](incident-response.md#16-email-not-delivered)                           | CRITICAL when sign-up or recovery depend on it                    |
-| Email given up on            | `app_mail_deliveries_total{outcome="failed"}` by `mail_kind` (`ApiMailDeliveryFailed`)                                                  | any message failed for good in 30 minutes                                                                 | 30 minutes                         | [Email not delivered](incident-response.md#16-email-not-delivered)                           | none: `mail retry --failed` once the cause is fixed               |
-| Push backlog                 | `app_push_outbox_oldest_age_seconds` (`ApiPushBacklog`); readiness `checks.push: "degraded"`                                            | the oldest waiting notification older than 15 minutes, for 10 minutes                                     | 10 minutes                         | [Push notifications not delivered](incident-response.md#19-push-notifications-not-delivered) | none: the email notice goes out regardless                        |
-| Push given up on             | `app_push_deliveries_total{outcome="failed"}` by `push_kind` (`ApiPushDeliveryFailed`); not `unregistered`                              | any notification failed for good in 30 minutes                                                            | 30 minutes                         | [Push notifications not delivered](incident-response.md#19-push-notifications-not-delivered) | CRITICAL when credentials are refused (all of one platform fails) |
+Degradation, or a trend that becomes an outage if nobody looks.
+<!-- prometeo:begin api -->
+
+The product's:
+
+| Alert                        | Signal                                                                                                                                  | Threshold                                                                                                 | Evaluation window                  | Response                                                                         | Escalation                                            |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| High p95/p99 latency         | `histogram_quantile(0.95, sum by (le, http_route) (rate(http_server_request_duration_seconds_bucket[5m])))`, and p99; latency burn rate | above the latency SLO threshold, or latency burn rate 6 over 6 hours                                      | 15 minutes; 6 hours and 30 minutes | [High latency](incident-response.md#6-high-latency)                              | CRITICAL when the latency burn rate reaches 14.4      |
+| Elevated error rate          | Availability burn rate                                                                                                                  | 6 over 6 hours and 30 minutes; 1 over 3 days and 6 hours                                                  | as stated                          | [High 5xx rate](incident-response.md#5-high-5xx-rate)                            | CRITICAL at 14.4                                      |
+| Sentry issue increase        | Sentry alert rules on the production environment: a new issue, a regression (a resolved issue back), an issue's events per hour         | any new issue or regression; frequency REQUIERE CONFIGURACIÓN                                             | Sentry's rule interval             | [Sentry spike](incident-response.md#13-sentry-critical-error-spike)              | CRITICAL if it matches a 5xx burn                     |
+| CPU or memory pressure       | Container CPU against its limit (platform), `process.memory.usage` (RSS) against the memory limit, `nodejs.eventloop.delay.p99`         | starting point: CPU above 80 % or RSS above 85 % of the limit for 15 minutes; event loop p99 above 200 ms | 15 minutes                         | [Memory or CPU pressure](incident-response.md#7-memory-or-cpu-pressure)          | CRITICAL on out-of-memory restarts                    |
+| Database pool saturation     | `db_client_connection_pending_requests` (pg pool); slow query warnings                                                                  | pending requests above zero for 5 minutes; slow queries well above their usual count                      | 5 minutes                          | [High latency](incident-response.md#6-high-latency)                              | CRITICAL if requests fail on the 5-second pool wait   |
+| External dependency failures | `app_dependency_duration_seconds_count{outcome!="success"}` against all calls, per `dependency_name`; `error.origin=dependency` issues  | starting point: more than 5 % failed calls of one dependency for 10 minutes                               | 10 minutes                         | [External dependency outage](incident-response.md#12-external-dependency-outage) | CRITICAL when the feature is critical for the product |
+| Redis degraded mode          | Readiness `status: "degraded"`; `app_degraded_operations_total` increasing; `Redis unavailable` lines                                   | degraded for 5 minutes                                                                                    | 5 minutes                          | [Redis unavailable](incident-response.md#4-redis-unavailable)                    | CRITICAL when `REDIS_REQUIRED=true` (readiness 503)   |
+| Security anomalies           | 401 and 429 on the sign-in routes; 403 `Cross-origin request refused`; a single `Refresh token reuse` line                              | starting point: three times the usual rate for 10 minutes; any reuse line                                 | 10 minutes                         | [Security attack](incident-response.md#11-authentication-or-security-attack)     | the security contact; CRITICAL when it spreads        |
+| Backup missed                | The backup job or the provider's backup status                                                                                          | one scheduled backup missing or failed                                                                    | per schedule                       | [disaster-recovery.md](disaster-recovery.md#backup-strategy)                     | CRITICAL once behind the RPO                          |
+| Certificate expiry           | The uptime service's TLS check                                                                                                          | starting point: certificate expiring within 14 days                                                       | daily                              | renew at the edge (Caddy, CDN, load balancer)                                    | CRITICAL within 3 days                                |
+| Email backlog                | `app_mail_outbox_oldest_age_seconds` (`ApiMailBacklog`); readiness `checks.mail: "degraded"`                                            | the oldest waiting message older than 15 minutes, for 10 minutes                                          | 10 minutes                         | [Email not delivered](incident-response.md#16-email-not-delivered)               | CRITICAL when sign-up or recovery depend on it        |
+| Email given up on            | `app_mail_deliveries_total{outcome="failed"}` by `mail_kind` (`ApiMailDeliveryFailed`)                                                  | any message failed for good in 30 minutes                                                                 | 30 minutes                         | [Email not delivered](incident-response.md#16-email-not-delivered)               | none: `mail retry --failed` once the cause is fixed   |
+
+<!-- prometeo:end api -->
+<!-- prometeo:begin web -->
+
+The web app's:
+
+| Alert           | Signal                                                                                                                   | Threshold                                                                  | Evaluation window      | Response                                                            | Escalation                                     |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------- | ---------------------------------------------- |
+| Poor Web Vitals | p75 per page of `app_web_vitals_duration_seconds` (LCP, INP) and `app_web_vitals_cls` (docs/observability.md#web-vitals) | above "good": LCP 2.5 s, INP 200 ms, CLS 0.1, from at least 100 page loads | 1 hour, for 30 minutes | [Poor Web Vitals](incident-response.md#20-poor-web-vitals)          | none: a product decision, not an outage        |
+| Web app errors  | The web app's Sentry project: a new issue, a regression, an issue's events per hour                                      | any new issue or regression in a release                                   | Sentry's rule interval | [Sentry spike](incident-response.md#13-sentry-critical-error-spike) | CRITICAL if a critical page fails for everyone |
+
+<!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
+
+The mobile app's:
+
+| Alert                  | Signal                                                                                                     | Threshold                                                                                  | Evaluation window          | Response                                                                                     | Escalation                                                        |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| App stability          | Crash-free sessions of the newest release or update; new issues in the app's Sentry project                | starting point: below the stability SLO (99.5 %) over a day; any new issue in a release    | Sentry's rule interval     | [A bad app release or OTA update](incident-response.md#17-a-bad-app-release-or-ota-update)   | CRITICAL below 97 % (above)                                       |
+| Installed apps refused | `app_client_outdated_total` by `app_platform`, as a share of all requests (`ApiClientsRefusedAsOutdated`)  | more than 20 % of the requests refused with 426, at least 20 in 15 minutes, for 30 minutes | 15 minutes, for 30 minutes | [Installed apps refused](incident-response.md#15-installed-apps-refused-as-outdated)         | SEV1 or SEV2 when the store offers no newer version               |
+| App link files missing | Uptime checks on `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json`, 200 JSON    | failing from 2 or more locations                                                           | 2 to 3 consecutive checks  | [App links open the browser](incident-response.md#18-app-links-open-the-browser)             | none: links still reach the page of the link in the browser       |
+| Push backlog           | `app_push_outbox_oldest_age_seconds` (`ApiPushBacklog`); readiness `checks.push: "degraded"`               | the oldest waiting notification older than 15 minutes, for 10 minutes                      | 10 minutes                 | [Push notifications not delivered](incident-response.md#19-push-notifications-not-delivered) | none: the email notice goes out regardless                        |
+| Push given up on       | `app_push_deliveries_total{outcome="failed"}` by `push_kind` (`ApiPushDeliveryFailed`); not `unregistered` | any notification failed for good in 30 minutes                                             | 30 minutes                 | [Push notifications not delivered](incident-response.md#19-push-notifications-not-delivered) | CRITICAL when credentials are refused (all of one platform fails) |
+
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin audit -->
+
+Audit Hub's: its API's warnings (the slow burns, `AuditApiRouteErrorRatioHigh`,
+`AuditApiRouteLatencyHigh`, `AuditApiDegradedMode`, `AuditApiDependencyFailing`,
+`AuditApiDatabasePoolSaturated`, `AuditApiEventLoopDelayHigh`, `AuditApiMetricsAbsent`,
+`AuditApiMailBacklog`, `AuditApiMailDeliveryFailed`; thresholds in
+`observability/prometheus/rules/audit-api-*.yaml`), each answered by the runbook of the same name;
+its panel's Web Vitals (`AuditWebVitalsLcpPoor`, `AuditWebVitalsInpPoor`, `AuditWebVitalsClsPoor`:
+[15. Poor Web Vitals](audit/incident-response.md#15-poor-web-vitals)); and its own:
+
+| Alert                              | Fires when                                                                                    | Runbook                                                                                                            |
+| ---------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `AuditHubAppSilent`                | no heartbeat from a connected application for over 5 minutes, for 5 minutes                   | [17. Connected application silent or behind](audit/incident-response.md#17-connected-application-silent-or-behind) |
+| `AuditHubConnectorBacklog`         | the oldest event waiting in an application's connector is over 15 minutes old, for 10 minutes | [17. Connected application silent or behind](audit/incident-response.md#17-connected-application-silent-or-behind) |
+| `AuditHubSequenceGap`              | sequence numbers of an application never arrived, for 5 minutes                               | [18. Events missing](audit/incident-response.md#18-events-missing-from-a-connected-application)                    |
+| `AuditHubIngestRejections`         | over 5 % of an application's events refused, for 15 minutes                                   | [19. Ingestion refusing events](audit/incident-response.md#19-ingestion-refusing-events-or-signatures)             |
+| `AuditHubSignatureFailures`        | over 0.05 signed requests a second refused for one application, for 10 minutes                | [19. Ingestion refusing events](audit/incident-response.md#19-ingestion-refusing-events-or-signatures)             |
+| `AuditHubSealingStalled`           | an application's oldest unsealed event is over 15 minutes old, for 10 minutes                 | [21. Audit log sealing stalled](audit/incident-response.md#21-audit-log-sealing-stalled)                           |
+| `AuditHubIntegrityCheckMissing`    | no successful integrity verification for 26 hours                                             | [22. A daily audit job stopped running](audit/incident-response.md#22-a-daily-audit-job-stopped-running)           |
+| `AuditHubRetentionSweepMissing`    | no successful retention sweep for 26 hours                                                    | [22. A daily audit job stopped running](audit/incident-response.md#22-a-daily-audit-job-stopped-running)           |
+| `AuditHubWebhooksFailing`          | more than 2 failed webhook attempts to one target in 30 minutes                               | [24. Webhooks failing or backed up](audit/incident-response.md#24-webhooks-failing-or-backed-up)                   |
+| `AuditHubWebhookBacklog`           | the oldest webhook to send is over 15 minutes old, for 10 minutes                             | [24. Webhooks failing or backed up](audit/incident-response.md#24-webhooks-failing-or-backed-up)                   |
+| `AuditHubSecurityAlertsUnattended` | high or critical security alerts open or in review for an hour                                | [25. Security alerts unattended](audit/incident-response.md#25-security-alerts-unattended)                         |
+| `AuditHubRulesBehind`              | the real-time detection rules over 10 minutes behind, for 10 minutes                          | [26. Detection rules behind](audit/incident-response.md#26-detection-rules-behind)                                 |
+| `AuditHubPeriodicRulesMissing`     | no successful run of the periodic detection rules for 30 minutes, for 10 minutes              | [26. Detection rules behind](audit/incident-response.md#26-detection-rules-behind)                                 |
+| `AuditHubGeoIpDatabaseStale`       | the IP geolocation database is over 45 days old, for an hour                                  | [27. IP geolocation database stale](audit/incident-response.md#27-ip-geolocation-database-stale)                   |
+
+<!-- prometeo:end audit -->
 
 ### Log patterns
 
-The same conditions, from the JSON log lines (any log platform; `level` and `message` fields):
+The same conditions, from the JSON log lines (any log platform; `level` and `message` fields; the
+`service` field names the API):
 
-| Condition                 | Pattern                                                                                                                                                              |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A 5xx answered by the API | `level=error` and message containing `-> 5` (`GET /api/users/7 -> 500 (request ...)`)                                                                                |
-| By origin                 | `..., application)`, `..., database)`, `..., dependency: <name>)` (Redis: `dependency: redis`), `..., unavailable)` (deliberate 503s: readiness, shutdown)           |
-| Crash                     | `level=fatal` (`uncaughtException: ...`, `unhandledRejection: ...`)                                                                                                  |
-| Database down (readiness) | `Readiness: database unreachable`                                                                                                                                    |
-| Database down at boot     | `Database unreachable at boot`                                                                                                                                       |
-| Redis down, back          | `Redis unavailable (`; `Redis connection restored after`                                                                                                             |
-| Redis stalled, back       | `Redis is not answering (`; `Redis answering again after`                                                                                                            |
-| Degraded rate limiting    | `Rate limiting falls back to per-instance counters`                                                                                                                  |
-| Stolen refresh token      | `Refresh token reuse for user`                                                                                                                                       |
-| Slow query                | `Slow query (`                                                                                                                                                       |
-| Email retried, given up   | context `Mail`: `Could not send `, `Gave up on `, `Mail worker paused`; `SMTP refused the configuration` (error tracker)                                             |
-| Push retried, given up    | context `Push`: `Could not send `, `Gave up on `, `refused:`, `Push worker paused`, `Push receipts paused`; `Push service refused the configuration` (error tracker) |
-| External call failed      | context `External:<name>`, `level=warn`                                                                                                                              |
-| Boot of a release         | `Starting release <sha> in <environment>`                                                                                                                            |
-| Outdated app refused      | the access line of a request with `statusCode: 426`                                                                                                                  |
+| Condition                 | Pattern                                                                                                                                                    |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A 5xx answered by the API | `level=error` and message containing `-> 5` (`GET /api/users/7 -> 500 (request ...)`)                                                                      |
+| By origin                 | `..., application)`, `..., database)`, `..., dependency: <name>)` (Redis: `dependency: redis`), `..., unavailable)` (deliberate 503s: readiness, shutdown) |
+| Crash                     | `level=fatal` (`uncaughtException: ...`, `unhandledRejection: ...`)                                                                                        |
+| Database down (readiness) | `Readiness: database unreachable`                                                                                                                          |
+| Database down at boot     | `Database unreachable at boot`                                                                                                                             |
+| Redis down, back          | `Redis unavailable (`; `Redis connection restored after`                                                                                                   |
+| Redis stalled, back       | `Redis is not answering (`; `Redis answering again after`                                                                                                  |
+| Degraded rate limiting    | `Rate limiting falls back to per-instance counters`                                                                                                        |
+| Stolen refresh token      | `Refresh token reuse for user`; `session presented by a` (a token used by the other client, where an API has two)                                          |
+| Slow query                | `Slow query (`                                                                                                                                             |
+| Email retried, given up   | context `Mail`: `Could not send `, `Gave up on `, `Mail worker paused`; `SMTP refused the configuration` (error tracker)                                   |
+| External call failed      | context `External:<name>`, `level=warn`                                                                                                                    |
+| Boot of a release         | `Starting release <sha> in <environment>`                                                                                                                  |
+
+Each pattern is a plain substring of the message, so any log platform can match it.
+<!-- prometeo:begin mobile -->
+
+With the mobile app:
+
+| Condition              | Pattern                                                                                                                                                              |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Push retried, given up | context `Push`: `Could not send `, `Gave up on `, `refused:`, `Push worker paused`, `Push receipts paused`; `Push service refused the configuration` (error tracker) |
+| Outdated app refused   | the access line of a request with `statusCode: 426`                                                                                                                  |
+
+<!-- prometeo:end mobile -->
 
 ## Escalation (REQUIERE CONFIGURACIÓN)
 
 The contacts live in docs/incident-response.md#roles-and-contacts. A policy to start from:
 
-| Severity           | Notifies                              | Acknowledge within (starting point) | If nobody acknowledges             | Updates                         |
-| ------------------ | ------------------------------------- | ----------------------------------- | ---------------------------------- | ------------------------------- |
-| CRITICAL           | primary on-call (page)                | 5 minutes                           | secondary on-call after 15 minutes | every 30 minutes until resolved |
-| CRITICAL, the app  | primary on-call and the release owner | 5 minutes                           | secondary on-call after 15 minutes | every 30 minutes until resolved |
-| CRITICAL, security | on-call and the security contact      | 5 minutes                           | the engineering lead               | restricted channel              |
-| WARNING            | the team's channel                    | same working day                    | becomes a ticket after 24 hours    | in the ticket                   |
+| Severity           | Notifies                         | Acknowledge within (starting point) | If nobody acknowledges             | Updates                         |
+| ------------------ | -------------------------------- | ----------------------------------- | ---------------------------------- | ------------------------------- |
+| CRITICAL           | primary on-call (page)           | 5 minutes                           | secondary on-call after 15 minutes | every 30 minutes until resolved |
+| CRITICAL, security | on-call and the security contact | 5 minutes                           | the engineering lead               | restricted channel              |
+| WARNING            | the team's channel               | same working day                    | becomes a ticket after 24 hours    | in the ticket                   |
 
 Every page that needed no action is a defect of the alert: tune it or delete it. Review the alerts
 after each incident (did one fire first?) and once a quarter (noise, gaps), and fire a test alert
 through the routing at least once a quarter.
+<!-- prometeo:begin mobile -->
+
+A CRITICAL alert of the mobile app pages the primary on-call and the release owner, who can halt a
+store rollout or roll an OTA update back.
+<!-- prometeo:end mobile -->

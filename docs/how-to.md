@@ -1,61 +1,91 @@
 # How-to recipes
 
-Step-by-step instructions for the changes you will make most often, in the app, the API, the
-landing and the server. The API recipes are the web template's, whose API this one is: they were
-validated there by building a complete example feature (a `notes` table, its API module, contract,
-screen and tests) and running every gate on it, and the code below is that example. The app's
-recipes follow the admin feature (`apps/mobile/src/features/admin`): copy it and rename.
+Step-by-step instructions for the changes you make most often, grouped by the part of the project
+they change. Each recipe names the files to edit and the checks that prove the change works.
 
-When something fails along the way, see [troubleshooting.md](troubleshooting.md) and the README's
-table ([README.md](../README.md#troubleshooting)).
+Contents, by the part of the project each recipe changes:
+<!-- prometeo:begin api -->
 
-The API:
+- [The product API](#the-product-api)
+  - [Add a table or a column](#add-a-table-or-a-column)
+  - [Add an API module (a new resource)](#add-an-api-module)
+  - [Add an endpoint to an existing module](#add-an-endpoint-to-an-existing-module)
+  - [Change the API contract](#change-the-api-contract)
+  - [Add a role](#add-a-role)
+  - [Cache a read](#cache-a-read)
+  - [Call an external service](#call-an-external-service)
+  - [Run a job on one instance, or process a message once](#run-a-job-on-one-instance-or-process-a-message-once)
+  - [Send an email](#send-an-email)
+  - [Add a metric and an alert](#add-a-metric-and-an-alert)
 
-- [Add a table or a column](#add-a-table-or-a-column)
-- [Add an API module (a new resource)](#add-an-api-module)
-- [Add an endpoint to an existing module](#add-an-endpoint-to-an-existing-module)
-- [Change the API contract](#change-the-api-contract)
-- [Add a role](#add-a-role)
-- [Cache a read](#cache-a-read)
-- [Call an external service](#call-an-external-service)
-- [Run a job on one instance, or process a message once](#run-a-job-on-one-instance-or-process-a-message-once)
-- [Send an email](#send-an-email)
-- [Send a push notification](#send-a-push-notification)
-- [Add a metric and an alert](#add-a-metric-and-an-alert)
+<!-- prometeo:end api -->
+<!-- prometeo:begin web -->
 
-The app:
+- [The web app](#the-web-app)
+  - [Add a screen to the web app](#add-a-screen-to-the-web-app)
+  - [Add a browser end-to-end test](#add-a-browser-end-to-end-test)
 
-- [Add a screen to the app](#add-a-screen-to-the-app)
-- [Add a deep link](#add-a-deep-link)
-- [Ask for a permission or add a native module](#ask-for-a-permission-or-add-a-native-module)
-- [Ship code behind a feature flag](#ship-code-behind-a-feature-flag)
-- [Track an analytics event](#track-an-analytics-event)
-- [Add an end-to-end flow](#add-an-end-to-end-flow)
+<!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
 
-Everywhere:
+- [The mobile app](#the-mobile-app)
+  - [Add a screen to the mobile app](#add-a-screen-to-the-mobile-app)
+  - [Send a push notification](#send-a-push-notification)
+  - [Add a deep link](#add-a-deep-link)
+  - [Ask for a permission or add a native module](#ask-for-a-permission-or-add-a-native-module)
+  - [Ship code behind a feature flag](#ship-code-behind-a-feature-flag)
+  - [Track an analytics event](#track-an-analytics-event)
+  - [Add an end-to-end flow](#add-an-end-to-end-flow)
 
-- [Change the landing: a text, a section, a page, a language](#change-the-landing)
-- [Add an environment variable](#add-an-environment-variable)
-- [Add a dependency](#add-a-dependency)
-- [Run with or without Redis](#run-with-or-without-redis)
-- [Turn on error tracking](#turn-on-error-tracking)
-- [Turn on tracing and metrics](#turn-on-tracing-and-metrics)
-- [Pull changes from the team](#pull-changes-from-the-team)
-- [Raise coverage thresholds or a budget](#raise-coverage-thresholds-or-a-budget)
-- [Add another app or a background worker](#add-another-app-or-a-background-worker)
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin landing -->
 
-Operations: rotate the token secret ([security.md](security.md#secret-rotation)), raise the
-minimum app version ([releases.md](releases.md#minimum-supported-version)), ship an OTA update or a
-store build ([releases.md](releases.md)), deploy and roll back the server
-([deploy-vps.md](deploy-vps.md#operations)).
+- [The landing](#the-landing)
+  - [Change the landing: a text, a section, a page, a language](#change-the-landing)
 
----
+<!-- prometeo:end landing -->
+<!-- prometeo:begin audit -->
 
-## Add a table or a column
+- [Audit Hub](#audit-hub)
+  - [Run Audit Hub locally](#run-audit-hub-locally)
+  - [Change Audit Hub's API or panel](#change-audit-hubs-api-or-panel)
+  - [Add an Audit Hub setting](#add-an-audit-hub-setting)
+  - [Tune a detection rule](#tune-a-detection-rule)
+  - [Connect a product to Audit Hub](#connect-a-product-to-audit-hub)
+  - [Record a new action](#record-a-new-action)
 
-1. Edit `apps/api/prisma/schema.prisma` following [database.md](database.md#conventions): UUIDv7
-   key, `Timestamptz(3)` dates, snake_case names, an index for every foreign key and for the
-   queries you will run, a deliberate `onDelete`.
+<!-- prometeo:end audit -->
+
+- [Every project](#every-project)
+  - [Add a dependency](#add-a-dependency)
+  - [Add an environment variable](#add-an-environment-variable)
+  - [Run with or without Redis](#run-with-or-without-redis)
+  - [Turn on error tracking](#turn-on-error-tracking)
+  - [Turn on tracing and metrics](#turn-on-tracing-and-metrics)
+  - [Pull changes from the team](#pull-changes-from-the-team)
+  - [Raise coverage thresholds or a budget](#raise-coverage-thresholds-or-a-budget)
+  - [Add another app or a background worker](#add-another-app-or-a-background-worker)
+
+When something fails along the way, see [troubleshooting.md](troubleshooting.md).
+<!-- prometeo:begin api -->
+
+## The product API
+
+The product API (`apps/api`) is a NestJS application on PostgreSQL, through Prisma. It ships
+identity only: accounts, sessions, invitations and what supports them. Every feature of your product
+is a module you add. Zod schemas are the single source for validation, the contract and the types.
+`users/` is the reference for a resource with roles. Deploying, rolling back and rotating secrets
+are operations, not recipes: [deploy-vps.md](deploy-vps.md#operations) and
+[security.md](security.md#secret-rotation).
+
+The examples build `notes`, a feature this project does not have: a short text that belongs to one
+user. Write your own feature in its place, with its own names.
+
+### Add a table or a column
+
+1. Edit `apps/api/prisma/schema.prisma` following [database.md](database.md#conventions): a UUIDv7
+   key, `Timestamptz(3)` dates, snake_case names, an index for every foreign key and for the queries
+   you will run, a deliberate `onDelete`.
 
    ```prisma
    model User {
@@ -80,54 +110,58 @@ store build ([releases.md](releases.md)), deploy and roll back the server
    }
    ```
 
-2. Create and apply the migration, and regenerate the client, in one command (database running:
-   `pnpm services:up` or `pnpm db:up`):
+2. Create the migration, apply it and regenerate the client in one command, with the database
+   running (`pnpm services:up`):
 
-   ```
-   pnpm db:migrate --name add_notes
+   ```sh
+   pnpm db:migrate --app api --name add_notes
    ```
 
-   Without `--name` it asks for one. Use snake_case names that say what changes.
+   `--app api` picks the product API's database; it is required only when the project also has
+   Audit Hub's. Without `--name` the command asks for one. Use snake_case names that say what
+   changes.
 
 3. Review `apps/api/prisma/migrations/<timestamp>_add_notes/migration.sql`: locks on big tables,
    defaults, `DROP` statements. A column that existing rows cannot fill needs a default or the
-   [expand/contract](database.md#expand-and-contract) steps. A contract step (a drop, a rename, a
-   column made required, a required relation to an existing model without `onDelete: Cascade`)
+   [expand and contract](database.md#expand-and-contract) steps. A contract step (a drop, a rename,
+   a column made required, a required relation to an existing model without `onDelete: Cascade`)
    needs `-- contract: <why it is safe now>` right above it, or the commit and CI stop
    (`scripts/check-migrations.mjs`).
 4. Commit the schema and the migration folder together with the code that uses them. Never edit a
    migration that is already on `main`: the migration image refuses a database that applied an
-   earlier text of it.
-5. If the development accounts need data in the new table, extend `apps/api/src/seed/seed.ts`
-   (idempotent: upsert on a unique key).
-6. The running app version keeps working on the new schema, and the previous one too (a rollback
-   runs it there): add, never drop or rename in the same release
+   earlier text of it (`apps/api/scripts/migrate-deploy.mjs` compares their checksums).
+5. If the development accounts need data in the new table, extend `apps/api/src/seed/seed.ts`. Keep
+   it idempotent: upsert on a unique key.
+6. The running version keeps working on the new schema, and so does the previous one, which a
+   rollback runs there: add, never drop or rename in the same release
    ([database.md](database.md#expand-and-contract)).
 
-## Add an API module
+### Add an API module
 
 A module is a folder in `apps/api/src/<name>/` with its schemas, service, controller, module and
-tests. `users/` is the reference for a resource with roles. The
-example below is the web template's, built and checked there with every gate: the API is the same.
+tests. The example below is the `notes` resource: every route needs a signed-in user, and each user
+sees only their own notes.
 
-**1. Schemas** (`dto/note.schemas.ts`): input and output shapes, the single source for validation,
-the contract and the types.
+**1. Schemas** (`dto/note.schemas.ts`): the input and output shapes. `.meta({ id })` names a shape
+in the contract, so the clients' generated types can refer to it.
 
 ```ts
 import { z } from 'zod';
 import { pageOf } from '../../common/pagination.js';
 
 // What the API answers about a note (output).
-export const NoteSchema = z.object({
-  id: z.uuid(),
-  title: z.string(),
-  body: z.string(),
-  createdAt: z.iso.datetime(),
-  updatedAt: z.iso.datetime(),
-});
+export const NoteSchema = z
+  .object({
+    id: z.uuid(),
+    title: z.string(),
+    body: z.string(),
+    createdAt: z.iso.datetime(),
+    updatedAt: z.iso.datetime(),
+  })
+  .meta({ id: 'Note' });
 export type NoteResponse = z.infer<typeof NoteSchema>;
 
-export const NotePageSchema = pageOf(NoteSchema);
+export const NotePageSchema = pageOf(NoteSchema).meta({ id: 'NotePage' });
 
 // What a client may send (input): trimmed, bounded, defaults applied.
 export const CreateNoteSchema = z.object({
@@ -196,7 +230,8 @@ export class NotesService {
 }
 ```
 
-**3. Controller** (`notes.controller.ts`): thin. Parse (decorators), authorize (`@Auth`), delegate.
+**3. Controller** (`notes.controller.ts`): thin. It parses (the decorators), authorizes (`@Auth`)
+and delegates.
 
 ```ts
 import {
@@ -241,6 +276,7 @@ export class NotesController {
   }
 
   @Post()
+  @HttpCode(201)
   @ApiOperation({ summary: 'Create a note' })
   @ZodBody(CreateNoteSchema)
   @ApiData(NoteSchema, { status: 201 })
@@ -271,13 +307,13 @@ export class NotesController {
 }
 ```
 
-Admin-only routes: `@Auth('admin')` on the controller, or `@RequireRoles('admin')` on one
-handler of an `@Auth()` controller (`@Auth('admin')` there would register and run the guards
-twice: [authorization.md](authorization.md#roles)). Public routes (rare): leave `@Auth()` out, say
-why in a comment, and add the route, with its reason, to `PUBLIC_ROUTES` in
-`apps/api/src/openapi/openapi.spec.ts`, which fails on any other route without the bearer
-requirement. `/api/auth/` is for anonymous routes only (the web client sends no token there): a
-route that needs a session goes elsewhere, and the spec fails on one under `/api/auth/`.
+Admin-only routes: `@Auth('admin')` on the controller, as `invitations/` does, or
+`@RequireRoles('admin')` on one handler of an `@Auth()` controller. `@Auth('admin')` on that handler
+would register and run the guards twice ([authorization.md](authorization.md#roles)). Public routes
+are rare: leave `@Auth()` out, say why in a comment, and add the route, with its reason, to
+`PUBLIC_ROUTES` in `apps/api/src/openapi/openapi.spec.ts`, which fails on any other route without
+the bearer requirement. `/api/auth/` is for anonymous routes only: a route that needs a session goes
+elsewhere, and the same spec fails on one under it.
 
 **4. Module** (`notes.module.ts`), then add `NotesModule` to the `imports` of
 `apps/api/src/app.module.ts`:
@@ -297,14 +333,14 @@ import { NotesService } from './notes.service.js';
 export class NotesModule {}
 ```
 
-**5. Contract:** `pnpm contract`, then review the diff of `openapi/api.json` and
-`apps/mobile/src/api/schema.d.ts`. Until you run it, `pnpm test` fails with `matches the committed
-openapi/api.json (run pnpm contract when this fails)`: that is the drift gate doing its job.
+**5. Contract:** `pnpm contract`, then review the diff of `openapi/api.json` and of the clients'
+generated types ([Change the API contract](#change-the-api-contract)). Until you run it,
+`pnpm test` fails on the committed contract: that is the drift gate doing its job.
 
 **6. Unit tests** (`notes.service.spec.ts`): the service with Prisma faked, one test per rule.
 Cover **every** service method: unit coverage counts services, guards and utilities, and the
-coverage gate fails if new code lowers it (controllers and modules are left to the integration
-suite).
+coverage gate fails when new code lowers it. Controllers and modules are left to the integration
+suite.
 
 ```ts
 import { NotFoundException } from '@nestjs/common';
@@ -313,7 +349,12 @@ import type { RequestUser } from '../common/types/request-user.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { NotesService } from './notes.service.js';
 
-const OWNER: RequestUser = { id: '0190b6a1-0000-7000-8000-000000000001', role: 'member' };
+// Any client: the service never reads it.
+const OWNER: RequestUser = {
+  id: '0190b6a1-0000-7000-8000-000000000001',
+  role: 'member',
+  client: 'browser',
+};
 const NOTE_ID = '0190b6a1-0000-7000-8000-0000000000aa';
 
 // Prisma faked at the method level: the specs check which query the service
@@ -380,9 +421,10 @@ describe('NotesService', () => {
 });
 ```
 
-**7. Integration tests** (`notes.int.spec.ts`): the real app and database. For every protected
-resource test: anonymous (401), the owner, **another user (404)**, invalid input (400). A route on
-one record gets the access matrix, `expectRecordAccess` ([authorization.md](authorization.md#tests)).
+**7. Integration tests** (`notes.int.spec.ts`): the real app on a real database. For every
+protected resource, test anonymous access (401), the owner, **another user (404)** and invalid input
+(400). A route on one record gets the access matrix, `expectRecordAccess`
+([authorization.md](authorization.md#tests)).
 
 ```ts
 import request from 'supertest';
@@ -462,63 +504,116 @@ describe('Notes (integration)', () => {
 });
 ```
 
-**8. Check:** `pnpm verify` and `pnpm test:integration`.
+`asUser` signs a token for a client the project keeps; the shared routes take any of them.
 
-**9. The app:** [Add a screen to the app](#add-a-screen-to-the-app).
+**8. Check:** `pnpm verify` and `pnpm test:integration`, with the services up.
 
-## Add an endpoint to an existing module
+<!-- prometeo:end api -->
+<!-- prometeo:begin web -->
 
-1. Add the input/output Zod schemas to the module's `dto/` (or reuse existing ones).
-2. Add the service method (rules, ownership in the query) and its unit test.
-3. Add the handler: route decorator, `@ZodBody`/`@ZodQuery`, `@ApiData`, `@ApiErrors`, and
-   `@Auth(...)` if it differs from the controller's.
-4. `pnpm contract`, review the contract diff.
-5. Integration tests for the new route: allowed, forbidden, other user's record, invalid input.
+**Next, the web app:** [Add a screen to the web app](#add-a-screen-to-the-web-app).
 
-## Change the API contract
+<!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
 
-The contract changes whenever a controller or a schema in `dto/` changes. Always: `pnpm contract`,
-then commit `openapi/api.json` and `apps/mobile/src/api/schema.d.ts` in the same pull request
-as the code, and point reviewers to the contract diff.
+**Next, the mobile app:** [Add a screen to the mobile app](#add-a-screen-to-the-mobile-app).
+
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin api -->
+
+### Add an endpoint to an existing module
+
+1. Add the input and output Zod schemas to the module's `dto/`, or reuse existing ones.
+2. Add the service method (its rules, ownership in the query) and its unit test.
+3. Add the handler: the route decorator, `@ZodBody` or `@ZodQuery`, `@ApiData`, `@ApiErrors`, and
+   `@Auth(...)` or `@RequireRoles(...)` when its access differs from the controller's.
+4. Run `pnpm contract` and review the contract diff.
+5. Add integration tests for the new route: allowed, forbidden, another user's record, invalid
+   input.
+
+### Change the API contract
+
+The contract changes whenever a controller or a schema in `dto/` changes. Always run
+`pnpm contract`: it writes `openapi/api.json` from the API, then each client's types from it.
+Commit them in the same pull request as the code, and point reviewers to the contract diff.
 
 - **Safe (additive):** a new route, a new optional input field, a new output field.
-- **Breaking:** removing or renaming a field or route, a new required input, a changed type or
-  status code. The app compiles against the generated types, so `pnpm typecheck` shows every call
-  that breaks, but **the apps already installed do not**: they keep calling the old contract until
-  their users update, which can take months. Ship a breaking change as additive steps instead
-  (add the new field, move the app to it, remove the old one once no supported version reads it),
-  or combine it with the minimum supported version
-  ([api-conventions.md](api-conventions.md), [releases.md](releases.md#minimum-supported-version)).
+- **Breaking:** a field or a route removed or renamed, a new required input, a stricter rule on an
+  existing input, a changed type or status code
+  ([api-conventions.md](api-conventions.md#versioning-and-compatibility)).
 
-## Add a role
+The clients that compile against it:
+<!-- prometeo:end api -->
+<!-- prometeo:begin web -->
+
+**The web app:** `apps/web/src/api/schema.d.ts`. `pnpm typecheck` shows every call a breaking change
+breaks: fix them in the same pull request. A page already open in a browser keeps the previous build
+until it reloads, so ship a breaking change as additive steps (add the new field, move the app to
+it, remove the old one in a later release).
+
+<!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
+
+**The mobile app:** `apps/mobile/src/api/schema.d.ts`. `pnpm typecheck` shows every call a breaking
+change breaks, but **the apps already installed do not change**: they keep calling the old contract
+until their users update, which can take months. Ship a breaking change as additive steps (add the
+new field, move the app to it, remove the old one once no supported version reads it), or combine
+it with a raised minimum supported version
+([releases.md](releases.md#minimum-supported-version)).
+
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin api -->
+
+### Add a role
 
 1. Add the value to `enum Role` in `apps/api/prisma/schema.prisma` and to `ROLES` in
-   `apps/api/src/common/types/request-user.ts`, in the same order, least to most privileged (a
-   unit spec fails when they differ).
-2. The migration, written before it is applied: `pnpm db:migrate --name add_<role>_role --create-only`,
-   then in its `migration.sql` turn `ADD VALUE '<role>'` into `ADD VALUE IF NOT EXISTS '<role>'`
-   (`scripts/check-migrations.mjs` asks for it: PostgreSQL cannot drop an enum value, so a migration
-   that failed after adding it could not run again), then `pnpm db:migrate` to apply it.
-3. Use it: `@Auth('admin', '<role>')` on the routes it may call, ownership rules in the services;
-   in the app, a `Stack.Protected` guard on its screens, from `useSessionUser()?.role` (as the
-   administration of `apps/mobile/src/app/(app)/_layout.tsx` does). The guard only hides screens:
-   the API authorizes every request.
-4. `pnpm contract` (the role appears in the contract; the app's `Role` type follows).
-5. Integration tests for what the role may and may not do; optionally a development account in the
-   seed.
+   `apps/api/src/common/types/request-user.ts`, in the same order, least to most privileged. A unit
+   spec fails when they differ.
+2. Write the migration before applying it:
+   `pnpm db:migrate --app api --name add_<role>_role --create-only`. In its `migration.sql`, turn
+   `ADD VALUE '<role>'` into `ADD VALUE IF NOT EXISTS '<role>'`: PostgreSQL cannot drop an enum
+   value, so a migration that failed after adding it could not run again
+   (`scripts/check-migrations.mjs` asks for it). Then apply it with `pnpm db:migrate --app api`.
+3. Use it in the API: `@Auth('admin', '<role>')` on the routes it may call, and its ownership rules
+   in the services. The clients only hide screens: the API authorizes every request.
+4. Run `pnpm contract`: the role appears in the contract, and the clients' `Role` types follow.
+5. Write integration tests for what the role may and may not do. Optionally, add a development
+   account with it to the seed.
 
-## Cache a read
+In the clients:
+<!-- prometeo:end api -->
+<!-- prometeo:begin web -->
 
-Only for reads that are expensive, frequent and allowed to be up to a TTL old; read the "never
+**The web app:** a route only the role may open goes under a `RequireRole` guard in
+`apps/web/src/router.tsx`, as the administration does: `<RequireRole role={['admin', '<role>']} />`.
+Its links in `apps/web/src/components/AppLayout.tsx` follow the same role check.
+
+<!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
+
+**The mobile app:** add the role to `SessionUserSchema` in `apps/mobile/src/auth/schemas.ts`, and
+put its screens behind a `Stack.Protected` guard that reads `useSessionUser()?.role`, as the
+administration in `apps/mobile/src/app/(app)/_layout.tsx` does. The installed versions refuse a
+session whose role they do not know, so that user cannot sign in on them: give the role to accounts
+only once an app version that accepts it is the minimum
+([api-conventions.md](api-conventions.md#versioning-and-compatibility)).
+
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin api -->
+
+### Cache a read
+
+Cache only reads that are expensive, frequent and allowed to be up to a TTL old. Read the "never
 cache" list first ([architecture.md](architecture.md#cache)).
 
 ```ts
 import { Injectable } from '@nestjs/common';
 import { CacheService, type NamespacedCache } from '../infrastructure/cache/cache.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
 
 @Injectable()
-export class ReportsService {
-  private readonly summaries: NamespacedCache<Summary>;
+export class NoteStatsService {
+  private readonly stats: NamespacedCache<NoteStats>;
 
   constructor(
     cache: CacheService,
@@ -526,33 +621,34 @@ export class ReportsService {
   ) {
     // One namespace per kind of value, declared once (in the constructor:
     // a field initializer would run before `cache` is assigned).
-    this.summaries = cache.namespace<Summary>('report-summaries', { ttlSec: 300 });
+    this.stats = cache.namespace<NoteStats>('note-stats', { ttlSec: 300 });
   }
 
-  summary(ownerId: string): Promise<Summary> {
+  forOwner(ownerId: string): Promise<NoteStats> {
     // The owner is part of the key: entries never cross users.
-    return this.summaries.getOrSet(ownerId, () => this.computeSummary(ownerId));
+    return this.stats.getOrSet(ownerId, () => this.compute(ownerId));
   }
 
-  async addEntry(ownerId: string, data: EntryInput): Promise<void> {
-    await this.prisma.entry.create({ data: { ...data, ownerId } });
-    await this.summaries.delete(ownerId); // in the same code path as the change
+  async addNote(ownerId: string, title: string): Promise<void> {
+    await this.prisma.note.create({ data: { ownerId, title } });
+    await this.stats.delete(ownerId); // in the same code path as the change
   }
 }
 ```
 
-`CacheService` is global: no module import needed. Unit specs pass a `MemoryCacheStore`
-(`new CacheService(new MemoryCacheStore(), redisKeys)`, see `cache.service.spec.ts`). With several
-instances set `CACHE_STORE=redis`, or keep TTLs short: a memory cache is per instance.
+`CacheService` is global: no module import is needed. Unit specs pass a memory store
+(`new CacheService(store, redisKeys)`, as `cache.service.spec.ts` does). With several instances,
+set `CACHE_STORE=redis`, or keep TTLs short: a memory cache is per instance.
 
-## Call an external service
+### Call an external service
 
-Through the shared client, never a bare `fetch` (docs/observability.md#external-services):
+Call it through the shared client, never a bare `fetch`
+([observability.md](observability.md#external-services)).
 
-1. Its settings in the env schema (`BILLING_URL`, `BILLING_API_KEY`), `.env.example` and
-   docs/environment.md ([Add an environment variable](#add-an-environment-variable)). The base URL
-   comes from configuration, never from user input.
-2. A small service that owns the client:
+1. Declare its settings (`BILLING_URL`, `BILLING_API_KEY`) as in
+   [Add an environment variable](#add-an-environment-variable). The base URL comes from
+   configuration, never from user input.
+2. Write a small service that owns the client:
 
    ```ts
    import { Injectable } from '@nestjs/common';
@@ -577,20 +673,20 @@ Through the shared client, never a bare `fetch` (docs/observability.md#external-
    }
    ```
 
-   Paths are relative to `baseUrl`, whose own path is kept (`https://billing.example.com/v1`, with
-   or without a final `/`, gives `/v1/invoices/...`). Write a fixed path as a string (`'invoices'`)
-   and put values in as segments (`['invoices', id]`), never into a string. The client refuses,
-   before sending anything, a path that starts with `/` (it would drop the base path), one with a
-   `.` or `..` segment, a backslash, a tab or a newline, and one that would leave the base URL; a
-   `baseUrl` with a query string or a fragment fails at construction.
+   Paths are relative to `baseUrl`, whose own path is kept: `https://billing.example.com/v1`, with
+   or without a final `/`, gives `/v1/invoices/...`. Write a fixed path as a string (`'invoices'`)
+   and put values in as segments (`['invoices', id]`), never into a string. Before sending anything,
+   the client refuses a path that starts with `/` (it would drop the base path), one with a `.` or
+   `..` segment, a backslash, a tab or a newline, and one that would leave the base URL. A `baseUrl`
+   with a query string or a fragment fails at construction.
 
 3. Let `ExternalServiceError` reach the error filter (502, or 504 on a timeout, reported as a
-   dependency failure), or catch it where the feature has a fallback (`error.status === 404`:
-   not found upstream). POST and PATCH are not retried unless you pass `idempotent: true` with an
+   dependency failure), or catch it where the feature has a fallback (`error.status === 404`: not
+   found upstream). POST and PATCH are not retried unless you pass `idempotent: true` with an
    idempotency key the provider honors.
-4. Unit specs inject `fetch` and `sleep` (`external-http.spec.ts` shows how).
+4. Unit specs inject `fetch` and `sleep`: `common/http/external-http.spec.ts` shows how.
 
-## Run a job on one instance, or process a message once
+### Run a job on one instance, or process a message once
 
 ```ts
 // A scheduled job that must not run on every instance at once:
@@ -617,39 +713,54 @@ try {
 await outcome.claim.complete();
 ```
 
-A delivery whose attempt crashed (the process died mid-`apply`) is processed again by the
+A delivery whose attempt crashed (the process died during `apply`) is processed again by the
 provider's first retry after `processingTtlSec`.
 
-`LockService` and `IdempotencyService` are global. They hold across instances with `REDIS_URL`,
-within the process without it, and fail closed (503) while Redis is down. For money or anything that
-must happen exactly once, make the write itself idempotent in the database
-([architecture.md](architecture.md#locks-and-idempotency)).
+`LockService` and `IdempotencyService` (`infrastructure/coordination/coordination.service.ts`) are
+global. They hold across instances with `REDIS_URL`, within the process without it, and fail closed
+(503) while Redis is down. For money, or anything else that must happen exactly once, make the
+write itself idempotent in the database ([architecture.md](architecture.md#locks-and-idempotency)).
 
-## Send an email
+### Send an email
 
-Email goes through the outbox ([architecture.md](architecture.md#email)): you queue a message in
-the transaction of the change it reports, never send it from the request.
+Email goes through the outbox ([architecture.md](architecture.md#email)): you queue a message in the
+transaction of the change it reports, and never send it from the request. The example reminds a
+user of one of their notes.
 
-1. **A kind.** Add it to `MailKind` in `apps/api/prisma/schema.prisma`, create the migration
-   without applying it, `pnpm db:migrate --name add_<kind>_mail_kind --create-only`, turn its
-   `ADD VALUE '<kind>'` into `ADD VALUE IF NOT EXISTS '<kind>'` (an expand step that can run again
-   after a failure: [database.md](database.md#when-a-migration-fails)), then `pnpm db:migrate`.
-2. **A template** in `apps/api/src/infrastructure/mail/templates/`, registered in `registry.ts`:
+1. **A kind.** Add it to `MailKind` in `apps/api/prisma/schema.prisma`. Create the migration without
+   applying it, `pnpm db:migrate --app api --name add_note_reminder_mail_kind --create-only`, turn
+   its `ADD VALUE 'note_reminder'` into `ADD VALUE IF NOT EXISTS 'note_reminder'` (an expand step
+   that can run again after a failure: [database.md](database.md#when-a-migration-fails)), then
+   apply it with `pnpm db:migrate --app api`.
+2. **A template** in `apps/api/src/infrastructure/mail/templates/note-reminder.template.ts`, added
+   to `MAIL_TEMPLATE_REGISTRY` in `registry.ts`:
 
    ```ts
-   export const welcomeTemplate: MailTemplate = {
+   import { z } from 'zod';
+   import { renderMail } from './layout.js';
+   import type { MailTemplate } from './registry.js';
+
+   const NoteReminderPayloadSchema = z.object({ noteId: z.uuid() });
+
+   export const noteReminderTemplate: MailTemplate = {
      limited: false, // true when anyone can trigger it (a reset, a confirmation): per-address limits
      ttlMs: 24 * 60 * 60_000, // dropped unsent after this
      async compose({ tx, message, product, appUrl }) {
-       const user = await tx.user.findUnique({ where: { id: message.userId ?? '' } });
-       if (user === null || user.email !== message.recipient) return null; // no longer applies
+       const payload = NoteReminderPayloadSchema.safeParse(message.payload);
+       if (!payload.success || message.userId === null) return null;
+       // Read what the message is about as it is sent: gone, it no longer applies.
+       const note = await tx.note.findFirst({
+         where: { id: payload.data.noteId, ownerId: message.userId },
+         select: { title: true },
+       });
+       if (note === null) return null;
        return renderMail(
          {
-           subject: `Welcome to ${product}`,
-           heading: `Welcome, ${user.name}`,
-           paragraphs: ['Your account is ready.'],
-           action: { label: 'Open the app', url: `${appUrl}/` },
-           footer: ['You get this message because an account was created with this address.'],
+           subject: `A reminder from ${product}`,
+           heading: 'A note is waiting for you',
+           paragraphs: [`You asked to be reminded of "${note.title}".`],
+           action: { label: 'Open your notes', url: `${appUrl}/notes` },
+           footer: ['You get this message because you set a reminder on a note.'],
          },
          product,
        );
@@ -659,97 +770,62 @@ the transaction of the change it reports, never send it from the request.
 
    `compose` runs in a short transaction when the message is sent: read what the message is about
    there, and return `null` when it no longer applies. A link that carries a secret mints it there
-   too (store only its hash; put the token after `#` so it never reaches a server log). Links are
-   built from `appUrl` (`APP_ORIGIN` + `APP_BASE_PATH`: the addresses the app claims), never from a
-   request; the screen a link opens must be one the app accepts (`apps/mobile/src/lib/links.ts`;
-   `scripts/web-server-routes.test.mjs` checks every email's links). `renderMail` escapes every
-   value.
+   too: store only its hash, and put the token after `#` so it never reaches a server log. Links
+   are built from `appUrl` (`APP_ORIGIN` + `APP_BASE_PATH`, the addresses the clients claim), never
+   from a request. `renderMail` escapes every value.
 
 3. **Queue it** with the change, then wake the worker after the commit:
 
    ```ts
    await this.prisma.$transaction(async (tx) => {
-     const user = await tx.user.create({ data: { ... } });
-     await this.mail.enqueue(tx, { kind: 'welcome', to: user.email, userId: user.id });
+     // ... the change the message reports
+     await this.mail.enqueue(tx, {
+       kind: 'note_reminder',
+       to: user.email,
+       userId: user.id,
+       payload: { noteId: note.id },
+     });
    });
    this.mail.notifyQueued();
    ```
 
-   `enqueue` answers `queued`, `duplicate` (same `dedupeKey`), `suppressed` (the per-address
-   limits) or `disabled` (email off): never tell a client which, or it learns whether an address
+   `enqueue` answers `queued`, `duplicate` (the same `dedupeKey`), `suppressed` (the per-address
+   limits) or `disabled` (email off). Never tell a client which: it would learn whether an address
    has an account.
 
-4. **Tests:** the template's unit spec (escaping, `null` when it no longer applies); an
-   integration spec that queues it and reads it back from Mailpit (`apps/api/test/mailpit.ts`);
-   a Maestro flow of the stack suite for a flow a person follows from the message
-   (`apps/mobile/.maestro/stack/`, the helper `helpers/open-emailed-link.yaml`).
+4. **Tests:** the template's unit spec (escaping, `null` when it no longer applies), and an
+   integration spec that queues the message and reads it back from Mailpit
+   (`apps/api/test/mailpit.ts`).
 
-## Send a push notification
+The screen a link opens (`${appUrl}/notes` here) must be one every client accepts;
+`scripts/web-server-routes.test.mjs` checks each email's links:
+<!-- prometeo:end api -->
+<!-- prometeo:begin web -->
 
-Push goes through its outbox ([architecture.md](architecture.md#push-notifications)), like email:
-you queue a notification in the transaction of the change it reports, for every phone of the
-account; the worker sends it through Expo's push service. The app registers its phones by itself
-([mobile-architecture.md](mobile-architecture.md#notifications)).
+**The web app:** a route with that `path` in `apps/web/src/router.tsx` (`path="notes"`), and the
+screen in the redirect of old paths to `/app/` in `deploy/web-image/nginx/routes/web.conf.template`.
+A flow a person follows from the message gets a browser test that opens it from Mailpit
+(`e2e/web/support/mailpit.ts`).
 
-1. **A kind.** Add it to `PushKind` in `apps/api/prisma/schema.prisma`, create the migration
-   without applying it, `pnpm db:migrate --name add_<kind>_push_kind --create-only`, turn its
-   `ADD VALUE '<kind>'` into `ADD VALUE IF NOT EXISTS '<kind>'` (an expand step that can run again
-   after a failure: [database.md](database.md#when-a-migration-fails)), then `pnpm db:migrate`.
-2. **A template** in `apps/api/src/infrastructure/push/push.templates.ts`, in
-   `PUSH_TEMPLATE_REGISTRY`:
+<!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
 
-   ```ts
-   const ItemSharedPayload = z.object({ itemId: z.uuid() });
+**The mobile app:** a route of `apps/mobile/src/lib/links.ts` with that pattern, or the screen in
+`LINK_TOKEN_SCREENS` when its link carries a token ([Add a deep link](#add-a-deep-link)). A flow a
+person follows from the message gets a Maestro journey of the stack suite
+(`apps/mobile/.maestro/stack/`, with the helper `helpers/open-emailed-link.yaml`).
 
-   export const itemSharedPush: PushTemplate = {
-     ttlMs: 60 * 60_000, // dropped unsent after this
-     render: (message) => {
-       const payload = ItemSharedPayload.safeParse(message.payload);
-       if (!payload.success) return null; // not what this kind needs: dropped
-       return {
-         title: 'An item was shared with you',
-         body: 'Open it in the app.',
-         data: { url: `/items/${payload.data.itemId}` },
-       };
-     },
-   };
-   ```
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin api -->
 
-   The text passes through Expo, Apple and Google and shows on lock screens: no personal data, no
-   secret, nothing a user typed. `data.url` is an internal path the app opens only if
-   `apps/mobile/src/lib/links.ts` accepts it (`scripts/web-server-routes.test.mjs` checks the
-   templates' fixed paths). The payload carries ids only.
-
-3. **Queue it** with the change, then wake the worker after the commit:
-
-   ```ts
-   await this.prisma.$transaction(async (tx) => {
-     const share = await tx.share.create({ data: { ... } });
-     await this.push.enqueue(tx, {
-       kind: 'item_shared',
-       userId: share.recipientId,
-       payload: { itemId: share.itemId },
-     });
-   });
-   this.push.notifyQueued();
-   ```
-
-   `enqueue` answers how many were queued: 0 when push is off or the account has no working
-   device. A notification that matters goes by email too: push is best effort.
-
-4. **Tests:** the template's unit spec (`null` for a payload it cannot use, no personal data);
-   the service's spec that it queues inside the change's transaction; an integration spec through
-   `push-outbox.int.spec.ts`'s fake push service when it changes how sending works; in the app, a
-   test that its `data.url` opens the right screen (`apps/mobile/src/lib/notifications`).
-
-## Add a metric and an alert
+### Add a metric and an alert
 
 1. **The metric**, with low-cardinality attributes only (never user ids, emails or raw paths): the
    instrument and its `record...` function in `apps/api/src/observability/metrics.ts`, called where
    the event happens.
 2. **The catalog:** its entry in `observability/api-metrics.json` under its Prometheus name (dots
-   become underscores, the unit and `_total` become suffixes), with its type and attribute keys;
-   call the `record...` function in `apps/api/src/observability/metrics-catalog.spec.ts` with every
+   become underscores; the unit and `_total` become suffixes), with its type and attribute keys.
+   Call the `record...` function in `apps/api/src/observability/metrics-catalog.spec.ts` with every
    attribute set. `pnpm --filter api test` passes when the code, the spec and the catalog agree
    ([observability.md](observability.md#metric-catalog)).
 3. **A panel**, if someone should watch it: in `observability/grafana/dashboards/api-service.json`,
@@ -758,32 +834,284 @@ account; the worker sends it through Expo's push service. The app registers its 
 4. **An alert**, if it should wake someone or reach the team: a rule in
    `observability/prometheus/rules/api-alerts.yaml` with `severity` (`critical` or `warning`),
    `summary`, `description`, `runbook_url` (a section of
-   [incident-response.md](incident-response.md), written first) and `dashboard_uid`; a unit test in
-   `observability/prometheus/tests/api-alerts.test.yaml` that makes it fire, and one for what it
-   must not fire on; its row in [observability.md](observability.md#alerts) and
+   [incident-response.md](incident-response.md), written first) and `dashboard_uid`. Add a unit test
+   in `observability/prometheus/tests/api-alerts.test.yaml` that makes it fire, and one for what it
+   must not fire on. Add its row to [observability.md](observability.md#alerts) and
    [alerting.md](alerting.md#alert-catalog).
-5. **Check:** `pnpm observability:check` (Docker): the catalog, the runbook, the dashboard and
+5. **Check:** `pnpm observability:check` (Docker): the catalog, the runbook, the dashboard, and
    promtool on the rules and their tests.
 
-## Add a screen to the app
+<!-- prometeo:end api -->
+<!-- prometeo:begin web -->
+
+## The web app
+
+The web app (`apps/web`) is a React single-page app served under `/app/`, next to the landing, by
+the public web image. It calls the API on its own origin, keeps its refresh token in an httpOnly
+cookie, and reports Web Vitals to the API. Run it with `pnpm dev` at http://localhost:5170/app/.
+
+### Add a screen to the web app
+
+1. **The API and the contract** first, when the screen needs data the API does not serve yet
+   ([Add an API module](#add-an-api-module)).
+2. **The page** in `apps/web/src/pages/` (here `NotesPage.tsx`): data through `api` and `call()`,
+   loading and retry through `useLoader`, messages for people through `describeFailure`.
+
+   ```tsx
+   import { useState } from 'react';
+   import { api } from '../api/client';
+   import { call, describeFailure } from '../api/errors';
+   import { Alert } from '../components/Alert';
+   import { LoadFailed } from '../components/LoadFailed';
+   import { TextField } from '../components/TextField';
+   import { useLoader } from '../hooks/useLoader';
+
+   const fetchNotes = () => call(api.GET('/api/notes', { params: { query: { limit: 50 } } }));
+
+   export function NotesPage() {
+     // Bumping the version reloads the list after a change.
+     const [version, setVersion] = useState(0);
+     const { state, retry } = useLoader(fetchNotes, version);
+     const [title, setTitle] = useState('');
+     const [titleError, setTitleError] = useState<string | null>(null);
+     const [failure, setFailure] = useState<string | null>(null);
+     const [saving, setSaving] = useState(false);
+
+     async function create() {
+       if (title.trim().length === 0) {
+         setTitleError('Write a title.');
+         return;
+       }
+       setTitleError(null);
+       setSaving(true);
+       const result = await call(api.POST('/api/notes', { body: { title } }));
+       setSaving(false);
+       if (!result.ok) {
+         setFailure(describeFailure(result.failure));
+         return;
+       }
+       setFailure(null);
+       setTitle('');
+       setVersion((current) => current + 1);
+     }
+
+     return (
+       <section className="stack" aria-labelledby="notes-heading">
+         <h1 id="notes-heading">Notes</h1>
+         <form
+           className="stack"
+           noValidate
+           onSubmit={(event) => {
+             event.preventDefault();
+             void create();
+           }}
+         >
+           {failure !== null && <Alert>{failure}</Alert>}
+           <TextField
+             label="Title"
+             value={title}
+             onChange={setTitle}
+             error={titleError}
+             maxLength={200}
+           />
+           <button type="submit" disabled={saving}>
+             {saving ? 'Saving…' : 'Add note'}
+           </button>
+         </form>
+         {state.kind === 'loading' && <p role="status">Loading notes…</p>}
+         {state.kind === 'failed' && (
+           <LoadFailed
+             failure={state.failure}
+             retrying={state.retrying}
+             onRetry={() => void retry()}
+           />
+         )}
+         {state.kind === 'loaded' &&
+           (state.data.items.length === 0 ? (
+             <p>No notes yet.</p>
+           ) : (
+             <ul>
+               {state.data.items.map((note) => (
+                 <li key={note.id}>{note.title}</li>
+               ))}
+             </ul>
+           ))}
+       </section>
+     );
+   }
+   ```
+
+3. **The route** in `apps/web/src/router.tsx`, under the guard it needs (`RequireAuth` and
+   `AppLayout`, or `RequireRole role="admin"`): `<Route path="notes" element={<NotesPage />} />`. A
+   screen few visits need is loaded when opened, with `lazy`, as `account` is: the bundle every
+   visit downloads stays within its budget ([testing.md](testing.md#performance-budget)).
+4. **The navigation** in `apps/web/src/components/AppLayout.tsx`:
+   `<NavLink to="/notes">Notes</NavLink>`, inside a role check if only some roles may see it. The
+   API enforces access anyway.
+5. **Web Vitals:** add the route's pattern (`'/notes'`) to `WEB_VITALS_ROUTES` in
+   `apps/api/src/telemetry/web-vitals.schemas.ts`, then run `pnpm contract`.
+   `webVitalsReporter.spec.ts` fails until the pattern is there.
+6. **The component test** (`NotesPage.spec.tsx`): the real route tree with `fetch` stubbed. Test the
+   happy path **and** the failure paths: the coverage gate counts them.
+
+   ```tsx
+   import { screen } from '@testing-library/react';
+   import userEvent from '@testing-library/user-event';
+   import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+   import { resetForTests, setSession } from '../auth/session';
+   import { member } from '../test/fixtures';
+   import { failure, json, ok, SESSION_ID, stubFetch } from '../test/http';
+   import { renderRoute } from '../test/render';
+
+   const note = (id: string, title: string) => ({
+     id,
+     title,
+     body: '',
+     createdAt: '2026-01-01T00:00:00.000Z',
+     updatedAt: '2026-01-01T00:00:00.000Z',
+   });
+
+   beforeEach(() => {
+     resetForTests();
+     setSession({ accessToken: 'token', expiresIn: 900, sessionId: SESSION_ID, user: member });
+   });
+   afterEach(() => {
+     resetForTests();
+   });
+
+   describe('NotesPage', () => {
+     it('lists the notes and adds one', async () => {
+       let items = [note('n1', 'First')];
+       const sent: unknown[] = [];
+       stubFetch({
+         'GET /api/notes': () => ok({ items, total: items.length }),
+         'POST /api/notes': async (request) => {
+           const body = (await request.json()) as { title: string };
+           sent.push(body);
+           items = [note('n2', body.title), ...items];
+           return json(201, { data: items[0], message: 'Operation successful' });
+         },
+       });
+       renderRoute('/notes');
+       expect(await screen.findByText('First')).toBeInTheDocument();
+
+       const user = userEvent.setup();
+       await user.type(screen.getByLabelText('Title'), 'Second');
+       await user.click(screen.getByRole('button', { name: 'Add note' }));
+
+       expect(await screen.findByText('Second')).toBeInTheDocument();
+       expect(sent).toEqual([{ title: 'Second' }]);
+       expect(screen.getByLabelText('Title')).toHaveValue('');
+     });
+
+     it('explains a failed save and keeps what was typed', async () => {
+       stubFetch({
+         'GET /api/notes': () => ok({ items: [], total: 0 }),
+         'POST /api/notes': () => failure(503, 'Database unreachable'),
+       });
+       renderRoute('/notes');
+       expect(await screen.findByText('No notes yet.')).toBeInTheDocument();
+
+       const user = userEvent.setup();
+       await user.type(screen.getByLabelText('Title'), 'Draft');
+       await user.click(screen.getByRole('button', { name: 'Add note' }));
+
+       expect(await screen.findByRole('alert')).toHaveTextContent('The service is unavailable');
+       expect(screen.getByLabelText('Title')).toHaveValue('Draft');
+     });
+
+     it('asks for a title before calling the API', async () => {
+       const { fetchMock } = stubFetch({ 'GET /api/notes': () => ok({ items: [], total: 0 }) });
+       renderRoute('/notes');
+       expect(await screen.findByText('No notes yet.')).toBeInTheDocument();
+       await userEvent.setup().click(screen.getByRole('button', { name: 'Add note' }));
+       expect(screen.getByText('Write a title.')).toBeInTheDocument();
+       expect(screen.getByLabelText('Title')).toHaveAttribute('aria-invalid', 'true');
+       expect(fetchMock).toHaveBeenCalledTimes(1);
+     });
+   });
+   ```
+
+7. **Check:** `pnpm verify`, then the page with the keyboard alone, at 200% zoom and with a screen
+   reader.
+
+### Add a browser end-to-end test
+
+Browser tests cover critical journeys only: signing in, the main thing people come for. Everything
+else is cheaper as a component or an integration test. Add a file to `e2e/web/` ending in
+`.e2e.ts`; the development accounts of the API's seed are there.
+
+```ts
+import { expect, test } from '../support/fixtures.js';
+
+// A development account created by the API seed (apps/api/src/seed/seed.ts).
+const MEMBER = { email: 'member@example.com', password: 'member-password' };
+
+test('a member adds a note and finds it again after a reload', async ({ page }) => {
+  await page.goto('/app/sign-in');
+  await page.getByLabel('Email').fill(MEMBER.email);
+  await page.getByLabel('Password', { exact: true }).fill(MEMBER.password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+
+  await page.getByRole('link', { name: 'Notes' }).click();
+  await page.getByLabel('Title').fill('Buy milk');
+  await page.getByRole('button', { name: 'Add note' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Buy milk' })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Buy milk' })).toBeVisible();
+});
+```
+
+Run it with the services up (`pnpm services:up`) and the apps built:
+
+```sh
+pnpm build
+E2E_SUITES=web pnpm test:e2e
+```
+
+The suite runs the built API on its own database (`<db>_e2e`), reseeded every run, so tests may
+create data freely; keep them independent of each other. A test that changes the account itself
+(its password, its deletion) creates one of its own with `createAccount` from
+`e2e/web/support/accounts.ts` ([testing.md](testing.md#browser-end-to-end)).
+
+<!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
+
+## The mobile app
+
+The mobile app (`apps/mobile`) is an Expo app for Android and iOS. It runs in a development build,
+never in Expo Go: `pnpm start` for the dev server, `pnpm android` or `pnpm ios` to compile and
+install the build. Store builds and OTA updates are releases, started by people through the
+workflows ([releases.md](releases.md)).
+
+### Add a screen to the mobile app
 
 The steps of [mobile-architecture.md](mobile-architecture.md#adding-a-feature), with the admin
-feature as the model:
+feature (`apps/mobile/src/features/admin`) as the model:
 
 1. **The API and the contract** first, when the screen needs data the API does not serve yet
    ([Add an API module](#add-an-api-module), [Change the API contract](#change-the-api-contract)).
 2. **The data hooks** in `apps/mobile/src/features/<feature>/api.ts`: query keys in one factory, a
    Zod schema per response that `satisfies` its generated type, and one hook per query or mutation,
-   through `api` from `@/api/client` and `unwrapWith(..., Schema)`. Never `fetch` (a lint rule),
+   through `api` from `@/api/client` and `unwrapWith(..., Schema)`. Never `fetch` (a lint rule), and
    never server data copied into Zustand or React state.
 
    ```ts
+   import { useQuery } from '@tanstack/react-query';
+   import { z } from 'zod';
+
+   import { api, type components } from '@/api/client';
+   import { unwrapWith } from '@/api/unwrap';
+
    export type Note = components['schemas']['Note'];
 
    export const NoteSchema = z.object({
      id: z.string().min(1),
      title: z.string(),
+     body: z.string(),
      createdAt: z.iso.datetime({ offset: true }),
+     updatedAt: z.iso.datetime({ offset: true }),
    }) satisfies z.ZodType<Note>;
 
    export const noteKeys = {
@@ -800,136 +1128,212 @@ feature as the model:
    }
    ```
 
-3. **The screen**, `apps/mobile/src/features/<feature>/<Name>Screen.tsx`: components from
-   `@/ui` only (`Text`, `Button`, `TextField`...), theme values only, every control with a role and
-   a label, the loading, empty, error and offline states (`EmptyState`, `ErrorState`, `AlertText`
-   for messages that appear without navigation).
+3. **The screen**, `apps/mobile/src/features/<feature>/<Name>Screen.tsx`: components from `@/ui`
+   only (`Text`, `Button`, `TextField`...), theme values only, every control with a role and a
+   label, and the loading, empty, error and offline states (`LoadingState`, `EmptyState`,
+   `ErrorState`, `AlertText` for messages that appear without navigation).
 4. **The route**, a thin file in `apps/mobile/src/app/` that validates its parameters and renders
-   the screen (`apps/mobile/src/app/(app)/admin/users.tsx`). A route that needs a role goes behind a
-   `Stack.Protected` guard; navigation after a sign-in or sign-out is the guards' job, never the
-   screen's.
-5. **Tests:** the hooks and logic (unit); the screen through the stubbed API, queried by role and
-   label (`<name>.int.spec.tsx`, as `features/admin/admin.int.spec.tsx`); the screen's states in
-   `apps/mobile/src/a11y.spec.tsx` (every new screen goes there); a Maestro flow when it is a
-   critical journey ([Add an end-to-end flow](#add-an-end-to-end-flow)).
-6. **Check:** `pnpm verify`, then the screen on Android and iOS, light and dark, the largest font
-   size, TalkBack and VoiceOver, offline ([accessibility.md](accessibility.md)).
+   the screen, as `apps/mobile/src/app/(app)/admin/users.tsx` does. A route that needs a role goes
+   behind a `Stack.Protected` guard. Navigation after a sign-in or a sign-out is the guards' job,
+   never the screen's.
+5. **Tests:** the hooks and the logic (unit); the screen through the stubbed API, queried by role
+   and label (`<name>.int.spec.tsx`, as `features/admin/admin.int.spec.tsx`); the screen's states in
+   `apps/mobile/src/a11y.spec.tsx`, where every new screen goes; a Maestro flow when it is a critical
+   journey ([Add an end-to-end flow](#add-an-end-to-end-flow)).
+6. **Check:** `pnpm verify`, then the screen on Android and iOS, light and dark, at the largest font
+   size, with TalkBack and VoiceOver, and offline ([accessibility.md](accessibility.md)).
 
-## Add a deep link
+### Send a push notification
+
+Push goes through its outbox ([architecture.md](architecture.md#push-notifications)), like email:
+you queue a notification in the transaction of the change it reports, for every phone of the
+account, and the API's worker sends it through Expo's push service. The app registers its phones by
+itself ([mobile-architecture.md](mobile-architecture.md#notifications)). Push belongs to the mobile
+app: its code in the API (`apps/api/src/infrastructure/push`, `apps/api/src/devices`) goes when a
+project drops the app.
+
+1. **A kind.** Add it to `PushKind` in `apps/api/prisma/schema.prisma`. Create the migration without
+   applying it, `pnpm db:migrate --app api --name add_note_reminder_push_kind --create-only`, turn
+   its `ADD VALUE 'note_reminder'` into `ADD VALUE IF NOT EXISTS 'note_reminder'` (an expand step
+   that can run again after a failure: [database.md](database.md#when-a-migration-fails)), then
+   apply it with `pnpm db:migrate --app api`. Add the migration's folder to the `mobile` paths of
+   `OWNERSHIP` in `tooling/prometeo/targets.mjs`, next to `20261201000050_add_push_notifications`:
+   a project that drops the mobile app drops it too.
+2. **A template** in `apps/api/src/infrastructure/push/push.templates.ts`, added to
+   `PUSH_TEMPLATE_REGISTRY`:
+
+   ```ts
+   export const noteReminderPush: PushTemplate = {
+     ttlMs: 60 * 60_000, // dropped unsent after this
+     render: () => ({
+       title: 'A note is waiting for you',
+       body: 'Open your notes in the app.',
+       data: { url: '/notes' },
+     }),
+   };
+   ```
+
+   The text passes through Expo, Apple and Google and shows on lock screens: no personal data, no
+   secret, nothing a user typed. `data.url` is a screen of the app, opened only if
+   `apps/mobile/src/lib/links.ts` accepts it ([Add a deep link](#add-a-deep-link));
+   `scripts/web-server-routes.test.mjs` checks every fixed `url` of the templates. A template that
+   reads `message.payload` validates it with Zod and returns `null` when it cannot use it; the
+   payload carries ids only.
+
+3. **Queue it** with the change, then wake the worker after the commit:
+
+   ```ts
+   await this.prisma.$transaction(async (tx) => {
+     // ... the change the notification reports
+     await this.push.enqueue(tx, { kind: 'note_reminder', userId: user.id });
+   });
+   this.push.notifyQueued();
+   ```
+
+   `enqueue` answers how many were queued: 0 when push is off or the account has no working
+   device. A notification that matters goes by email too: push is best effort. In API code that
+   stays without the mobile app, wrap the push lines (the import, the constructor parameter, the
+   calls, and their lines in the specs) in `// prometeo:begin mobile` and `// prometeo:end mobile`,
+   as `apps/api/src/account/account.service.ts` does
+   ([monorepo.md](monorepo.md#target-markers)).
+
+4. **Tests:** the template's unit spec (`null` for a payload it cannot use, no personal data); the
+   service's spec that it queues inside the change's transaction; an integration spec through the
+   fake push service of `push-outbox.int.spec.ts` when it changes how sending works; in the app, a
+   test that its `data.url` opens the right screen (`apps/mobile/src/lib/notifications`).
+
+### Add a deep link
 
 Links are untrusted input: a path is accepted only when `apps/mobile/src/lib/links.ts` lists it,
-and a link never performs an action by itself (it opens a screen; the user acts).
+and a link never performs an action by itself. It opens a screen; the user acts.
 
-1. A route in `ROUTES` of `apps/mobile/src/lib/links.ts`: a literal pattern, what it opens, and its
-   https form below `/app` (`appLink`), which also becomes an Android App Links path
-   (`APP_LINK_PATHS`, read by `apps/mobile/app.config.ts`). iOS takes the paths from the domain's
-   `apple-app-site-association`, which claims `/app/*` already.
-2. Its test in `apps/mobile/src/lib/links.spec.ts`: accepted, and the near misses refused.
-3. A link an email carries: built by the API from `APP_ORIGIN` + `APP_BASE_PATH`, its token after
-   `#`, and listed in `LINK_TOKEN_SCREENS` when it carries one
-   ([mobile-architecture.md](mobile-architecture.md#deep-links));
+1. Add a route to `ROUTES` in `apps/mobile/src/lib/links.ts`: a literal pattern, what it opens,
+   and its https form below `/app` (`appLink`), which also becomes an Android App Links path
+   (`APP_LINK_PATHS`, read by `apps/mobile/app.config.ts`):
+
+   ```ts
+   { pattern: /^\/notes$/, toPath: () => '/notes', appLink: { path: '/notes' } },
+   ```
+
+   iOS takes the paths from the domain's `apple-app-site-association`, which claims `/app/*`
+   already (`deploy/web-image/nginx/19-app-links.sh`).
+
+2. Test it in `apps/mobile/src/lib/links.spec.ts`: accepted, and the near misses refused.
+3. A link an email carries is built by the API from `APP_ORIGIN` + `APP_BASE_PATH`, with its token
+   after `#`, and listed in `LINK_TOKEN_SCREENS` when it carries one
+   ([mobile-architecture.md](mobile-architecture.md#deep-links)).
    `scripts/web-server-routes.test.mjs` fails when an email links to a screen the app does not
-   accept, or a token screen of the app has no email.
+   accept, or when a token screen of the app has no email.
 4. Android's intent filters are native configuration: a new App Links path needs a new build
    (`pnpm prebuild`, then a store build), not an OTA update.
 
-## Ask for a permission or add a native module
+### Ask for a permission or add a native module
 
 1. **Is it needed?** An Expo SDK module first, then a maintained library that supports the New
-   Architecture ([React Native Directory](https://reactnative.directory)); install it with
+   Architecture ([React Native Directory](https://reactnative.directory)). Install it with
    `pnpm --filter mobile exec expo install <package>` ([Add a dependency](#add-a-dependency)).
-2. **Native configuration** in `apps/mobile/app.config.ts` and config plugins, never in
-   `android/` or `ios/` (generated, never committed): the module's plugin, and for a permission its
-   usage text (`ios.infoPlist`, the plugin's options), which the stores show and review.
+2. **Native configuration** goes in `apps/mobile/app.config.ts` and config plugins, never in
+   `android/` or `ios/` (generated, never committed): the module's plugin and, for a permission,
+   its usage text (`ios.infoPlist`, the plugin's options), which the stores show and review.
 3. **Ask in context:** from the screen that needs it, after saying why, through `usePermission`
-   (`apps/mobile/src/lib/permissions/usePermission.ts`) and `PermissionPrompt`, never at launch; a
-   blocked permission opens the system settings. Settings' notifications are the example.
+   (`apps/mobile/src/lib/permissions/usePermission.ts`) and `PermissionPrompt`, never at launch. A
+   blocked permission opens the system settings. Settings' notifications are the example
+   ([mobile-architecture.md](mobile-architecture.md#permissions)).
 4. **Release impact:** a new native module or permission needs a new development build
-   (`pnpm prebuild`, `pnpm android` / `pnpm ios`) and a new store build; mark it in the pull
+   (`pnpm prebuild`, then `pnpm android` or `pnpm ios`) and a new store build: say so in the pull
    request. The store declarations (privacy labels, Data safety) follow
    ([store-compliance.md](store-compliance.md)).
 
-## Ship code behind a feature flag
+### Ship code behind a feature flag
 
-1. Declare it in `FLAGS` of `apps/mobile/src/lib/flags/index.ts`, with its default and a
-   description of why it exists ([mobile-architecture.md](mobile-architecture.md#feature-flags)).
-2. Read it with `isEnabled('<name>')` where the feature starts; test both values.
-3. Try it in development and preview builds with `EXPO_PUBLIC_FLAGS=name=true`.
+1. Declare it in `FLAGS` of `apps/mobile/src/lib/flags/index.ts`, with its default and why it
+   exists ([mobile-architecture.md](mobile-architecture.md#feature-flags)):
+
+   ```ts
+   export const FLAGS = {
+     noteReminders: { default: false, description: 'Note reminders, until they ship.' },
+   } as const satisfies Record<string, FlagDeclaration>;
+   ```
+
+2. Read it with `isEnabled('noteReminders')` where the feature starts, and test both values.
+3. Try it in development and preview builds with `EXPO_PUBLIC_FLAGS=noteReminders=true`.
 4. Remove the flag and the dead branch once the feature is on for everyone: a flag is temporary.
 
-## Track an analytics event
+### Track an analytics event
 
 1. Declare the event and its properties in `AnalyticsEvents` of
    `apps/mobile/src/lib/analytics/types.ts`: ids and enums only, never personal data.
-2. `analytics.track('<event>', { ... })` where it happens. Nothing is sent before the user's
+2. Call `analytics.track('<event>', { ... })` where it happens. Nothing is sent before the user's
    consent (Settings → Privacy), and nothing at all until a provider is configured in
    `apps/mobile/src/lib/analytics/providers.ts`.
-3. The store declarations (Data safety, privacy labels) and the data inventory
-   ([SECURITY.md](../SECURITY.md#data-inventory)) list what the provider receives.
+3. List what the provider receives in the store declarations (Data safety, privacy labels) and in
+   the data inventory ([SECURITY.md](../SECURITY.md#data-inventory)).
 
-## Add an end-to-end flow
+### Add an end-to-end flow
 
-End-to-end flows cover critical journeys only (sign-in, the main thing users come for);
-everything else is cheaper as component or integration tests ([testing.md](testing.md)).
+End-to-end flows cover critical journeys only: signing in, the main thing people come for.
+Everything else is cheaper as a component or an integration test ([testing.md](testing.md)).
 
-- **The app (Maestro):** a flow in `apps/mobile/.maestro/flows/` (the app's journeys), or a
-  journey of the stack suite in `apps/mobile/.maestro/stack/` for a flow that goes through an email
-  (`helpers/open-emailed-link.yaml`, Mailpit). Both run against the API, seeded, through the e2e
-  proxy, which fails on demand what the API never fails by itself (`scripts/e2e-proxy.js`). Select
-  by accessibility label or `testID`, never by text a translation would change. Run it with
-  `pnpm test:e2e:mobile` (or `pnpm test:e2e:mobile:stack`), `pnpm dev` running, on a running
-  emulator or simulator with the e2e build ([testing.md](testing.md#end-to-end)).
-- **The landing and the web image (Playwright):** a file in `e2e/` ending in `.e2e.ts`;
-  `landing.e2e.ts` runs against the built landing, `app-links.e2e.ts` against the web image built
-  from its Dockerfile. Run them with `pnpm build && pnpm test:e2e`
-  ([testing.md](testing.md#browser-end-to-end)).
+- **The app's journeys:** a Maestro flow in `apps/mobile/.maestro/flows/`.
+- **A journey that goes through an email:** a journey of the stack suite in
+  `apps/mobile/.maestro/stack/journeys/`, with the helper `helpers/open-emailed-link.yaml` (Mailpit).
 
-## Change the landing
+Both run against the real API, seeded, through the e2e proxy, which fails on demand what the API
+never fails by itself (`apps/mobile/scripts/e2e-proxy.mjs`). Select by accessibility label or
+`testID`, never by a text a translation would change. Run them with `pnpm test:e2e:mobile` (or
+`pnpm test:e2e:mobile:stack`), with `pnpm dev` running and the e2e build on a running emulator or
+simulator ([testing.md](testing.md#end-to-end)).
+
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin landing -->
+
+## The landing
+
+### Change the landing
 
 The landing (`apps/landing`) is the public site: static pages built by Astro and styled with
 Tailwind CSS, in English at `/` and in Spanish at `/es/`. It is HTML and CSS only: no script in the
 browser, no inline `style`, nothing loaded from another origin, so the strict
-Content-Security-Policy of the web image (`apps/landing/nginx/security-headers.conf`) needs no
-exception for it. Run it with `pnpm dev` (or `pnpm --filter landing dev`) at http://localhost:4331.
+Content-Security-Policy of the web image (`deploy/web-image/nginx/security-headers.conf`) needs no
+exception for it. Run it with `pnpm dev` (or `pnpm --filter landing dev`) at http://localhost:4370.
 
 - **A text.** Every text lives in `apps/landing/src/i18n/en.ts` and `es.ts`, in the shape
   `messages.ts` declares. Change both languages in the same commit. A new text goes into
   `messages.ts` first: the site does not compile until both dictionaries have it, and
   `pnpm --filter landing test` fails on an empty text, stray spaces or English left in the Spanish
   dictionary.
-- **The product's name.** `SITE_NAME` in `src/lib/site.ts`; the icon is `public/favicon.svg`, and
+- **The product's name.** `SITE_NAME` in `src/lib/site.ts`. The icon is `public/favicon.svg`, and
   the picture a shared link shows is `public/og.png`, with the name drawn in it: replace it with the
   product's, at 1200 × 630 (`SHARE_IMAGE` in the same file; a spec checks the size).
-- **The look.** Colours (each with its light and dark value), the five type sizes and the motion
+- **The look.** The colours (each with its light and dark value), the five type sizes and the motion
   live in `src/styles/global.css`; components use them through Tailwind classes (`bg-ground`,
   `text-ink`, `text-display`). Keep body text in the full ink and contrast at 4.5:1 or more.
   `pnpm lint` checks the classes against that stylesheet: an unknown, duplicate or conflicting class
   fails, and so does an order other than Tailwind's, which `pnpm lint:fix` and the pre-commit hook
   write. A new motion class, kept outside `@layer components` like the others, is listed in
-  `eslint.config.mjs`.
+  `unlayeredClasses` of `apps/landing/eslint.config.mjs`.
 - **A section.** A component in `src/components/` that takes `locale` and reads its texts with
-  `messages(locale)`, added to `Home.astro`. Give it a heading (`h2`, named by `aria-labelledby`
-  on the section) and the `reveal` class on the parts that should arrive as it scrolls in.
+  `messages(locale)`, added to `Home.astro`. Give it a heading (an `h2` that names the section
+  through `aria-labelledby`) and the `reveal` class on the parts that should arrive as it scrolls
+  in.
 - **A page.** One file per language, both rendering one shared component, as the home page does:
   `src/pages/pricing.astro` (`/pricing/`) and `src/pages/es/pricing.astro` (`/es/pricing/`). The
-  component passes `path="/pricing/"` (its address in the default language) to `Base`, which writes
-  its canonical and alternate links; the sitemap lists it. Link to it with
-  `localePath(locale, '/pricing/')`.
+  component passes `path="/pricing/"` (its address in the default language) to `Base`
+  (`src/layouts/Base.astro`), which writes its canonical and alternate links; the sitemap lists it.
+  Link to it with `localePath(locale, '/pricing/')`.
 - **A language.** Its code in `src/i18n/locales.ts`, its dictionary next to `en.ts` (registered in
   `src/i18n/index.ts`), its pages under `src/pages/<code>/`, its not-found page as
   `src/pages/<code>/404.astro`, and its line in the `$landing_not_found` map of
-  `apps/landing/nginx/default.conf.template` (`scripts/web-server-routes.test.mjs` checks they
+  `deploy/web-image/nginx/default.conf.template` (`scripts/web-server-routes.test.mjs` checks they
   agree). Routing, the sitemap and the alternate links follow `LOCALES`.
-- **The app's links.** `/app/*` is the app's (`APP_LINKS_PATH` in `src/lib/links.ts`): never put a
-  landing page there. The open-in-app page answers those addresses
-  ([ADR 0008](adr/0008-public-site-and-app-links.md)); the stores' badges come from
-  `src/lib/stores.ts`.
+- **The app's links.** `/app/*` belongs to the product's apps (`APP_LINKS_PATH` in
+  `src/lib/links.ts`): never put a landing page there.
 - **A picture.** Vector images (SVG) work as they are. Raster images would need an optimizer
   (sharp), which `pnpm-workspace.yaml` keeps out because its binaries are LGPL: put a WebP or AVIF
   in `public/` with its `width`, `height` and `alt`. A picture of the app is drawn in HTML, in
   `src/components/fragments/`, with `data-ui`, `role="img"` and a label in each language.
-- **A script.** There is none: `apps/landing/performance-budget.json` holds JavaScript at 0 kB.
-  A script that becomes necessary must reach the page as a file of this origin, never inline (the
+- **A script.** There is none: `apps/landing/performance-budget.json` holds JavaScript at 0 kB. A
+  script that becomes necessary must reach the page as a file of this origin, never inline (the
   Content-Security-Policy refuses inline scripts; `pnpm perf:check` reads the built pages for
   them), and its budget is raised in the same reviewed pull request.
 - **A font.** Self-hosted, in `public/` or imported by the stylesheet as a file: the policy refuses
@@ -937,12 +1341,186 @@ exception for it. Run it with `pnpm dev` (or `pnpm --filter landing dev`) at htt
   inlined as a `data:` URL; `pnpm perf:check` reads the stylesheets for them.
 
 Check: `pnpm --filter landing test`, `pnpm verify` (its `perf:check` reads the built pages),
-`pnpm test:scripts` (the web server's routes for each language) and `pnpm build && pnpm test:e2e`
-(`e2e/landing.e2e.ts` covers both languages, the 404 and the sitemap).
+`pnpm test:scripts` (the web server's routes for each language), and
+`pnpm build && E2E_SUITES=landing pnpm test:e2e` (`e2e/landing/landing.e2e.ts` covers both
+languages, the not-found page and the sitemap).
 
-## Add an environment variable
+The landing and the product's apps:
+<!-- prometeo:end landing -->
+<!-- prometeo:begin mobile -->
 
-**The API:**
+**The mobile app:** the stores require a privacy policy and a way to delete an account from the
+web: the landing's `privacy` and `delete-account` pages, in every language. Its `open-in-app` page
+answers the app's links on a phone without the app, when the project has no web app.
+`scripts/web-server-routes.test.mjs` checks that every language has them. The store badges come
+from `apps/landing/src/lib/stores.ts` ([ADR 0008](adr/0008-public-site-and-app-links.md)).
+
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin web -->
+
+**The web app:** the web image serves the web app under `/app/`, next to the landing, with a
+Content-Security-Policy of its own (`deploy/web-image/nginx/spa-security-headers.conf`).
+
+<!-- prometeo:end web -->
+<!-- prometeo:begin audit -->
+
+## Audit Hub
+
+Audit Hub records what happens in your product's apps and watches it: its API (`apps/audit-api`),
+its admin panel (`apps/audit-panel`), the event contract and the connectors (`packages/audit-*`).
+Its API is a NestJS application on PostgreSQL, through Prisma, with Zod schemas as the single source
+for validation and the contract. It follows the engineering docs:
+[api-conventions.md](api-conventions.md), [authorization.md](authorization.md),
+[database.md](database.md). Its own docs are in `docs/audit/`: start with
+[operations.md](audit/operations.md).
+
+### Run Audit Hub locally
+
+The first time, from the repository root
+([operations.md](audit/operations.md#run-it-locally)):
+
+```sh
+cp apps/audit-api/.env.example apps/audit-api/.env
+openssl rand -hex 32                     # paste it as JWT_ACCESS_SECRET= in apps/audit-api/.env
+pnpm services:up                         # PostgreSQL, Redis and Mailpit, on 127.0.0.1 only
+pnpm db:migrate --app audit-api          # creates the database `audit` if missing, then migrates
+pnpm db:seed --app audit-api             # development accounts (public passwords; local only)
+```
+
+Then `pnpm dev` starts the API on http://127.0.0.1:3071 and the panel on http://localhost:5171.
+Sign in as `admin@example.com` / `admin-password`, with the code `pnpm dev:totp` prints. The admin
+pages are empty until applications send their audit logs: `pnpm dev:demo`, with the API running,
+registers three applications and sends three weeks of their activity.
+
+### Change Audit Hub's API or panel
+
+1. **The API** (`apps/audit-api/src/`): a module is a folder with its Zod schemas in `dto/`, its
+   service (ownership and the other rules in its queries), a thin controller with `@Auth(...)` on
+   every non-public route, its module, and specs next to them: `*.spec.ts` without a database,
+   `*.int.spec.ts` with it. `invitations/` is a small one to copy. Audit Hub's roles are `member`,
+   `viewer`, `auditor` and `admin` (`src/common/types/request-user.ts`). A schema change is
+   `pnpm db:migrate --app audit-api --name <name>`. The audit tables are append-only and guarded
+   by the database: read [security.md](audit/security.md#audit-log-integrity-retention-and-erasure)
+   before a migration touches them.
+2. **The contract:** `pnpm contract` writes `openapi/audit-api.json` and the panel's types
+   (`apps/audit-panel/src/api/schema.d.ts`). Commit both with the code.
+3. **A panel screen:** a page in `apps/audit-panel/src/pages/`, its route in
+   `apps/audit-panel/src/router.tsx` under the guard of the roles that may open it, and its pattern
+   in `WEB_VITALS_ROUTES` of `apps/audit-api/src/telemetry/web-vitals.schemas.ts`
+   (`webVitalsReporter.spec.ts` fails until it is there). The API authorizes every request anyway.
+4. **Check:** `pnpm verify`, `pnpm --filter audit-api test:integration` (services up), and the
+   browser suite, `pnpm build && E2E_SUITES=audit pnpm test:e2e`.
+
+### Add an Audit Hub setting
+
+1. Declare it in `apps/audit-api/src/env/env.schema.ts` with its type, default and rules, and a
+   comment saying what it is for. Numbers and booleans arrive as strings: use `z.coerce.number()`
+   or the schema's `flag`, and wrap a value with a default in `emptyAsUnset(...)`, so an empty
+   value means the default.
+2. Read it through `env` (`apps/audit-api/src/env/env.ts`); reading `process.env` anywhere else is
+   a lint error.
+3. Document it in `apps/audit-api/.env.example` and in
+   [operations.md](audit/operations.md#environment-variables), and add it to
+   `deploy/audit-vps/api.env.example` when a deployment sets it.
+4. Test its rules in `apps/audit-api/src/env/env.schema.spec.ts`.
+
+The panel's runtime settings are in `deploy/audit-vps/panel.env.example`.
+
+### Tune a detection rule
+
+The rules live in `apps/audit-api/src/rules/`, their catalog in
+`apps/audit-api/src/alerts/rule-catalog.ts`. An administrator turns a rule on or off, changes its
+severity or its parameters, and silences it from the panel, without a deployment. Read
+[security.md](audit/security.md#detection-rules) before changing a rule's code: its risk score,
+its thresholds, and how floods fold into one alert.
+
+### Connect a product to Audit Hub
+
+A product's apps send their audit logs through a connector, copied into the product from a checkout
+of Prometeo at a release tag: `pnpm connector add --target <the product's root>` (`--kind api`,
+`spa` or `expo`). Then set its variables, record the product's flows, and keep it current with
+`pnpm connector update`. Every step is in [connection-guide.md](audit/connection-guide.md).
+`node scripts/connector-check.mjs` installs each connector in a throwaway copy of this repository
+and runs that app's gates there.
+
+### Record a new action
+
+A product's own actions go in the `app-catalog.ts` the connector created in its API, next to the
+base catalog, and are recorded with `AuditService` in the transaction of the change
+([connection-guide.md](audit/connection-guide.md#your-own-actions),
+[recording events](audit/connection-guide.md#recording-events)).
+
+<!-- prometeo:end audit -->
+
+## Every project
+
+### Add a dependency
+
+Add it to the package that uses it, never to the root unless it is repository tooling
+(`pnpm add -D -w <dependency>`):
+<!-- prometeo:begin api -->
+
+- **The product API:** `pnpm --filter api add <dependency>`.
+
+<!-- prometeo:end api -->
+<!-- prometeo:begin web -->
+
+- **The web app:** `pnpm --filter web add <dependency>`. Anything it imports reaches the bundle
+  every visit downloads, within `apps/web/performance-budget.json`.
+
+<!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
+
+- **The mobile app:** `pnpm --filter mobile exec expo install <package>`, always: it picks the
+  version the Expo SDK expects. An Expo SDK module first, then a maintained library that supports
+  the New Architecture; one with native code needs a new build
+  ([Ask for a permission or add a native module](#ask-for-a-permission-or-add-a-native-module)).
+  `pnpm expo:doctor` must pass.
+
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin landing -->
+
+- **The landing:** `pnpm --filter landing add -D <dependency>`: it builds static pages, so its
+  dependencies are build tools.
+
+<!-- prometeo:end landing -->
+<!-- prometeo:begin audit -->
+
+- **Audit Hub:** `pnpm --filter audit-api add <dependency>` or
+  `pnpm --filter audit-panel add <dependency>`.
+
+<!-- prometeo:end audit -->
+
+1. **Justify it** in the pull request: maintained, its license, its size (the budgets will tell),
+   no simpler alternative. A dependency that two or more packages use is declared once, in the
+   catalog of `pnpm-workspace.yaml`, and each `package.json` refers to it as `catalog:`
+   ([monorepo.md](monorepo.md#rules-every-change-follows)).
+2. **The policy:** `pnpm deps:check` fails on a license outside `scripts/dependency-policy.json`
+   (production dependencies need a permissive one) and on a package from a git repository or a URL
+   instead of the registry ([SECURITY.md](../SECURITY.md#dependency-policy)). A package that works
+   only at the same version as another one, because both are published as one release (as Prisma's
+   CLI and client), goes into a release set of the policy and a Dependabot group of its own, and
+   `pnpm deps:check` then fails when they drift apart.
+3. **Install scripts:** when the package runs one, pnpm reports it as ignored. Decide in
+   `allowBuilds` of `pnpm-workspace.yaml`, with the reason; `true` also needs the reviewed exception
+   in `scripts/dependency-policy.json`, or `pnpm deps:check` fails.
+4. **Brand-new versions:** a version published less than seven days ago is refused
+   (`ERR_PNPM_NO_MATURE_MATCHING_VERSION`). Wait or, for an urgent security fix only, exempt that
+   exact version in `minimumReleaseAgeExclude`, with its expiry date and the advisory. A package
+   whose own dependencies come from a git repository or a tarball URL is refused too
+   (`blockExoticSubdeps`), and so is a version published with weaker evidence than its predecessors
+   (`trustPolicy`): pick another version, and report it upstream if it looks like a takeover.
+5. **Check:** `pnpm security` and `pnpm verify`. Commit `package.json`, `pnpm-lock.yaml` and, if it
+   changed, `pnpm-workspace.yaml`.
+
+### Add an environment variable
+
+A setting is validated where it is read, documented next to its example value, and set in each
+environment before the code that needs it ships. A required setting the server lacks stops the
+service at boot: set it first, then deploy. Secrets never go in a committed file.
+<!-- prometeo:begin api -->
+
+**The product API:**
 
 1. Declare it in `apps/api/src/env/env.schema.ts` with its type, default and rules, and a comment
    saying what it is for:
@@ -953,148 +1531,233 @@ Check: `pnpm --filter landing test`, `pnpm verify` (its `perf:check` reads the b
    ```
 
    Numbers and booleans arrive as strings: use `z.coerce.number()` or the schema's `flag`, and wrap
-   a value with a default in `emptyAsUnset(...)`: an empty `NOTES_MAX_PER_USER=` then means the
-   default, not the 0 `z.coerce.number()` makes of it. A value required only in production: make it
-   optional and add the check in `superRefine` (see `TRUST_PROXY`).
+   a value with a default in `emptyAsUnset(...)`, so an empty `NOTES_MAX_PER_USER=` means the
+   default, not the 0 `z.coerce.number()` makes of it. For a value required only in production,
+   make it optional and add the check in `superRefine`, as `TRUST_PROXY` does.
 
-2. Use it through the validated module: `import { env } from '../env/env.js'` then
-   `env.NOTES_MAX_PER_USER`. Reading `process.env` is a lint error.
+2. Read it through the validated module: `import { env } from '../env/env.js'`, then
+   `env.NOTES_MAX_PER_USER`. Reading `process.env` anywhere else is a lint error.
 3. Add it to `apps/api/.env.example` (commented out when it has a default) with one line of
    explanation, to the table in [environment.md](environment.md#api-variables), and to
    `deploy/vps/api.env.example` when a deployment sets it.
-4. Test the rules in `apps/api/src/env/env.schema.spec.ts` (default, and one invalid value). If
+4. Test its rules in `apps/api/src/env/env.schema.spec.ts`: the default and one invalid value. If
    the test suites need a fixed value, set it in `test.env` of `apps/api/vitest.config.ts` or
-   `vitest.config.int.ts`.
-5. Deployment: add it to each server's `api.env` (secrets never in a committed file). A new
-   **required** variable stops the API at boot until it is set: set it first, then deploy.
+   `apps/api/vitest.config.int.ts`.
+5. Set it in each server's `api.env` ([deploy-vps.md](deploy-vps.md#6-the-files-on-the-server)).
 
-**The app:** `apps/mobile/src/config/env.schema.ts` (its schema), its line in
+<!-- prometeo:end api -->
+<!-- prometeo:begin web -->
+
+**The web app:** it reads no build variable but `API_PROXY_TARGET`, in development. A deployment
+setting is a runtime value the app fetches from `/app/app-config.json`, public like the bundle:
+never a secret. Add it to the JSON that `deploy/web-image/nginx/routes/web.conf.template` returns
+and to the one the dev and preview servers serve (`runtimeConfig` in `apps/web/vite.config.ts`),
+parse it in `parseRuntimeConfig` (`apps/web/src/monitoring/runtimeConfig.ts`), and list it in
+`apps/web/.env.example`, `deploy/vps/web.env.example` and
+[environment.md](environment.md#web-variables).
+
+<!-- prometeo:end web -->
+<!-- prometeo:begin landing,web -->
+
+**The public web image** (`deploy/web-image`): its default in the `Dockerfile`'s `ENV`, and its
+check in `deploy/web-image/nginx/18-validate-runtime-config.sh`, tested by
+`scripts/validate-runtime-config.test.mjs`: a missing or malformed value stops the container and
+names the variable. `scripts/deploy-vps.test.mjs` checks that the server's settings file names only
+what the image reads.
+
+<!-- prometeo:end landing,web -->
+<!-- prometeo:begin mobile -->
+
+**The mobile app:** its schema in `apps/mobile/src/config/env.schema.ts`, its line in
 `apps/mobile/src/config/env.ts`, `apps/mobile/.env.example`, and
 [releases.md](releases.md#environment-variables); then the EAS environments
 (`eas env:create --environment <name> ...`). An `EXPO_PUBLIC_*` value is compiled into the app and
 readable by anyone who has it: never a secret.
 
-**The web image:** a runtime setting checked by `apps/landing/nginx/18-validate-runtime-config.sh`
-(and its test), declared in `apps/landing/Dockerfile`, listed in
-[environment.md](environment.md#web-variables) and in `deploy/vps/web.env.example`
-(`scripts/deploy-vps.test.mjs` checks that the file names only what the image reads).
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin audit -->
 
-## Add a dependency
+**Audit Hub:** [Add an Audit Hub setting](#add-an-audit-hub-setting).
 
-1. Add it to the package that uses it, never to the root unless it is repository tooling:
+<!-- prometeo:end audit -->
 
-   ```
-   pnpm --filter mobile exec expo install <package>   # the app: the version its Expo SDK expects
-   pnpm --filter api add <package>
-   pnpm --filter landing add -D <package>
-   pnpm add -D -w <package>                           # repository tooling only
-   ```
+### Run with or without Redis
 
-   For the app, an Expo SDK module first, then a maintained library that supports the New
-   Architecture; one with native code needs a new build
-   ([Ask for a permission or add a native module](#ask-for-a-permission-or-add-a-native-module)).
+The development Redis runs in Docker Compose, on 127.0.0.1:6470 with the password `app`. Without
+Redis, every feature falls back to its in-process implementation: rate limits, cache, locks and
+idempotency hold within one instance only.
+<!-- prometeo:begin api -->
 
-2. Justify it in the pull request: maintained, license, size (the bundle budgets will tell), no
-   simpler alternative. `pnpm deps:check` fails on a license outside `scripts/dependency-policy.json`
-   (production dependencies need a permissive one) and on a package from a git repository or a URL
-   instead of the registry ([SECURITY.md](../SECURITY.md#dependency-policy)). A package that works
-   only at the same version as another one, because both are published as one release (as
-   Prisma's CLI and client), goes into a release set of the policy and a Dependabot group of its
-   own; `pnpm deps:check` then fails when they drift apart.
-3. **Install scripts:** if the package runs one, pnpm reports it as ignored. Decide in
-   `allowBuilds` of `pnpm-workspace.yaml`, with the reason; `true` also needs the reviewed exception
-   in `scripts/dependency-policy.json`, or `pnpm deps:check` fails.
-4. **Brand-new versions:** a version published less than seven days ago is refused
-   (`ERR_PNPM_NO_MATURE_MATCHING_VERSION`). Wait, or, for an urgent security fix only, exempt that
-   exact version in `minimumReleaseAgeExclude`, with its expiry date and the advisory. A package
-   whose own dependencies come from a git repository or a tarball URL is refused too
-   (`blockExoticSubdeps`), and so is a version published with weaker evidence than its
-   predecessors (`trustPolicy`): pick another version, and report it upstream if it looks like a
-   takeover.
-5. `pnpm expo:doctor` (for the app), `pnpm security` and `pnpm verify`. Commit `package.json`,
-   `pnpm-lock.yaml` and, if it changed, `pnpm-workspace.yaml`.
+**The product API** uses it by default. `pnpm services:up` (and `pnpm dev`) starts it with the
+database, and `apps/api/.env.example` points the API at it with the shared rate limits, the shared
+cache and a readiness that requires it, as on the reference server
+(`REDIS_URL=redis://:app@localhost:6470`, `REDIS_REQUIRED=true`, `RATE_LIMIT_STORE=redis`,
+`CACHE_STORE=redis`). To run without it, remove those four lines from `apps/api/.env`; the Redis
+integration specs are then skipped locally (never in CI).
 
-## Run with or without Redis
+<!-- prometeo:end api -->
+<!-- prometeo:begin audit -->
 
-Redis is on in development: `pnpm services:up` (and `pnpm dev`) starts it with the database, on
-127.0.0.1:6399 with the password `app`, and `apps/api/.env.example` points the API at it with the
-shared rate limits, the shared cache and a readiness that requires it, as on the reference server.
+**Audit Hub** leaves it off: `apps/audit-api/.env.example` names no Redis, and `pnpm services:up`
+starts one only when the project has the product API too. To use it, start it with
+`docker compose up -d --wait redis`, and set `REDIS_URL=redis://:app@127.0.0.1:6470` in
+`apps/audit-api/.env`. Its keys stay apart, under the prefix `audit:` (`REDIS_KEY_PREFIX`).
 
-1. Check: the `pnpm dev` box shows Redis, the API logs `Redis connected` and readiness shows
-   `"redis": "ok"`. `docker compose stop redis` shows the degraded mode, `docker compose start
-redis` the recovery.
-2. Without Redis: remove `REDIS_URL`, `RATE_LIMIT_STORE`, `CACHE_STORE` and `REDIS_REQUIRED` from
-   `apps/api/.env`. The in-process stores take over (one instance only), and the Redis integration
-   specs are skipped.
-3. Another port or password: `REDIS_PORT` and `REDIS_PASSWORD` in the root `.env`, and the same in
-   `REDIS_URL`.
-4. Production: the reference server runs its own Redis with an ACL user
-   ([deploy-vps.md](deploy-vps.md#6-the-files-on-the-server)). Elsewhere, or for more than one
-   server: a private Redis with TLS and an ACL user, `REDIS_URL=rediss://...` from the secret store,
-   `REDIS_KEY_PREFIX` per environment ([security.md](security.md#redis)). `REDIS_REQUIRED=true` only
-   where the application must not run without it.
+<!-- prometeo:end audit -->
 
-## Turn on error tracking
+1. **Check:** the box `pnpm dev` prints shows Redis, the API logs `Redis connected (<host>)` and its
+   boot line says `Redis on`, and readiness (`/api/health/ready`) shows `"redis": "ok"`.
+   `docker compose stop redis` shows the degraded mode, and `docker compose start redis` the
+   recovery.
+2. **Another port or password:** `REDIS_PORT` and `REDIS_PASSWORD` in the root `.env`, and the same
+   in `REDIS_URL`.
+3. **Production:** a private Redis with TLS and an ACL user, `REDIS_URL=rediss://...` from the
+   secret store, and `REDIS_KEY_PREFIX` per environment ([security.md](security.md#redis)).
+   `REDIS_REQUIRED=true` only where the application must not run without it.
 
-1. Create two Sentry projects: one for the API (Node.js), one for the app (React Native).
-2. The API: `SENTRY_DSN` in each server's `api.env`, `APP_ENVIRONMENT` set. The app:
-   `EXPO_PUBLIC_SENTRY_DSN` in each EAS environment, and `SENTRY_ORG`, `SENTRY_PROJECT` and
-   `SENTRY_AUTH_TOKEN` for the source maps ([releases.md](releases.md#environment-variables),
-   [ci-cd.md](ci-cd.md#secrets-and-variables)).
-3. Deploy images built by CI (their release is the commit SHA) and builds and updates made by the
-   workflows (their release, build and update id tag every event).
-4. Check: the API logs `error tracking on` at boot; a test error from a preview build appears with
-   a readable stack trace. Then set alert rules in Sentry for both projects
-   ([alerting.md](alerting.md#alert-catalog)).
+### Turn on error tracking
 
-## Turn on tracing and metrics
+Errors reach Sentry when a DSN is set; without one they are only logged
+([observability.md](observability.md#error-tracking)). Create one Sentry project per app, and set
+`APP_ENVIRONMENT` everywhere. Deploy images built by CI (their release is the commit SHA). Then
+check that the boot line says `error tracking on`, and set alert rules in Sentry for every
+project ([alerting.md](alerting.md#alert-catalog)).
+<!-- prometeo:begin api -->
 
-1. Try it locally: `docker compose --profile observability up -d`, then
-   `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4328` in `apps/api/.env` and restart `pnpm dev`;
-   Grafana at http://localhost:3011 (Dashboards → Application, Alerting, Explore: Tempo,
-   Prometheus).
-2. Deployed: `OTEL_EXPORTER_OTLP_ENDPOINT` of your collector or provider, its credentials in
-   `OTEL_EXPORTER_OTLP_HEADERS` (the server's `api.env`), a sampler
-   (`OTEL_TRACES_SAMPLER=parentbased_traceidratio`, `OTEL_TRACES_SAMPLER_ARG=0.1`),
+**The product API** (a Node.js project): `SENTRY_DSN` in each server's `api.env`.
+
+<!-- prometeo:end api -->
+<!-- prometeo:begin web -->
+
+**The web app** (a browser project): `WEB_SENTRY_DSN` in each server's `web.env`; the app reads it
+at runtime from `/app/app-config.json`.
+
+<!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
+
+**The mobile app** (a React Native project): `EXPO_PUBLIC_SENTRY_DSN` in each EAS environment, and
+`SENTRY_ORG`, `SENTRY_PROJECT` and `SENTRY_AUTH_TOKEN` for the source maps
+([releases.md](releases.md#environment-variables),
+[ci-cd.md](ci-cd.md#secrets-and-variables)). Builds and updates made by the workflows tag every
+event with their release, build and update id. Check with a test error from a preview build: it
+appears with a readable stack trace.
+
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin audit -->
+
+**Audit Hub:** `SENTRY_DSN` in the server's `api.env` and `WEB_SENTRY_DSN` in its `panel.env`
+(`deploy/audit-vps/`).
+
+<!-- prometeo:end audit -->
+
+### Turn on tracing and metrics
+
+Every API exports traces and metrics over OTLP when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, and loads
+no OpenTelemetry code when it is not ([observability.md](observability.md#opentelemetry)).
+
+1. **Try it locally:** `docker compose --profile observability up -d`, then
+   `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4378` in the API's `.env`, and restart `pnpm dev`.
+   The boot line says `tracing and metrics on`. Grafana is at http://localhost:3072: Dashboards,
+   Alerting, and Explore for Tempo and Prometheus.
+2. **Deployed:** the `OTEL_EXPORTER_OTLP_ENDPOINT` of your collector or provider, its credentials
+   in `OTEL_EXPORTER_OTLP_HEADERS` (in the server's `api.env`), a sampler
+   (`OTEL_TRACES_SAMPLER=parentbased_traceidratio`, `OTEL_TRACES_SAMPLER_ARG=0.1`), and
    `APP_ENVIRONMENT`.
 3. Import the dashboards and load the alert rules of `observability/` into your backend, and route
    the alerts by severity ([observability.md](observability.md#use-them-with-your-backend)).
-4. Kill switch: `OTEL_SDK_DISABLED=true`.
+4. **Kill switch:** `OTEL_SDK_DISABLED=true`.
 
-## Pull changes from the team
+What each app exports:
+<!-- prometeo:begin api -->
 
-After `git pull` (or switching branches):
+**The product API:** `apps/api/.env`; the dashboards `api-service.json` and `api-slo.json`, the
+rules `api-alerts.yaml` and `api-slo.yaml`.
 
-| Changed                                                                       | Run                                                                        |
-| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `pnpm-lock.yaml`                                                              | `pnpm install`                                                             |
-| `apps/api/prisma/migrations/`                                                 | `pnpm db:migrate` (applies them, regenerates the client)                   |
-| `openapi/api.json`                                                            | nothing: the generated types come in the same commit                       |
-| `apps/api/.env.example`, `apps/mobile/.env.example`                           | copy new variables into your `.env` files                                  |
-| native configuration (`apps/mobile/app.config.ts`, a module with native code) | `pnpm prebuild`, then `pnpm android` / `pnpm ios`: a new development build |
+<!-- prometeo:end api -->
+<!-- prometeo:begin web -->
 
-`pnpm dev`, `pnpm lint`, `pnpm typecheck` and the test commands regenerate the Prisma client and
-Expo's types; if the editor still shows old types, run "TypeScript: Restart TS Server".
+**The web app:** its Web Vitals reach the backend as metrics of the product API, sampled by
+`WEB_VITALS_SAMPLE_RATE`; the dashboard `web-vitals.json`, the rules `web-vitals-alerts.yaml`.
 
-## Raise coverage thresholds or a budget
+<!-- prometeo:end web -->
+<!-- prometeo:begin audit -->
 
-- **Coverage:** when a pull request raises coverage, raise the thresholds in
-  `apps/mobile/jest.config.js`, `apps/api/vitest.config.ts` and `apps/landing/vitest.config.ts` to
-  the new values, rounded down, in the same pull request. When new code lowers coverage below the
-  floor, the gate fails: add the missing tests (usually error paths and every service method).
-  Lowering a threshold needs a reviewed reason ([testing.md](testing.md#coverage)).
-- **Budgets:** the app's bundle (`apps/mobile/bundle-budget.json`) and the landing's
-  (`apps/landing/performance-budget.json`). Before raising the app's, look for the heavy dependency
-  or the code that could load later ([performance.md](performance.md)); the landing's JavaScript
-  budget of 0 kB is a decision, not a measurement.
+**Audit Hub:** `apps/audit-api/.env`; the dashboards and rules named `audit-*`, its panel's Web
+Vitals included ([operations.md](audit/operations.md#web-vitals)).
 
-## Add another app or a background worker
+<!-- prometeo:end audit -->
 
-See [architecture.md](architecture.md#extending): a new folder in `apps/` with its own
-`package.json` (the workspace and the root commands pick it up), a tsconfig extending
-`tsconfig.base.json`, `typecheck`/`test`/`build` scripts, and its own Dockerfile. Add its image to
-`.github/workflows/docker-images.yml`, and to `deploy.yml` and `deploy/vps/compose.yaml` if the
-server runs it. Code outside `apps/` that an image needs (a shared `packages/` folder) must also be
-added to the allowlist in `.dockerignore`. A background worker fed by a job queue follows the
-integration point in [architecture.md](architecture.md#job-queues): same observability setup and
-shutdown sequence, idempotent jobs, ids (not personal data) in payloads.
+### Pull changes from the team
+
+After `git pull`, or after switching branches:
+
+- `pnpm-lock.yaml` changed: `pnpm install`.
+- An API's migrations changed: `pnpm db:migrate` (`--app api` or `--app audit-api` when the project
+  has both). It applies them and regenerates the client.
+- An `.env.example` changed: copy the new variables into your `.env` files.
+- A file of `openapi/` changed: nothing, the generated types come in the same commit.
+  <!-- prometeo:begin mobile -->
+- The mobile app's native configuration changed (`apps/mobile/app.config.ts`, a module with native
+  code): `pnpm prebuild`, then `pnpm android` or `pnpm ios` for a new development build.
+  <!-- prometeo:end mobile -->
+
+`pnpm dev`, `pnpm lint`, `pnpm typecheck` and the test commands regenerate the Prisma clients and
+the other generated files; if the editor still shows old types, run "TypeScript: Restart TS
+Server".
+
+### Raise coverage thresholds or a budget
+
+- **Coverage:** when a pull request raises an app's coverage, raise its thresholds to the new
+  values, rounded down, in the same pull request. When new code lowers coverage below the floor,
+  the gate fails: add the missing tests, usually error paths and every service method. Lowering a
+  threshold needs a reviewed reason ([testing.md](testing.md#coverage)).
+- **Budgets:** before raising one, look for the heavy dependency, or the code that could load
+  later. A budget of 0 kB is a decision, not a measurement
+  ([testing.md](testing.md#performance-budget)).
+
+Where each app keeps them:
+<!-- prometeo:begin api -->
+
+- **The product API:** the thresholds in `apps/api/vitest.config.ts`.
+
+<!-- prometeo:end api -->
+<!-- prometeo:begin web -->
+
+- **The web app:** the thresholds in `apps/web/vite.config.ts`, the budget in
+  `apps/web/performance-budget.json`.
+
+<!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
+
+- **The mobile app:** the thresholds in `apps/mobile/jest.config.js`, the bundle budget in
+  `apps/mobile/bundle-budget.json` ([performance.md](performance.md)).
+
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin landing -->
+
+- **The landing:** the thresholds in `apps/landing/vitest.config.ts`, the budget in
+  `apps/landing/performance-budget.json` (JavaScript at 0 kB).
+
+<!-- prometeo:end landing -->
+<!-- prometeo:begin audit -->
+
+- **Audit Hub:** the thresholds in `apps/audit-api/vitest.config.ts` and
+  `apps/audit-panel/vite.config.ts`, the panel's budget in
+  `apps/audit-panel/performance-budget.json`.
+
+<!-- prometeo:end audit -->
+
+### Add another app or a background worker
+
+A new folder in `apps/` with its own `package.json` (unscoped: the workspace picks it up), a
+tsconfig extending `tsconfig.base.json`, its own `eslint.config.mjs` composed from
+`@prometeo/eslint-config`, and whichever of the shared tasks apply (`generate`, `build`,
+`typecheck`, `lint`, `test`, `test:coverage`, `test:integration`, `perf:check`): the root commands
+run them through Turborepo ([monorepo.md](monorepo.md#rules-every-change-follows)). Code two apps
+share goes in `packages/`, under `@prometeo/*`. If it runs as a container, give it a Dockerfile; its
+own CI jobs (an integration suite, an image) need it in `APPS` of `scripts/ci/plan.mjs`
+([ci-cd.md](ci-cd.md)). Say which target owns it in `tooling/prometeo/targets.mjs`, so
+`pnpm prometeo` keeps or drops it with that target ([monorepo.md](monorepo.md#the-registry)). A
+background worker fed by a job queue follows the API's patterns
+([architecture.md](architecture.md#job-queues)): a validated environment, structured logs, the
+same shutdown sequence, idempotent jobs, and ids rather than personal data in its payloads.

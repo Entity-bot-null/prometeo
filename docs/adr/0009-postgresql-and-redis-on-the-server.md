@@ -6,8 +6,16 @@
 
 ## Context
 
+_2026-12-12:_ in Prometeo, the reference server runs the product API and the public web image
+([ADR 0015](0015-one-monorepo-for-every-profile.md)).
+<!-- prometeo:begin mobile -->
+
 The app needs its server side in production: the API it calls, and the web image with the public
-site, the app's links and their files ([ADR 0008](0008-public-site-and-app-links.md)). The web
+site, the app's links and their files ([ADR 0008](0008-public-site-and-app-links.md)).
+
+<!-- prometeo:end mobile -->
+
+The web
 template ships a reference deployment for exactly these images (`deploy/vps`: Caddy, the web image,
 the API, its migration job), and decided in its ADR 0006 to run PostgreSQL and Redis on that server
 too, with a managed PostgreSQL still possible. This repository adopts the same deployment

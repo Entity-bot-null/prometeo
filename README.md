@@ -1,29 +1,72 @@
-# Project template: mobile app
+# Prometeo
 
-A starting point for professional, commercial mobile apps for Android and iOS with Expo and React
-Native, and the API they talk to: the architecture, quality gates, security, observability, testing,
-CI/CD and release process a store app and its backend need, with a small example feature (sign-in,
-a list with search and pagination, detail, creation, settings, account deletion) that shows every
-layer working together, from the screen to PostgreSQL, and the public site in front of it (a
-landing in English and Spanish, privacy and account deletion pages, the files that let the phones
-open emailed links in the app). Replace the example with the product; keep the structure.
+<!-- REQUIERE CONFIGURACIÓN: the project's name and what it is, in place of this title and the
+     first paragraph. -->
 
-The repository is a pnpm workspace: the app lives in `apps/mobile`, its NestJS API in `apps/api`,
-the public site and its web image in `apps/landing`, and the repository's tooling (hooks, gates, CI)
-at the root ([project structure](#project-structure),
-[docs/adr/0002-pnpm-monorepo.md](docs/adr/0002-pnpm-monorepo.md)). Every command below runs from
-the root.
+One monorepo for web, mobile and audit projects: a NestJS API with its React web app, its Expo
+mobile app and its public site, plus Audit Hub, an independent audit and monitoring platform the
+other apps report to. The architecture, quality gates, security, observability, testing and
+delivery a commercial product needs are wired in from day 0. Every kind of project lives in one
+repository so that one change (a dependency update, a security fix, a CI gate, a fix to the shared
+API) reaches all of them at once, instead of being copied into three templates that drift apart
+([ADR 0015](docs/adr/0015-one-monorepo-for-every-profile.md)). A project keeps only the apps of its
+profile and works as if it had been made for that profile alone.
 
-Everything project-specific is a placeholder marked **REQUIERE CONFIGURACIÓN**, except in the files
-that cannot hold a comment: the root `package.json` (`name`) and `apps/mobile/eas.json`
-(`ascAppId`), which [docs/step-by-step.md](docs/step-by-step.md) covers.
+This repository holds:
 
-**Starting a new app?** Follow the step-by-step guide, [docs/step-by-step.md](docs/step-by-step.md):
-what to do, in order, from the information and store accounts you need to the app published, with a
-check after every step (en español: [docs/step-by-step.es.md](docs/step-by-step.es.md)). **Using it
-day to day?** The manual, [docs/manual.md](docs/manual.md), explains how everything works and lists
-every command (en español: [docs/manual.es.md](docs/manual.es.md)).
+<!-- prometeo:begin api -->
 
+- **The product API** (`apps/api`): NestJS on PostgreSQL. Identity only, so the product starts
+  from a working account system and nothing else: sign-in and sign-out, sessions with rotating
+  refresh tokens for browsers and phones on routes of their own, sign-up confirmed by email,
+  password recovery and change, change of email confirmed and undoable, roles (`admin`,
+  `member`), invitations, user administration, account deletion; and push notifications (off until
+  configured). No example business feature: the product's own come next.
+
+<!-- prometeo:end api -->
+<!-- prometeo:begin web -->
+
+- **The web app** (`apps/web`): a React single-page app built with Vite, served under `/app/` on
+  the site's origin, with the access token in memory and the refresh token in an httpOnly cookie.
+
+<!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
+
+- **The mobile app** (`apps/mobile`): Expo and React Native for Android and iOS, with development
+  builds, EAS builds, store submissions and over-the-air updates.
+
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin landing -->
+
+- **The public site** (`apps/landing`): Astro, static, in English and Spanish, with its privacy
+  page, served with the web app by one public web image.
+
+<!-- prometeo:end landing -->
+<!-- prometeo:begin audit -->
+
+- **Audit Hub** (`apps/audit-api`, `apps/audit-panel`, `packages/audit-*`): its own API and
+  database, an admin panel for auditors, the event contract and the connectors other projects
+  install to send it their security, audit and access events. It keeps them append-only with
+  retention and integrity seals, evaluates rules and raises alerts.
+
+<!-- prometeo:end audit -->
+
+Everything project-specific is a placeholder marked **REQUIERE CONFIGURACIÓN**: `git grep -n
+"REQUIERE CONFIGURACIÓN"` lists them. **Setting it up?** The step-by-step guide,
+[docs/step-by-step.md](docs/step-by-step.md), says what to do, in order, with a check after every
+step (en español: [docs/step-by-step.es.md](docs/step-by-step.es.md)). **Using it day to day?** The
+manual, [docs/manual.md](docs/manual.md), explains how everything works and lists every command (en
+español: [docs/manual.es.md](docs/manual.es.md)).
+<!-- prometeo:begin template -->
+
+**Creating a project from the template?** Choose a profile, shape your copy with
+`pnpm prometeo init`, and check it: the template guide,
+[docs/template/bootstrap.md](docs/template/bootstrap.md), covers it. Shaping a copy deletes the
+guide and this paragraph.
+
+<!-- prometeo:end template -->
+
+- [Profiles and targets](#profiles-and-targets)
 - [Stack](#stack)
 - [Requirements](#requirements)
 - [Quick start](#quick-start)
@@ -34,208 +77,448 @@ every command (en español: [docs/manual.es.md](docs/manual.es.md)).
 - [Documentation](#documentation)
 - [Troubleshooting](#troubleshooting)
 
+## Profiles and targets
+
+A target is a part a project keeps or drops; a profile is a named set of targets
+([docs/monorepo.md](docs/monorepo.md)). The template's, as `pnpm prometeo profiles` prints them;
+`prometeo.json` records the ones this project keeps, and `pnpm prometeo status` prints them.
+
+| Profile          | Targets                          | For                                                   |
+| ---------------- | -------------------------------- | ----------------------------------------------------- |
+| `web`            | api, web, landing                | a web product: the API, the web app, the public site  |
+| `app`            | api, mobile, landing             | a mobile product for Android and iOS                  |
+| `platform`       | api, web, mobile, landing        | a product with both clients on one API                |
+| `web-audit`      | api, web, landing, audit         | a web product with its own Audit Hub                  |
+| `app-audit`      | api, mobile, landing, audit      | a mobile product with its own Audit Hub               |
+| `platform-audit` | api, web, mobile, landing, audit | a product with both clients and its own Audit Hub     |
+| `audit`          | audit                            | an Audit Hub instance, for one application or several |
+| `full`           | every target                     | the template itself                                   |
+
+| Target    | Apps and packages                                           | Needs            |
+| --------- | ----------------------------------------------------------- | ---------------- |
+| `api`     | the product API                                             | nothing          |
+| `web`     | the web app                                                 | `api`            |
+| `mobile`  | the mobile app                                              | `api`, `landing` |
+| `landing` | the public site                                             | nothing          |
+| `audit`   | Audit Hub: its API, its panel, its contract, its connectors | nothing          |
+
+Only the product's clients combine: the web app, the mobile app or both, always with the API and
+the public site. Audit Hub runs alone, or embedded in a product, where its connectors can audit the
+product's own apps. The mobile app needs the landing because the stores require a public privacy
+policy and a page to request account deletion.
+
 ## Stack
 
-| Area          | Choice                                                                                                                     |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Platform      | Expo SDK 58, React Native 0.88 (New Architecture only), React 19.3, Hermes                                                 |
-| Language      | TypeScript 6, strict                                                                                                       |
-| Navigation    | Expo Router (file-based, typed routes, protected route groups)                                                             |
-| Data          | TanStack Query (server state), Zustand (client state), Zod (validation)                                                    |
-| Forms         | React Hook Form + Zod                                                                                                      |
-| API client    | OpenAPI contract generated by the API, generated types (`openapi-typescript`), `openapi-fetch`                             |
-| Backend       | NestJS 12, Prisma 7 + PostgreSQL 18, optional Redis 8, email outbox (SMTP), Zod, argon2                                    |
-| Public site   | Astro 7 + Tailwind CSS 4, static, English and Spanish; served by nginx (the `web` image) with the app's link files         |
-| Storage       | `expo-secure-store` (credentials), `expo-sqlite` key-value store (preferences)                                             |
-| Device        | `expo-notifications`, `expo-network`, `expo-image`, `expo-updates`, `expo-application`                                     |
-| Observability | Sentry (`@sentry/react-native`, `@sentry/node`) behind interfaces; OpenTelemetry in the API; analytics behind an interface |
-| Testing       | Jest (`jest-expo`), React Native Testing Library, Maestro (end-to-end); Vitest and supertest for the API; Playwright       |
-| Quality       | ESLint (typed, architecture rules), Prettier, expo-doctor, Husky, commitlint                                               |
-| Security      | pnpm supply-chain policies, dependency and license policy, secretlint, gitleaks, Semgrep, Trivy                            |
-| Delivery      | EAS Build, EAS Submit, EAS Update; GitHub Actions; release-please                                                          |
+| Area          | Choice                                                                                                                  |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Repository    | pnpm workspace with Turborepo, one version of each shared dependency (pnpm catalog), Node.js 24                         |
+| Language      | TypeScript 6, strict, everywhere                                                                                        |
+| Quality       | ESLint per package (`@prometeo/eslint-config`), Prettier, Husky, lint-staged, commitlint                                |
+| Security      | pnpm supply-chain policies, dependency and license policy, secretlint, gitleaks, Semgrep, Trivy, OWASP ZAP              |
+| Observability | Sentry behind interfaces, OpenTelemetry in the APIs, dashboards, SLOs and alert rules as tested code                    |
+| Delivery      | GitHub Actions, release-please (one version for the repository), Docker images, a reference server (Terraform optional) |
+
+<!-- prometeo:begin api -->
+
+| The product API | Choice                                                                                        |
+| --------------- | --------------------------------------------------------------------------------------------- |
+| Framework       | NestJS 12, Zod, OpenAPI generated from the schemas (`openapi/api.json`)                       |
+| Data            | Prisma 7 and PostgreSQL 18; Redis 8 optional, behind adapters; email through an outbox (SMTP) |
+| Tests           | Vitest, supertest (integration on a real PostgreSQL, Redis and Mailpit)                       |
+
+<!-- prometeo:end api -->
+<!-- prometeo:begin web -->
+
+| The web app | Choice                                                                        |
+| ----------- | ----------------------------------------------------------------------------- |
+| Framework   | React 19, Vite 8, React Router 8                                              |
+| API client  | `openapi-fetch` with types generated from the contract (`openapi-typescript`) |
+| Monitoring  | Sentry (browser, lazy, off until configured), Web Vitals reported to the API  |
+| Tests       | Vitest and Testing Library (jsdom), Playwright                                |
+
+<!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
+
+| The mobile app | Choice                                                                                   |
+| -------------- | ---------------------------------------------------------------------------------------- |
+| Platform       | Expo SDK 58, React Native 0.88 (New Architecture only), React 19.3, Hermes               |
+| Navigation     | Expo Router (file-based, typed routes, protected route groups)                           |
+| Data and forms | TanStack Query (server state), Zustand (client state), Zod, React Hook Form              |
+| API client     | `openapi-fetch` with types generated from the contract                                   |
+| Device         | `expo-secure-store`, `expo-sqlite` key-value store, `expo-notifications`, `expo-updates` |
+| Tests          | Jest (`jest-expo`), React Native Testing Library, Maestro                                |
+| Delivery       | EAS Build, EAS Submit, EAS Update                                                        |
 
 Why each one, and what was ruled out: [docs/adr/0001-stack.md](docs/adr/0001-stack.md).
+
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin landing -->
+
+| The public site | Choice                                                                 |
+| --------------- | ---------------------------------------------------------------------- |
+| Framework       | Astro 7, static, Tailwind CSS 4; no client JavaScript                  |
+| Served by       | nginx, in the public web image (`deploy/web-image`), with a strict CSP |
+| Tests           | Vitest with Astro's container API, Playwright                          |
+
+<!-- prometeo:end landing -->
+<!-- prometeo:begin audit -->
+
+| Audit Hub  | Choice                                                                                         |
+| ---------- | ---------------------------------------------------------------------------------------------- |
+| API        | NestJS 12, Prisma 7 and PostgreSQL (its own database), Zod, OpenAPI (`openapi/audit-api.json`) |
+| Panel      | React 19, Vite 8, React Router 8, `openapi-fetch`; its own nginx image                         |
+| Connectors | `@prometeo/audit-nestjs`, `-web`, `-expo`, vendored into a project by `pnpm connector add`     |
+| Tests      | Vitest, supertest, Testing Library, Playwright                                                 |
+
+<!-- prometeo:end audit -->
 
 ## Requirements
 
 - Node.js 24 (`.nvmrc`) and pnpm (`corepack enable`; the version is pinned in `package.json`; from
   Node.js 25, which ships no Corepack, `npm install -g corepack` first).
+- Docker with Compose: the development PostgreSQL, Redis and Mailpit (`pnpm services:up`), and
+  the checks that run in containers (`pnpm sast`, `pnpm lint:workflows`, `pnpm iac:check`,
+  `pnpm observability:check`).
+  <!-- prometeo:begin mobile -->
 - Android: Android Studio with the SDK, an emulator and **JDK 17**. Native builds on Windows have
   extra requirements (a short path, long paths enabled, a hoisted `node_modules`:
   [docs/testing.md](docs/testing.md#end-to-end)); WSL 2 or EAS builds avoid them.
 - iOS: macOS with Xcode and a simulator.
-- An [Expo](https://expo.dev) account for EAS builds and updates.
-- Docker with Compose: the API's PostgreSQL, Redis and Mailpit (`pnpm services:up`), `pnpm sast`
-  and `pnpm lint:workflows`.
+- An [Expo](https://expo.dev) account for EAS builds and updates. The app uses development builds,
+  not Expo Go: it includes native configuration Expo Go cannot load.
+  <!-- prometeo:end mobile -->
 
-This template uses development builds, not Expo Go: it includes native configuration Expo Go cannot
-load.
+No external account is needed to run, test or build: Sentry, an OpenTelemetry backend and email
+providers are optional and off by default.
 
 ## Quick start
 
-The app runs against its own API, on this machine (Docker running):
+A copy of the template is shaped first, `pnpm prometeo init --profile <profile>` with a profile from
+[the table above](#profiles-and-targets); a project created from it already is. Then, with Docker
+running:
 
 ```sh
-pnpm install                                                     # dependencies and Git hooks
-cp .env.example .env && cp apps/api/.env.example apps/api/.env   # then set JWT_ACCESS_SECRET (openssl rand -hex 32)
-cp apps/mobile/.env.example apps/mobile/.env                     # the app's configuration: the API on localhost:3010
-pnpm services:up && pnpm db:migrate && pnpm db:seed              # PostgreSQL, Redis, Mailpit; schema; example data
-pnpm dev                                                         # terminal 1: the API on 127.0.0.1:3010 and the landing on localhost:4331
-pnpm android                                                     # terminal 2: compile and run a development build on the emulator
-#   or: pnpm ios                                                 # on macOS, in the simulator
+pnpm install                 # dependencies and Git hooks
+cp .env.example .env         # optional: the local ports, the production-like stacks' settings
+pnpm services:up             # PostgreSQL, Redis and Mailpit, on 127.0.0.1 only
+```
+
+<!-- prometeo:begin api -->
+
+The product API:
+
+```sh
+cp apps/api/.env.example apps/api/.env     # then set JWT_ACCESS_SECRET (openssl rand -hex 32)
+pnpm db:migrate --app api                  # its database, from the committed migrations
+pnpm db:seed --app api                     # the development accounts
+```
+
+<!-- prometeo:end api -->
+<!-- prometeo:begin audit -->
+
+Audit Hub:
+
+```sh
+cp apps/audit-api/.env.example apps/audit-api/.env   # then set JWT_ACCESS_SECRET (openssl rand -hex 32)
+pnpm db:migrate --app audit-api                      # its own database, audit
+pnpm db:seed --app audit-api                         # its development accounts
+```
+
+<!-- prometeo:end audit -->
+
+Then `pnpm dev`: the services, then every dev server this project has, with a box of their
+addresses under the logs (`pnpm dev --only <app>[,<app>]` starts some of them).
+
+<!-- prometeo:begin api -->
+
+- The API: http://127.0.0.1:3070/api, its reference at `/api/docs`. Sign in with
+  `admin@example.com` / `admin-password` or `member@example.com` / `member-password` (development
+  accounts, public: never anywhere else). The email it sends lands in Mailpit,
+  http://localhost:8070.
+
+<!-- prometeo:end api -->
+<!-- prometeo:begin web -->
+
+- The web app: http://localhost:5170/app/ (its dev server forwards `/api` to the API).
+
+<!-- prometeo:end web -->
+<!-- prometeo:begin landing -->
+
+- The public site: http://localhost:4370.
+
+<!-- prometeo:end landing -->
+<!-- prometeo:begin audit -->
+
+- Audit Hub's panel: http://localhost:5171, its API on 3071. Sign in with `admin@example.com` /
+  `admin-password` and the code `pnpm dev:totp` prints; `pnpm dev:demo` fills the panel with three
+  applications and weeks of activity ([docs/audit/operations.md](docs/audit/operations.md)).
+
+<!-- prometeo:end audit -->
+<!-- prometeo:begin mobile -->
+
+The mobile app runs against the local API, in a second terminal:
+
+```sh
+cp apps/mobile/.env.example apps/mobile/.env   # the API on localhost:3070
+pnpm android                                   # compile and run a development build on the emulator
+#   or: pnpm ios                               # on macOS, in the simulator
 ```
 
 On an Android emulator or a USB device, forward the API's port once per session:
-`adb reverse tcp:3010 tcp:3010`. Sign in with `member@example.com` / `member-password`; the email
-the API sends lands in Mailpit, `http://localhost:8045`
-([docs/manual.md](docs/manual.md#5-running-the-api)).
+`adb reverse tcp:3070 tcp:3070`. After the first native build, `pnpm dev` and `pnpm start` are
+enough: JavaScript changes reload instantly. After a native change (a dependency with native code,
+a config plugin, `apps/mobile/app.config.ts` native fields, the icons or the splash), run
+`pnpm prebuild`, then `pnpm android` / `pnpm ios`: those two generate `apps/mobile/android/` and
+`apps/mobile/ios/` only when the folders are missing, so on their own they rebuild the old native
+project.
 
-After the first native build, `pnpm dev` and `pnpm start` are enough: JavaScript changes reload
-instantly. After a native change (a dependency with native code, a config plugin,
-`apps/mobile/app.config.ts` native fields, the icons or the splash), run `pnpm prebuild`, then
-`pnpm android` / `pnpm ios`: those two generate `apps/mobile/android/` and `apps/mobile/ios/` only
-when the folders are missing, so on their own they rebuild the old native project.
+<!-- prometeo:end mobile -->
 
 ## Commands
 
-| Command                               | Does                                                                                                                                                                                         |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm start`                          | Metro dev server for an installed development build                                                                                                                                          |
-| `pnpm android` / `pnpm ios`           | compile, install and run a development build locally (generate `apps/mobile/android/` / `apps/mobile/ios/` only when missing)                                                                |
-| `pnpm prebuild`                       | regenerate `apps/mobile/android/` and `apps/mobile/ios/` from `apps/mobile/app.config.ts` (never edit them)                                                                                  |
-| `pnpm dev`                            | PostgreSQL, Redis and Mailpit up, then the API in watch mode on `127.0.0.1:3010` and the landing on `localhost:4331`, with a box of their addresses                                          |
-| `pnpm services:up` / `pnpm db:down`   | the API's services in Docker / stop them (the data stays)                                                                                                                                    |
-| `pnpm db:migrate` / `pnpm db:seed`    | create and apply migrations, regenerate the Prisma client / the example accounts and items                                                                                                   |
-| `pnpm lint` / `pnpm lint:fix`         | ESLint, zero warnings                                                                                                                                                                        |
-| `pnpm format` / `pnpm format:check`   | Prettier                                                                                                                                                                                     |
-| `pnpm typecheck`                      | contract drift check, typed routes, `tsc` (both apps and the tooling scripts)                                                                                                                |
-| `pnpm --filter mobile types:generate` | Expo's generated types (`apps/mobile/expo-env.d.ts`, typed routes in `apps/mobile/.expo/types`); run by install, lint and typecheck                                                          |
-| `pnpm test` / `pnpm test:coverage`    | Jest (app) and Vitest (API unit, landing); coverage with thresholds (`pnpm --filter <package> test:watch` to watch)                                                                          |
-| `pnpm test:integration`               | the API against PostgreSQL, Redis and Mailpit                                                                                                                                                |
-| `pnpm test:scripts`                   | the tests of the repository's scripts (`node --test`), the app's e2e proxy included                                                                                                          |
-| `pnpm test:e2e`                       | Playwright: the built landing, and the web image's app links (Docker) ([docs/testing.md](docs/testing.md#browser-end-to-end))                                                                |
-| `pnpm test:e2e:mobile`                | Maestro flows on a running emulator/simulator, against the API through the e2e proxy ([docs/testing.md](docs/testing.md#end-to-end))                                                         |
-| `pnpm expo:doctor`                    | expo-doctor: dependency versions against the installed SDK, config, native module issues                                                                                                     |
-| `pnpm security`                       | `pnpm audit`, dependency and license policy, secret scan                                                                                                                                     |
-| `pnpm sast`                           | Semgrep (Docker)                                                                                                                                                                             |
-| `pnpm lint:workflows`                 | actionlint, zizmor, shellcheck on hooks (Docker)                                                                                                                                             |
-| `pnpm contract`                       | `openapi/openapi.json` from the API, then `apps/mobile/src/api/schema.d.ts` from it                                                                                                          |
-| `pnpm build`                          | the API, the landing, and production JavaScript bundles (Hermes bytecode) for both platforms in `apps/mobile/dist/`                                                                          |
-| `pnpm perf:check`                     | the landing's budget (`apps/landing/performance-budget.json`) and the app's (`apps/mobile/bundle-budget.json`), after `pnpm build`                                                           |
-| `pnpm smoke`                          | the read-only smoke test of a deployment or the local stack ([docs/testing.md](docs/testing.md#smoke-test))                                                                                  |
-| `pnpm iac:check`                      | the server's infrastructure code: Terraform, TFLint, Trivy, cloud-init, the database roles (Docker) ([docs/ci-cd.md](docs/ci-cd.md#infrastructure-as-code))                                  |
-| `pnpm observability:check`            | the dashboards and alert rules of `observability/`, and the rules' unit tests (Docker) ([docs/observability.md](docs/observability.md#dashboards-and-alerts-as-code))                        |
-| `pnpm sbom:generate`                  | CycloneDX SBOM of the production dependencies                                                                                                                                                |
-| `pnpm verify`                         | format, lint, typecheck, coverage, doctor, security, build, budgets (CI adds `test:scripts`, `sast`, `lint:workflows`, the API's integration suite, the browser suite, the images, prebuild) |
+Every command runs from the repository root and acts on the apps this project has. One package's
+own script: `pnpm --filter <package> <script>` (the package names are the folder names of
+`apps/`, and `@prometeo/*` in `packages/`).
 
-A command for one package: `pnpm --filter <mobile | api | landing> <script>` (their scripts are in
-each app's `package.json`).
+| Command                                         | Does                                                                                                                 |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev [--only <apps>]`                      | the services, then the dev servers (APIs in watch mode), with a box of their addresses                               |
+| `pnpm services:up` / `pnpm db:down`             | PostgreSQL, Redis and Mailpit in Docker / stop them (the data stays)                                                 |
+| `pnpm db:migrate [--app <api>] [--name <name>]` | create a migration from the schema, apply the pending ones, regenerate the Prisma client (`--app` with two APIs)     |
+| `pnpm db:deploy` / `pnpm db:seed`               | apply the committed migrations only / the development accounts (`--app` as above)                                    |
+| `pnpm build`                                    | every package's build, in dependency order (Turborepo)                                                               |
+| `pnpm lint` / `pnpm lint:fix`                   | every package's ESLint, then the root's; zero warnings                                                               |
+| `pnpm format` / `pnpm format:check`             | Prettier                                                                                                             |
+| `pnpm typecheck`                                | every package's type check (each client's contract types included), then the tooling scripts'                        |
+| `pnpm test` / `pnpm test:coverage`              | the unit and component suites of every package; with coverage and its thresholds                                     |
+| `pnpm test:integration`                         | each API against PostgreSQL, Redis and Mailpit (`pnpm services:up` first)                                            |
+| `pnpm test:e2e`                                 | the Playwright suites; `E2E_SUITES=<suite>,...` runs some ([docs/testing.md](docs/testing.md#browser-end-to-end))    |
+| `pnpm test:scripts`                             | the tests of the repository's scripts and of the `pnpm prometeo` CLI (`node --test`)                                 |
+| `pnpm contract`                                 | each API's OpenAPI document in `openapi/`, then each client's types from it                                          |
+| `pnpm perf:check`                               | every build against its budget (after `pnpm build`)                                                                  |
+| `pnpm security`                                 | `pnpm audit`, the dependency and license policy (`pnpm deps:check`), the secret scan (`pnpm secrets:scan`)           |
+| `pnpm sast` / `pnpm lint:workflows`             | Semgrep / actionlint, zizmor and shellcheck (Docker)                                                                 |
+| `pnpm docs:check`                               | every relative link and anchor of the Markdown                                                                       |
+| `pnpm smoke --url <url> --api <url>`            | read-only checks of a deployment or the local stack ([docs/testing.md](docs/testing.md#smoke-test))                  |
+| `pnpm iac:check` / `pnpm iac:database`          | Terraform, TFLint, Trivy, cloud-init, the database roles (Docker) / the roles on a managed database                  |
+| `pnpm observability:check`                      | the dashboards and alert rules of `observability/`, and the rules' unit tests (Docker)                               |
+| `pnpm sbom:generate`                            | CycloneDX SBOM of the production dependencies                                                                        |
+| `pnpm prometeo <command>`                       | the profile and targets of this project: `status`, `check`, `remove <target>` ([docs/monorepo.md](docs/monorepo.md)) |
+| `pnpm verify`                                   | format, lint, types, coverage, build, budgets, security: the local gates (CI adds the rest)                          |
+
+Run `pnpm verify` before every pull request; CI runs the same gates, and the rest.
+<!-- prometeo:begin mobile -->
+
+| The mobile app                        | Does                                                                                                                    |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `pnpm start`                          | Metro dev server for an installed development build                                                                     |
+| `pnpm android` / `pnpm ios`           | compile, install and run a development build locally                                                                    |
+| `pnpm prebuild`                       | regenerate `apps/mobile/android/` and `apps/mobile/ios/` from `apps/mobile/app.config.ts` (never edit them)             |
+| `pnpm expo:doctor`                    | expo-doctor: dependency versions against the installed SDK, config, native module issues                                |
+| `pnpm test:e2e:mobile`                | Maestro flows on a running emulator or simulator, through the e2e proxy ([docs/testing.md](docs/testing.md#end-to-end)) |
+| `pnpm test:e2e:mobile:stack`          | the Maestro journeys that go through an email                                                                           |
+| `pnpm --filter mobile types:generate` | Expo's generated types (typed routes); run by install, lint and typecheck                                               |
 
 EAS commands use the EAS CLI, installed globally as Expo recommends (`npm install -g eas-cli`, or
 `pnpm dlx eas-cli <command>`): `eas <command>`, run from `apps/mobile`, where `eas.json` and the
 app config are. The CI workflows pin its version.
 
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin audit -->
+
+| Audit Hub                                                                  | Does                                                                                               |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `pnpm dev:totp`                                                            | the current second-factor code of the development accounts                                         |
+| `pnpm dev:demo`                                                            | demo data for the panel: three applications, weeks of activity, a few attacks (`pnpm dev` running) |
+| `pnpm connector <add\|status\|diff\|update\|migration> --target <project>` | install or update a connector in a project ([connection guide](docs/audit/connection-guide.md))    |
+| `pnpm connector:check`                                                     | each connector installed in a copy of this repository's product apps, through their gates          |
+
+Its own scripts (`pnpm --filter audit-api audit`, `mail`, `user:create`...):
+[docs/audit/operations.md](docs/audit/operations.md#commands).
+
+<!-- prometeo:end audit -->
+
 ## Project structure
 
 ```
-apps/
-  mobile/             the Expo app (package "mobile")
-    src/
-      app/            routes (Expo Router)
-      features/       product areas: screens and their data hooks
-      api/            HTTP client, generated contract types
-      auth/           session and tokens
-      config/         validated public environment
-      lib/            errors, observability, storage, query, links, notifications, permissions, analytics, flags
-      store/          client state (Zustand)
-      ui/             design system: tokens, theme, components
-      hooks/          shared hooks
-      test/           test setup and helpers
-    assets/images/    app icon, adaptive icon, splash, notification icon (neutral placeholders)
-    .maestro/         end-to-end flows
-    scripts/          the app's tools: contract types, e2e proxy, bundle budget, expo-doctor, EAS check
-    app.config.ts     app identity, variants, native configuration, plugins
-    eas.json          build profiles, submission (EAS runs from apps/mobile)
-    package.json      the app's dependencies and scripts
-  api/                the NestJS API (package "api")
-    src/              modules (auth, account, invitations, items, users, devices, health), common,
-                      infrastructure, observability, env, prisma, seed, openapi
-    prisma/           schema and migrations
-    test/             integration test plumbing
-    Dockerfile        the API image and its migration job
-  landing/            the public site (package "landing"): Astro pages in English and Spanish
-    src/              pages, components, dictionaries (i18n/), site name and store pages (lib/)
-    nginx/            the web image's server: routes, security headers, the app's link files
-    Dockerfile        the web image
-e2e/                  the browser suite (Playwright) and its configuration
-docs/                 engineering standards, Definition of Done, architecture (app and API), conventions, security,
-                      testing, releases, CI/CD, decisions (adr/)
-openapi/              the API contract, generated by the API
-observability/        the API's metric catalog, Grafana dashboards, Prometheus SLOs and alert rules with their tests
-deploy/vps/           the server deployment: Caddy, the web image, the API, PostgreSQL, Redis, deploy and rollback scripts
-infra/terraform/      the same server on DigitalOcean, as code (optional)
-scripts/              the repository's checks, used by hooks and CI; `pnpm dev`; tool images (tool-images/)
-.github/              workflows (CI, E2E, release, EAS build/update/rollback, images, deploy, DAST), templates, rulesets;
-                      the release-please settings and the rules of the dynamic analysis (OWASP ZAP)
-.husky/               Git hooks
-docker-compose.yml    PostgreSQL, Redis and Mailpit for development; the production-like stack (profile "stack")
 package.json          repository scripts (run from the root) and shared tooling
-pnpm-workspace.yaml   the workspace (apps/*) and the supply-chain settings
-eslint.config.mjs     one ESLint configuration for the whole repository
-tsconfig.json         type checking of the tooling scripts (tsconfig.base.json: the shared compiler options)
+pnpm-workspace.yaml   the workspace, the catalog of shared versions, the supply-chain settings
+turbo.json            the task contract Turborepo runs in every package
+prometeo.json         the profile and targets this project keeps
+packages/eslint-config/   the ESLint building blocks every package composes
+e2e/                  the Playwright suites (playwright.config.ts, one folder per suite)
+openapi/              the contracts the APIs generate
+deploy/               server deployments and the images built outside an app's folder
+infra/terraform/      the reference server on DigitalOcean, as code (optional)
+observability/        metric catalogs, Grafana dashboards, Prometheus SLOs and alerts, with tests
+scripts/              the repository's checks, used by hooks and CI; `pnpm dev`; tool images
+tooling/prometeo/     the `pnpm prometeo` CLI and its registry of targets
+docs/                 standards, guides, decisions (adr/)
+.github/              workflows, templates, rulesets, CODEOWNERS, Dependabot, release-please
+.husky/               Git hooks
+docker-compose.yml    the development services; the production-like stacks (profiles)
 ```
 
+<!-- prometeo:begin api -->
+
+```
+apps/api/             the product API (package "api")
+  src/                modules (auth, account, users, invitations, devices, health), common,
+                      infrastructure, observability, telemetry, env, prisma, seed, openapi
+  prisma/             schema and migrations
+  test/               integration test plumbing
+  Dockerfile          the API image and its migration job
+openapi/api.json      its contract
+deploy/vps/           its server: Caddy, the public web image, the API, PostgreSQL, Redis, scripts
+```
+
+<!-- prometeo:end api -->
+<!-- prometeo:begin web -->
+
+```
+apps/web/             the web app (package "web")
+  src/                pages, components, auth (session, guards), api (client, call()), hooks,
+                      monitoring (error tracking, Web Vitals), test helpers
+e2e/web/              its browser suite
+```
+
+<!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
+
+```
+apps/mobile/          the Expo app (package "mobile")
+  src/
+    app/              routes (Expo Router)
+    features/         product areas: screens and their data hooks
+    api/              HTTP client, generated contract types
+    auth/             session and tokens
+    config/           validated public environment
+    lib/              errors, observability, storage, query, links, notifications, permissions,
+                      analytics, flags
+    store/            client state (Zustand)
+    ui/               design system: tokens, theme, components
+  assets/images/      app icon, adaptive icon, splash, notification icon (neutral placeholders)
+  .maestro/           end-to-end flows
+  app.config.ts       app identity, variants, native configuration, plugins
+  eas.json            build profiles, submission (EAS runs from apps/mobile)
+```
+
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin landing -->
+
+```
+apps/landing/         the public site (package "landing"): pages, components, dictionaries (i18n/)
+e2e/landing/          its browser suite
+```
+
+<!-- prometeo:end landing -->
+<!-- prometeo:begin landing,web -->
+
+```
+deploy/web-image/     the public web image: the site at /, the web app at /app/, /api proxied
+```
+
+<!-- prometeo:end landing,web -->
+<!-- prometeo:begin audit -->
+
+```
+apps/audit-api/       Audit Hub's API (package "audit-api"): ingestion, integrity, rules, alerts
+apps/audit-panel/     its admin panel (package "audit-panel"), with its own nginx image
+packages/audit-*/     the event contract and the connectors (@prometeo/audit-*)
+openapi/audit-api.json  its contract
+e2e/audit/            its browser suite
+deploy/audit-vps/     its server
+docs/audit/           its operations, security, runbooks, connection guide, decisions, privacy
+```
+
+<!-- prometeo:end audit -->
+
 The root holds what applies to the whole repository: hooks, gates, CI, the supply-chain settings,
-formatting and linting. Each app holds its own dependencies, configuration and tests. Details:
-[docs/mobile-architecture.md](docs/mobile-architecture.md) for the app,
-[docs/architecture.md](docs/architecture.md) for the API.
+formatting. Each package holds its own dependencies, configuration, lint rules and tests. The
+monorepo's rules: [docs/monorepo.md](docs/monorepo.md).
 
 ## Start a new project
 
 The complete sequence, with the accounts, commands and checks, is
-[docs/step-by-step.md](docs/step-by-step.md). In short (each item is marked REQUIERE CONFIGURACIÓN
-where it lives):
+[docs/step-by-step.md](docs/step-by-step.md). In short, each item marked REQUIERE CONFIGURACIÓN
+where it lives:
 
-1. **Identity** in `apps/mobile/app.config.ts` (`APP`): name, slug, identifier (reverse DNS of a
-   domain you own; it cannot change after the first store release), URL scheme. The root
-   `package.json` `name`.
-2. **EAS**: `eas login`, then `eas init` in `apps/mobile`; copy the project id and owner into `APP`
-   ([docs/releases.md](docs/releases.md#first-time-setup)).
-3. **Environment**: `apps/mobile/.env` for local development; EAS environment variables for
-   `development`, `preview` and `production` (API URLs, Sentry)
-   ([docs/releases.md](docs/releases.md#environment-variables)).
-4. **API**: where it runs (staging and production, behind HTTPS), its secrets and settings
-   ([docs/environment.md](docs/environment.md)), email (`MAIL_SMTP_URL`, `MAIL_FROM`), the first
-   administrator ([docs/manual.md](docs/manual.md#56-accounts-and-administrators)). Another
-   backend instead: [openapi/README.md](openapi/README.md).
-5. **Branding**: icons, splash, colors ([below](#branding)).
-6. **Sentry**: a project for the app; DSN and `SENTRY_*` variables in EAS; `SENTRY_ORG` and
-   `SENTRY_PROJECT` repository variables for OTA source maps.
-7. **Links** (optional): `APP.linkDomain`, and the app's identity on the web image, which then
-   serves `apple-app-site-association` and `assetlinks.json` on that domain
-   ([docs/environment.md](docs/environment.md#web-variables)).
-8. **The landing**: name, privacy address, store pages, texts and the privacy policy's legal text
-   ([docs/manual.md](docs/manual.md#57-the-landing)).
-9. **Push notifications** (optional): FCM and APNs credentials on EAS, and `PUSH_ENABLED` with
-   `EXPO_ACCESS_TOKEN` on the API ([docs/manual.md](docs/manual.md#59-push-notifications)).
-10. **Analytics** (optional): a provider in `apps/mobile/src/lib/analytics/providers.ts`.
-11. **Repository**: rulesets, environments, secrets, CODEOWNERS, the security contact and response
-    times in `SECURITY.md` ([docs/ci-cd.md](docs/ci-cd.md#setting-up-the-repository)).
-12. **Stores**: the app records in Play Console and App Store Connect, signing and submission
-    credentials on EAS ([docs/releases.md](docs/releases.md#store-and-service-credentials)).
-13. **The example feature**: build the product's features alongside `items`, using it as the
-    reference, then delete `apps/mobile/src/features/items`, its routes (the home tab included), its
-    links in `apps/mobile/src/lib/links.ts`, the `newItemForm` flag, the `item_created` event, its
-    Maestro flows, and the API's `items` module, seed and table (a new
-    migration); flows 01 and 02 wait for the items list after sign-in
-    ([docs/step-by-step.md](docs/step-by-step.md#63-your-features)).
+- **The project**: the root `package.json` `name` (`pnpm prometeo init --name` sets it), this
+  README's title and introduction, `SECURITY.md`'s contact and response times, the owners of
+  sensitive paths in `.github/CODEOWNERS`.
+- **The repository**: rulesets, environments, secrets and variables
+  ([docs/ci-cd.md](docs/ci-cd.md)).
 
-Search for `REQUIERE CONFIGURACIÓN` to find anything left.
+<!-- prometeo:begin api -->
+
+- **The API**: where it runs (staging and production, behind HTTPS), its secrets and settings
+  ([docs/environment.md](docs/environment.md)), email (`MAIL_SMTP_URL`, `MAIL_FROM`), the first
+  administrator; the server ([docs/deploy-vps.md](docs/deploy-vps.md)).
+
+<!-- prometeo:end api -->
+<!-- prometeo:begin landing -->
+
+- **The public site**: its name, privacy address, texts and the privacy policy's legal text, in
+  `apps/landing/src/lib/site.ts` and `apps/landing/src/i18n/`.
+
+<!-- prometeo:end landing -->
+<!-- prometeo:begin web -->
+
+- **The web app**: its title and description (`apps/web/index.html`), its error tracking
+  (`WEB_SENTRY_DSN`, optional).
+
+<!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
+
+- **The mobile app**: its identity in `apps/mobile/app.config.ts` (`APP`: name, slug,
+  identifier, URL scheme; the identifier cannot change after the first store release), the EAS
+  project (`eas init` in `apps/mobile`), the EAS environments, Sentry, the link domain, push
+  credentials (optional), the store records and credentials
+  ([docs/releases.md](docs/releases.md)), `ascAppId` in `apps/mobile/eas.json`.
+
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin audit -->
+
+- **Audit Hub**: its domain, secrets, first administrator and server, then each application it
+  watches ([docs/audit/operations.md](docs/audit/operations.md),
+  [docs/audit/connection-guide.md](docs/audit/connection-guide.md)); its legal documents
+  ([docs/audit/privacy/README.md](docs/audit/privacy/README.md)).
+
+<!-- prometeo:end audit -->
+
+- **Operations**: the contacts, RPO and RTO, and escalation
+  ([docs/incident-response.md](docs/incident-response.md),
+  [docs/disaster-recovery.md](docs/disaster-recovery.md), [docs/alerting.md](docs/alerting.md)),
+  and [docs/production-readiness.md](docs/production-readiness.md) signed off before real users.
+  <!-- prometeo:begin api -->
+- **The product's own features** come after: tables, API modules, screens, built with the recipes
+  of [docs/how-to.md](docs/how-to.md). The template ships none.
+  <!-- prometeo:end api -->
 
 ## Branding
 
-The template ships neutral placeholder images and a neutral palette: no brand. Replace them with
-the product's own:
+The template ships neutral placeholders and a neutral palette: no brand. Replace them with the
+product's own.
+
+<!-- prometeo:begin landing -->
+
+- **The public site**: `SITE_NAME` in `apps/landing/src/lib/site.ts`, the icon
+  (`apps/landing/public/favicon.svg`), the picture a shared link shows
+  (`apps/landing/public/og.png`, 1200 × 630), the colours, type and motion in
+  `apps/landing/src/styles/global.css` ([docs/how-to.md](docs/how-to.md#change-the-landing)).
+
+<!-- prometeo:end landing -->
+<!-- prometeo:begin web -->
+
+- **The web app**: its title and description in `apps/web/index.html`, its styles in
+  `apps/web/src/index.css`.
+
+<!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
+
+- **The mobile app**: the images below, the palette and semantic colors in
+  `apps/mobile/src/ui/theme/tokens.ts` (light and dark) and `APP.colors` in
+  `apps/mobile/app.config.ts`. `pnpm test` checks text contrast against WCAG AA in both themes.
 
 | File                                                     | Size and format                                                          | Used for                                                                      |
 | -------------------------------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
@@ -245,78 +528,111 @@ the product's own:
 | `apps/mobile/assets/images/splash-icon.png`              | 1024 × 1024 PNG, transparent, shown at 160 dp wide                       | splash screen, over `APP.colors.splashBackground` (and `…Dark`)               |
 | `apps/mobile/assets/images/notification-icon.png`        | 96 × 96 PNG, **white** on transparent                                    | Android notification small icon (tinted with `APP.colors.notificationAccent`) |
 
-- Colors: the palette and semantic colors in `apps/mobile/src/ui/theme/tokens.ts` (light and dark),
-  and `APP.colors` in `apps/mobile/app.config.ts`. `pnpm test` checks text contrast against WCAG AA
-  in both themes.
-- Fonts: the template uses the system fonts. A brand font is embedded at build time with the
+- Fonts: the app uses the system fonts. A brand font is embedded at build time with the
   `expo-font` config plugin and set in the typography tokens.
 - Icons, splash and app name are native: changing them needs a new store build, not an OTA update.
 - Store listing assets (screenshots, feature graphic, descriptions) are prepared in the stores'
   consoles; they are not part of the repository.
 
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin audit -->
+
+- **Audit Hub's panel**: its title in `apps/audit-panel/index.html`, its styles in
+  `apps/audit-panel/src/index.css`.
+
+<!-- prometeo:end audit -->
+
 ## Documentation
 
-| Document                                                                           | For                                                                                                                   |
-| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| [docs/step-by-step.md](docs/step-by-step.md), [.es](docs/step-by-step.es.md)       | what to do, in order, from zero to the stores                                                                         |
-| [docs/manual.md](docs/manual.md), [.es](docs/manual.es.md)                         | how everything works; every command                                                                                   |
-| [AGENTS.md](AGENTS.md)                                                             | AI coding agents (Claude Code, Codex, Cursor…): rules, commands, Expo context                                         |
-| [CONTRIBUTING.md](CONTRIBUTING.md)                                                 | workflow: branches, commits, hooks, review, dependencies                                                              |
-| [docs/engineering-standards.md](docs/engineering-standards.md)                     | the rules and what enforces them                                                                                      |
-| [docs/definition-of-done.md](docs/definition-of-done.md)                           | when a change is finished                                                                                             |
-| [SECURITY.md](SECURITY.md)                                                         | reporting, threat model, OWASP MASVS, secrets, storage, data inventory, supply chain                                  |
-| [docs/mobile-architecture.md](docs/mobile-architecture.md)                         | the app: layers, navigation, state, API, auth, errors, storage, offline, native code                                  |
-| [docs/architecture.md](docs/architecture.md)                                       | the API: modules, request pipeline, email, Redis, degradation, local and production-like stacks                       |
-| [docs/api-conventions.md](docs/api-conventions.md)                                 | routes, envelope, errors, status codes, pagination, idempotency, contract compatibility                               |
-| [docs/authorization.md](docs/authorization.md)                                     | roles, object-level authorization, its tests                                                                          |
-| [docs/database.md](docs/database.md)                                               | PostgreSQL, Prisma, migrations (expand and contract), the seed                                                        |
-| [docs/error-handling.md](docs/error-handling.md)                                   | errors from the API to the user, field errors, reports                                                                |
-| [docs/security.md](docs/security.md)                                               | the API's security design: sessions, rate limits, passwords, links, email, account deletion                           |
-| [docs/observability.md](docs/observability.md)                                     | logs, request ids, traces, metrics, error tracking, dashboards and alerts as code                                     |
-| [docs/environment.md](docs/environment.md)                                         | every API and Docker Compose variable; the app's variables                                                            |
-| [docs/performance.md](docs/performance.md)                                         | targets, lists, rendering, startup, bundle budget, measuring                                                          |
-| [docs/testing.md](docs/testing.md)                                                 | test levels (app and API), helpers, coverage, Maestro end-to-end                                                      |
-| [docs/releases.md](docs/releases.md)                                               | variants, environment variables, versions, builds, stores, OTA updates, rollback, SDK upgrades                        |
-| [docs/ci-cd.md](docs/ci-cd.md)                                                     | workflows, protections, environments, secrets, repository setup, deployments, infrastructure as code                  |
-| [docs/deploy-vps.md](docs/deploy-vps.md)                                           | the server: setting it up (by hand or with Terraform), deploying, rolling back, backups, operations                   |
-| [docs/alerting.md](docs/alerting.md)                                               | SLIs, SLOs, error budget, the alert catalog, escalation                                                               |
-| [docs/incident-response.md](docs/incident-response.md)                             | running an incident: the first five minutes, one runbook per alert                                                    |
-| [docs/disaster-recovery.md](docs/disaster-recovery.md)                             | what to protect, backups, RPO and RTO, the restore procedure and its drills                                           |
-| [docs/load-testing.md](docs/load-testing.md)                                       | when and how to load test the API                                                                                     |
-| [docs/troubleshooting.md](docs/troubleshooting.md)                                 | every error message the tools print, with its cause and fix                                                           |
-| [docs/how-to.md](docs/how-to.md)                                                   | step-by-step recipes: a table, an API module, a screen, a deep link, a permission, an email, a metric and an alert... |
-| [docs/branching.md](docs/branching.md), [docs/commits.md](docs/commits.md)         | branch names and strategy; commit and pull request titles                                                             |
-| [docs/code-review.md](docs/code-review.md), [docs/git-hooks.md](docs/git-hooks.md) | what authors and reviewers check; what each Git hook runs                                                             |
-| [docs/definition-of-ready.md](docs/definition-of-ready.md)                         | when a story can start (done: docs/definition-of-done.md)                                                             |
-| [docs/template/bootstrap.md](docs/template/bootstrap.md)                           | starting a project from this template: the checklist and every placeholder                                            |
-| [docs/production-readiness.md](docs/production-readiness.md)                       | the checklist before a store release; the CORE / OPTIONAL / REQUIRES CONFIGURATION / PROJECT-SPECIFIC classification  |
-| [docs/store-compliance.md](docs/store-compliance.md)                               | App Store and Google Play requirements: privacy labels, Data safety, permissions, account deletion                    |
-| [docs/accessibility.md](docs/accessibility.md)                                     | the accessibility gate: built-in guarantees, automated checks, the per-feature checklist                              |
-| [docs/localization.md](docs/localization.md)                                       | translating the app, when the product needs it (optional)                                                             |
-| [docs/adr/](docs/adr/)                                                             | architecture decisions                                                                                                |
-| [openapi/README.md](openapi/README.md)                                             | the API contract and how it is generated                                                                              |
-| [apps/mobile/.maestro/README.md](apps/mobile/.maestro/README.md)                   | the end-to-end flows                                                                                                  |
+| Document                                                                                                             | For                                                                                          |
+| -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| [docs/step-by-step.md](docs/step-by-step.md), [.es](docs/step-by-step.es.md)                                         | what to do, in order, from zero to production                                                |
+| [docs/manual.md](docs/manual.md), [.es](docs/manual.es.md)                                                           | how everything works; every command                                                          |
+| [docs/monorepo.md](docs/monorepo.md)                                                                                 | the monorepo: layout, targets, profiles, the `pnpm prometeo` CLI, markers, the task contract |
+| [AGENTS.md](AGENTS.md)                                                                                               | AI coding agents (Claude Code, Codex, Cursor…): what to read, commands, rules                |
+| [CONTRIBUTING.md](CONTRIBUTING.md)                                                                                   | workflow: branches, commits, hooks, review, dependencies                                     |
+| [docs/engineering-standards.md](docs/engineering-standards.md)                                                       | the rules and what enforces them                                                             |
+| [docs/definition-of-ready.md](docs/definition-of-ready.md), [docs/definition-of-done.md](docs/definition-of-done.md) | when a story can start; when a change is finished                                            |
+| [docs/branching.md](docs/branching.md), [docs/commits.md](docs/commits.md)                                           | branch names and strategy; commit and pull request titles                                    |
+| [docs/code-review.md](docs/code-review.md), [docs/git-hooks.md](docs/git-hooks.md)                                   | what authors and reviewers check; what each Git hook runs                                    |
+| [docs/testing.md](docs/testing.md)                                                                                   | every suite of every app, how to run it, coverage, budgets, the smoke test                   |
+| [docs/how-to.md](docs/how-to.md)                                                                                     | recipes for the usual changes, per app                                                       |
+| [docs/troubleshooting.md](docs/troubleshooting.md)                                                                   | the messages the tools print, with their cause and fix                                       |
+| [SECURITY.md](SECURITY.md)                                                                                           | reporting, threat model, secrets, storage, the data inventory, supply chain                  |
+| [docs/adr/](docs/adr/README.md)                                                                                      | the decisions and why                                                                        |
+| [openapi/README.md](openapi/README.md)                                                                               | the contracts and how they are generated                                                     |
+
+| The services                                                                                 | For                                                                          |
+| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| [docs/architecture.md](docs/architecture.md)                                                 | the APIs: modules, request pipeline, email, Redis, degradation, the stacks   |
+| [docs/api-conventions.md](docs/api-conventions.md)                                           | routes, envelope, errors, status codes, pagination, contract compatibility   |
+| [docs/authorization.md](docs/authorization.md)                                               | roles, object-level authorization, its tests                                 |
+| [docs/database.md](docs/database.md)                                                         | PostgreSQL, Prisma, migrations (expand and contract), the seed               |
+| [docs/error-handling.md](docs/error-handling.md)                                             | errors from the API to the user, field errors, reports                       |
+| [docs/security.md](docs/security.md)                                                         | the security design: sessions, rate limits, passwords, headers, links, email |
+| [docs/environment.md](docs/environment.md)                                                   | every variable of the APIs, the images and Docker Compose                    |
+| [docs/observability.md](docs/observability.md)                                               | logs, request ids, traces, metrics, error tracking, dashboards and alerts    |
+| [docs/ci-cd.md](docs/ci-cd.md)                                                               | workflows, protections, environments, secrets, deployments                   |
+| [docs/deploy-vps.md](docs/deploy-vps.md)                                                     | the server: setting it up, deploying, rolling back, backups                  |
+| [docs/production-readiness.md](docs/production-readiness.md)                                 | the checklist before real users                                              |
+| [docs/alerting.md](docs/alerting.md), [docs/incident-response.md](docs/incident-response.md) | SLOs and alerts; running an incident, one runbook per alert                  |
+| [docs/disaster-recovery.md](docs/disaster-recovery.md)                                       | backups, RPO and RTO, the restore procedure and its drills                   |
+| [docs/load-testing.md](docs/load-testing.md)                                                 | when and how to load test an API                                             |
+
+When a doc and the code disagree, the code is right and the doc has a bug: fix it in the same
+change.
+<!-- prometeo:begin mobile -->
+
+| The mobile app                                                   | For                                                                                   |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| [docs/mobile-architecture.md](docs/mobile-architecture.md)       | layers, navigation, state, API, auth, errors, storage, offline, native code           |
+| [docs/performance.md](docs/performance.md)                       | targets, lists, rendering, startup, bundle budget, measuring                          |
+| [docs/releases.md](docs/releases.md)                             | variants, environment variables, builds, stores, OTA updates, rollback, SDK upgrades  |
+| [docs/store-compliance.md](docs/store-compliance.md)             | App Store and Google Play requirements: privacy labels, Data safety, account deletion |
+| [docs/accessibility.md](docs/accessibility.md)                   | the accessibility gate and the per-feature checklist                                  |
+| [docs/localization.md](docs/localization.md)                     | translating the app, when the product needs it                                        |
+| [apps/mobile/.maestro/README.md](apps/mobile/.maestro/README.md) | the end-to-end flows                                                                  |
+
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin audit -->
+
+| Audit Hub                                                                                                  | For                                                                        |
+| ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| [docs/audit/operations.md](docs/audit/operations.md)                                                       | running it: locally, its variables, email, alerts, accounts, deployment    |
+| [docs/audit/security.md](docs/audit/security.md)                                                           | what it adds to the generic controls: second factor, roles, the audit log  |
+| [docs/audit/incident-response.md](docs/audit/incident-response.md)                                         | its runbooks                                                               |
+| [docs/audit/connection-guide.md](docs/audit/connection-guide.md), [.es](docs/audit/connection-guide.es.md) | connecting an application: the connectors, the events, the variables       |
+| [docs/audit/design/README.md](docs/audit/design/README.md)                                                 | its design package                                                         |
+| [docs/audit/privacy/README.md](docs/audit/privacy/README.md)                                               | the legal documents: processor contract, privacy notice, impact assessment |
+| [docs/audit/adr/](docs/audit/adr/)                                                                         | its decisions                                                              |
+
+<!-- prometeo:end audit -->
 
 ## Troubleshooting
 
 The most common problems; every message and its fix is in
 [docs/troubleshooting.md](docs/troubleshooting.md).
 
-| Problem                                                                                 | Fix                                                                                                                                                                |
-| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| The app cannot reach the API on Android ("You seem to be offline")                      | `adb reverse tcp:3010 tcp:3010` (again after restarting the emulator or reconnecting a device)                                                                     |
-| `Invalid app configuration: EXPO_PUBLIC_API_URL…` when building                         | set the variable (`apps/mobile/.env` locally, EAS environment for builds); HTTPS outside localhost                                                                 |
-| Android build: `CMAKE_OBJECT_PATH_MAX` warnings, then "CXX compiler … broken" (Windows) | move the project to a short path (`C:\dev\<app>`), enable Windows long paths, `pnpm install` again                                                                 |
-| Android build on Windows: "manifest 'build.ninja' still dirty after 100 tries"          | set the user environment variable `pnpm_config_node_linker=hoisted`, `pnpm install` again ([docs/testing.md](docs/testing.md#end-to-end))                          |
-| Maestro types nothing into a field on the emulator                                      | `adb shell settings put secure stylus_handwriting_enabled 0` (Gboard's stylus tutorial covers the keyboard)                                                        |
-| Android build: "A restricted method in java.lang.System has been called"                | use JDK 17 (`JAVA_HOME`); JDK 24+ breaks the native CMake step                                                                                                     |
-| `ERR_PNPM_NO_MATURE_MATCHING_VERSION`                                                   | the version is younger than seven days (supply-chain policy): use the previous release, or wait                                                                    |
-| `pnpm expo:doctor` reports version mismatches                                           | `EXPO_OFFLINE=1 pnpm --filter mobile exec expo install --fix` (the versions the installed SDK expects; newer SDK patches come through Dependabot after seven days) |
-| Stale JavaScript, odd Metro errors                                                      | `pnpm start --clear`                                                                                                                                               |
-| Native errors after changing dependencies or `apps/mobile/app.config.ts`                | `pnpm prebuild` (regenerates `apps/mobile/android/` and `apps/mobile/ios/`), then `pnpm android` / `pnpm ios`                                                      |
-| Typed routes errors after adding a route, or `process.env` read as `any`                | `pnpm --filter mobile types:generate` (also run by `pnpm install`, `pnpm lint`, `pnpm typecheck` and `pnpm start`)                                                 |
-| The API stops at boot naming a variable                                                 | fix it in `apps/api/.env` ([docs/environment.md](docs/environment.md))                                                                                             |
-| `pnpm services:up`: "port is already allocated"                                         | another project holds the port: another one in the root `.env`, and the matching URL in `apps/api/.env`                                                            |
-| The app gets 426 "no longer supported" from the API                                     | `MOBILE_MIN_VERSION_*` is above the app's version: unset it locally                                                                                                |
-| A Jest test hangs or Jest does not exit                                                 | a missing `await` (RNTL 14 is async) or a timer left running; see [docs/testing.md](docs/testing.md#flaky-tests)                                                   |
-| Push notifications do not arrive                                                        | development or release build on a **real device**, permission granted, EAS project id set, FCM/APNs credentials on EAS, `PUSH_ENABLED` on the API (`push status`)  |
+| Problem                                         | Fix                                                                                                                                                  |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ERR_PNPM_NO_MATURE_MATCHING_VERSION`           | the version is younger than seven days (supply-chain policy): use the previous release, or wait                                                      |
+| `pnpm services:up`: "port is already allocated" | another project holds the port: another one in the root `.env`, and the matching URL in the APIs' `.env` files                                       |
+| An API stops at boot naming a variable          | fix it in that API's `.env` ([docs/environment.md](docs/environment.md))                                                                             |
+| `pnpm prometeo check` lists findings            | each line names a file that still refers to a dropped target: mark it, or delete the reference ([docs/monorepo.md](docs/monorepo.md#target-markers)) |
+
+A problem not listed here: search [docs/troubleshooting.md](docs/troubleshooting.md) for the exact
+message.
+<!-- prometeo:begin mobile -->
+
+| The mobile app                                                                          | Fix                                                                                                                                                 |
+| --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The app cannot reach the API on Android ("You seem to be offline")                      | `adb reverse tcp:3070 tcp:3070` (again after restarting the emulator or reconnecting a device)                                                      |
+| `Invalid app configuration: EXPO_PUBLIC_API_URL…` when building                         | set the variable (`apps/mobile/.env` locally, EAS environment for builds); HTTPS outside localhost                                                  |
+| Android build: `CMAKE_OBJECT_PATH_MAX` warnings, then "CXX compiler … broken" (Windows) | move the project to a short path (`C:\dev\<app>`), enable Windows long paths, `pnpm install` again                                                  |
+| Android build: "A restricted method in java.lang.System has been called"                | use JDK 17 (`JAVA_HOME`); JDK 24+ breaks the native CMake step                                                                                      |
+| `pnpm expo:doctor` reports version mismatches                                           | `EXPO_OFFLINE=1 pnpm --filter mobile exec expo install --fix` (the versions the installed SDK expects)                                              |
+| Native errors after changing dependencies or `apps/mobile/app.config.ts`                | `pnpm prebuild`, then `pnpm android` / `pnpm ios`                                                                                                   |
+| The app gets 426 "no longer supported" from the API                                     | `MOBILE_MIN_VERSION_*` is above the app's version: unset it locally                                                                                 |
+| Push notifications do not arrive                                                        | a development or release build on a **real device**, permission granted, EAS project id set, FCM/APNs credentials on EAS, `PUSH_ENABLED` on the API |
+
+<!-- prometeo:end mobile -->

@@ -94,7 +94,7 @@ services:
       # One hop: the web image, which forwards the client address it got
       # from Caddy (realip.conf).
       TRUST_PROXY: '1'
-    # The shutdown's drain (15 s), then up to 10 s each for an email and a
+    # The shutdown's drain (10 s), then up to 10 s each for an email and a
     # batch of push notifications in flight (docs/observability.md#graceful-shutdown).
     stop_grace_period: 40s
     depends_on:

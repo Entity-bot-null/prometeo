@@ -58,7 +58,7 @@ platform and not the other. `AlertText` (`apps/mobile/src/ui/components/AlertTex
 gap: on Android it is a polite live region, on iOS it calls
 `AccessibilityInfo.announceForAccessibility` when the text appears or changes. Use it for every
 message the user did not navigate to: form and field errors, failed requests, connection changes,
-"Saved", and the outcome of a search ("3 items found"; an empty result is an `EmptyState` with
+"Saved", and the outcome of a search ("3 results"; an empty result is an `EmptyState` with
 `announce`).
 
 A field error is announced once, when it appears. A user who moves back to the field later hears it
@@ -75,8 +75,9 @@ manual testing below before relying on them):
 - **TalkBack, a live region that appears with its text.** On Android, `AlertText` relies on
   `accessibilityLiveRegion="polite"`. Whether TalkBack announces a live region that is mounted with
   its text already set, rather than one whose text changes, depends on the Android version. Check a
-  field error, the offline banner and a search result. If one is silent, keep the live region
-  mounted and change its text, or call `announceForAccessibility` on Android too.
+  field error and the offline banner (and a search result, once the app has a search). If one is
+  silent, keep the live region mounted and change its text, or call `announceForAccessibility` on
+  Android too.
 
 ## Automated checks
 

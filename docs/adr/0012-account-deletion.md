@@ -6,6 +6,10 @@
 
 ## Context
 
+_2026-12-12:_ Prometeo keeps this decision for every client of the product API
+([ADR 0015](0015-one-monorepo-for-every-profile.md)).
+<!-- prometeo:begin mobile -->
+
 Both stores require account deletion from apps that let people create an account
 ([store-compliance.md](../store-compliance.md)):
 
@@ -19,6 +23,8 @@ Both stores require account deletion from apps that let people create an account
   account and its associated data, and a web link where people can request the same without
   reinstalling the app. Data kept for legitimate reasons (security, fraud prevention, regulatory
   compliance) must be disclosed, for example in the privacy policy.
+
+<!-- prometeo:end mobile -->
 
 The API creates accounts from the app: public sign-up (`SIGN_UP_ENABLED`, off by default) and
 invitations accepted in the app. An account owns its items, sessions, one-time links and queued

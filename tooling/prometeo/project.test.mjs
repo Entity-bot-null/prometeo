@@ -166,6 +166,45 @@ describe('planInit and applyPlan', () => {
   });
 });
 
+describe('template blocks', () => {
+  it('stay while the project keeps every target, and go with the first one dropped', () => {
+    const root = fixture();
+    writeFileSync(
+      join(root, 'notes.md'),
+      [
+        '# Notes',
+        '<!-- prometeo:begin template -->',
+        '',
+        'Choose a profile first.',
+        '',
+        '<!-- prometeo:end template -->',
+        '',
+      ].join('\n'),
+    );
+    assert.deepEqual(checkProject(root), []);
+    assert.deepEqual(planInit(root, [...TARGET_NAMES]).markedFiles, []);
+
+    const plan = planInit(root, ['audit']);
+    assert.ok(plan.markedFiles.some(({ file }) => file === 'notes.md'));
+    applyPlan(root, plan, { profile: 'audit' });
+    assert.equal(readFileSync(join(root, 'notes.md'), 'utf8'), '# Notes\n');
+    assert.deepEqual(checkProject(root), []);
+  });
+
+  it('is a finding when left in a project that dropped a target', () => {
+    const root = fixture();
+    applyPlan(root, planInit(root, ['audit']), { profile: 'audit' });
+    writeFileSync(
+      join(root, 'notes.md'),
+      '<!-- prometeo:begin template -->\nChoose a profile.\n<!-- prometeo:end template -->\n',
+    );
+    assert.deepEqual(
+      checkProject(root).map(({ file, message }) => `${file}: ${message}`),
+      ['notes.md: block of the dropped targets template'],
+    );
+  });
+});
+
 describe('previewProfile', () => {
   it('reports what a shaped copy would refer to, leaving the project alone', () => {
     const root = fixture();

@@ -15,7 +15,7 @@ export interface LinkToken {
 
 /**
  * The one-time token of an emailed link (`/page#token=...`), for the pages
- * those links open (docs/security.md#password-recovery-and-change). The token
+ * those links open (docs/security.md#one-time-tokens). The token
  * travels after #, which a browser never sends to a server; it is read, then
  * taken out of the address bar and the history at once (replace, not push),
  * so it is not left on screen, in a bookmark or for the back button. It lives

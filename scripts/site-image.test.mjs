@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
+/** @param {string} path */
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
 const config = read('apps/site/nginx/default.conf.template');
@@ -56,6 +57,6 @@ describe('the site image', () => {
   it('pins its base images by digest', () => {
     const images = [...dockerfile.matchAll(/^FROM (\S+)/gm)].map(([, image]) => image);
     assert.equal(images.length, 2);
-    for (const image of images) assert.match(image, /:[^@]+@sha256:[0-9a-f]{64}$/);
+    for (const image of images) assert.match(image ?? '', /:[^@]+@sha256:[0-9a-f]{64}$/);
   });
 });

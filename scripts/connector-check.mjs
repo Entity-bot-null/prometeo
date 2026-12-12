@@ -39,7 +39,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { API_WIRING_MARK, PRODUCT } from './connector.mjs';
+import { API_WIRING_MARK, KINDS, PRODUCT } from './connector.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -61,7 +61,8 @@ const PACKAGES = Object.freeze({
 
 /**
  * The kinds to check: those asked for (all by default) whose app the
- * repository at `root` has.
+ * repository at `root` has, and its connector (an Audit Hub embedded in a
+ * product keeps the connectors of the product's own apps only).
  * @param {string} root
  * @param {string | undefined} asked  Comma-separated kinds.
  * @returns {KindName[]}
@@ -72,8 +73,10 @@ export function kindsToCheck(root, asked) {
     if (!(name in APPS))
       throw new Error(`Unknown kind ${name}: one of ${Object.keys(APPS).join(', ')}`);
   }
-  return /** @type {KindName[]} */ (names).filter((name) =>
-    existsSync(join(root, APPS[name], 'package.json')),
+  return /** @type {KindName[]} */ (names).filter(
+    (name) =>
+      existsSync(join(root, APPS[name], 'package.json')) &&
+      existsSync(join(root, KINDS[name]?.packageDir ?? '', 'package.json')),
   );
 }
 

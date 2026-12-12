@@ -11,7 +11,7 @@ import { dirname, join } from 'node:path';
 import { after, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { copyRepository, kindsToCheck } from './connector-check.mjs';
-import { PRODUCT } from './connector.mjs';
+import { KINDS, PRODUCT } from './connector.mjs';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const TMP = mkdtempSync(join(tmpdir(), 'connector-check-test-'));
@@ -31,12 +31,21 @@ function write(dir, path, content) {
 }
 
 describe('kindsToCheck', () => {
-  test('every kind whose app the repository has, or those asked for', () => {
+  test('every kind whose app and connector the repository has, or those asked for', () => {
     const root = join(TMP, 'kinds');
+    for (const kind of Object.values(KINDS)) write(root, `${kind.packageDir}/package.json`, '{}');
     write(root, `${PRODUCT.api}/package.json`, '{}');
     write(root, `${PRODUCT.mobile}/package.json`, '{}');
     assert.deepEqual(kindsToCheck(root, undefined), ['api', 'expo']);
     assert.deepEqual(kindsToCheck(root, 'expo, spa'), ['expo']);
+  });
+
+  test("an app whose connector this Audit Hub left out (a product's other client) is not checked", () => {
+    const root = join(TMP, 'embedded');
+    write(root, `${KINDS.api?.packageDir ?? ''}/package.json`, '{}');
+    write(root, `${PRODUCT.api}/package.json`, '{}');
+    write(root, `${PRODUCT.mobile}/package.json`, '{}');
+    assert.deepEqual(kindsToCheck(root, undefined), ['api']);
   });
 
   test('an unknown kind is refused', () => {

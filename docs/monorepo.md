@@ -60,7 +60,9 @@ files, the blocks marked for it.
 
 Only the product's clients combine: the web app, the mobile app or both, always with the product API
 and the public site. Audit Hub runs alone or embedded in a product, where its connectors can audit
-the product's apps (`pnpm connector add`, docs/audit/).
+the product's apps (`pnpm connector add`, docs/audit/). Embedded, it keeps the connectors of the
+product's own clients (`packages/audit-web` with the web app, `packages/audit-expo` with the mobile
+app); alone, all of them, for the products it connects to.
 
 `pnpm prometeo init --profile <profile>` deletes every folder and marked block of the targets the
 profile leaves out, then checks that nothing refers to them (`pnpm prometeo check`).

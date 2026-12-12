@@ -199,6 +199,32 @@ export function resolveTarget(/** @type {string} */ target, /** @type {string} *
 }
 
 /**
+ * A kind of connector this Audit Hub has. An Audit Hub embedded in a product
+ * keeps the connectors of the product's own clients only
+ * (tooling/prometeo/targets.mjs); one on its own has them all.
+ * @param {string} kindName
+ * @param {string} hub
+ * @param {string} [where] Where the kind was read, for the message.
+ * @returns {Kind}
+ */
+export function kindOf(kindName, hub, where = undefined) {
+  const kind = KINDS[kindName];
+  if (kind === undefined) {
+    throw new Error(
+      where === undefined
+        ? `Unknown kind ${kindName}: one of ${Object.keys(KINDS).join(', ')}`
+        : `Unknown kind ${kindName} in ${where}`,
+    );
+  }
+  if (!existsSync(join(hub, kind.packageDir, 'package.json'))) {
+    throw new Error(
+      `This Audit Hub has no ${kindName} connector (${kind.packageDir}): embedded in a product, it keeps only the connectors of the product's own apps. Run \`pnpm connector\` from an Audit Hub that has it.`,
+    );
+  }
+  return kind;
+}
+
+/**
  * @typedef {object} Manifest
  * @property {string} connector
  * @property {string} kind
@@ -967,9 +993,7 @@ export function add(
   /** @type {{ hub?: string; migration?: boolean; wire?: boolean; now?: Date }} */ options = {},
 ) {
   const hub = options.hub ?? ROOT;
-  const kind = KINDS[kindName];
-  if (kind === undefined)
-    throw new Error(`Unknown kind ${kindName}: one of ${Object.keys(KINDS).join(', ')}`);
+  const kind = kindOf(kindName, hub);
   if (readManifest(target) !== undefined) {
     throw new Error(
       `${target} has a connector already (${MANIFEST}): use \`pnpm connector update\``,
@@ -1023,8 +1047,7 @@ export function add(
 export function status(/** @type {string} */ target, /** @type {string} */ hub = ROOT) {
   const manifest = readManifest(target);
   if (manifest === undefined) throw new Error(`${target} has no connector (${MANIFEST})`);
-  const kind = KINDS[manifest.kind];
-  if (kind === undefined) throw new Error(`Unknown kind ${manifest.kind} in ${MANIFEST}`);
+  const kind = kindOf(manifest.kind, hub, MANIFEST);
   const payload = payloadOf(kind, hub);
   /** @type {Status} */
   const result = {
@@ -1076,8 +1099,7 @@ export function update(
   const manifest = readManifest(target);
   if (manifest === undefined)
     throw new Error(`${target} has no connector: use \`pnpm connector add\``);
-  const kind = KINDS[manifest.kind];
-  if (kind === undefined) throw new Error(`Unknown kind ${manifest.kind} in ${MANIFEST}`);
+  const kind = kindOf(manifest.kind, hub, MANIFEST);
   const payload = payloadOf(kind, hub);
   const next = versions(kind, hub);
   // A version that changes the connector's tables updates the schema and
@@ -1215,8 +1237,7 @@ function mergeFile(
 export function diff(/** @type {string} */ target, /** @type {string} */ hub = ROOT) {
   const manifest = readManifest(target);
   if (manifest === undefined) throw new Error(`${target} has no connector (${MANIFEST})`);
-  const kind = KINDS[manifest.kind];
-  if (kind === undefined) throw new Error(`Unknown kind ${manifest.kind} in ${MANIFEST}`);
+  const kind = kindOf(manifest.kind, hub, MANIFEST);
   const payload = payloadOf(kind, hub);
   /** @type {string[]} */
   const parts = [];
@@ -1396,5 +1417,12 @@ function main() {
   }
 }
 
-if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url))
-  main();
+if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    main();
+  } catch (error) {
+    // What went wrong, in the words above: a refusal is not a crash.
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  }
+}

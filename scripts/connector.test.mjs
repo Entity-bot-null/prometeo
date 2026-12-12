@@ -319,7 +319,16 @@ describe('payloadOf and adaptersOf', () => {
   });
 });
 
-describe('the Expo kind', () => {
+/**
+ * Skips what needs a connector this Audit Hub left out: embedded in a
+ * product, it keeps the connectors of the product's own apps only.
+ * @param {string} kind
+ */
+const without = (kind) =>
+  !existsSync(join(REPO, KINDS[kind]?.packageDir ?? '', 'package.json')) &&
+  `this Audit Hub has no ${kind} connector`;
+
+describe('the Expo kind', { skip: without('expo') }, () => {
   const EXPO = /** @type {import('./connector.mjs').Kind} */ (KINDS.expo);
   const APP_CORE = 'src/lib/audit';
   const CONTRACT = 'src/lib/audit/contract';
@@ -423,7 +432,7 @@ describe('the Expo kind', () => {
   });
 });
 
-describe('the SPA kind', () => {
+describe('the SPA kind', { skip: without('spa') }, () => {
   const SPA = /** @type {import('./connector.mjs').Kind} */ (KINDS.spa);
   const CONTRACT = 'src/audit/contract';
   const payload = payloadOf(SPA);
@@ -1181,7 +1190,7 @@ describe('wireProject, as add runs it', () => {
   });
 });
 
-describe('wireWeb, as add --kind spa runs it', () => {
+describe('wireWeb, as add --kind spa runs it', { skip: without('spa') }, () => {
   const hasWeb = existsSync(join(REPO, PRODUCT.web, 'package.json'));
   const WIRED = ['src/main.tsx', 'src/auth/return-path.ts', 'src/auth/session.ts'];
 
@@ -1243,7 +1252,7 @@ describe('wireWeb, as add --kind spa runs it', () => {
   );
 });
 
-describe('wireMobile, as add --kind expo runs it', () => {
+describe('wireMobile, as add --kind expo runs it', { skip: without('expo') }, () => {
   const hasMobile = existsSync(join(REPO, PRODUCT.mobile, 'package.json'));
   const WIRED = [
     'src/lib/storage/index.ts',
@@ -1407,35 +1416,51 @@ describe('the command line', () => {
     assert.equal(connector(['status', '--target', target]).status, 0);
   });
 
-  test('a project created from Prometeo, named by its root: each connector where it belongs', () => {
-    const root = project();
-    write(root, `${PRODUCT.web}/package.json`, '{ "name": "web" }\n');
-    write(root, `${PRODUCT.mobile}/package.json`, '{ "name": "mobile" }\n');
-    for (const kind of ['api', 'spa', 'expo']) {
-      const added = connector(['add', '--target', root, '--kind', kind, '--no-migration']);
-      assert.equal(added.status, 0, added.stderr);
+  test(
+    'a project created from Prometeo, named by its root: each connector where it belongs',
+    { skip: without('spa') || without('expo') },
+    () => {
+      const root = project();
+      write(root, `${PRODUCT.web}/package.json`, '{ "name": "web" }\n');
+      write(root, `${PRODUCT.mobile}/package.json`, '{ "name": "mobile" }\n');
+      for (const kind of ['api', 'spa', 'expo']) {
+        const added = connector(['add', '--target', root, '--kind', kind, '--no-migration']);
+        assert.equal(added.status, 0, added.stderr);
+      }
+      assert.equal(manifestOf(root).kind, 'api');
+      assert.equal(manifestOf(join(root, `${PRODUCT.web}`)).kind, 'spa');
+      assert.equal(manifestOf(join(root, `${PRODUCT.mobile}`)).kind, 'expo');
+      assert.ok(existsSync(join(root, `${PRODUCT.web}/src/audit/reporter.ts`)));
+      assert.ok(existsSync(join(root, `${PRODUCT.mobile}/src/lib/audit/audit-client.ts`)));
+      for (const kind of ['api', 'spa', 'expo']) {
+        const run = connector(['status', '--target', root, '--kind', kind, '--check']);
+        assert.equal(run.status, 0, `${kind}: ${run.stderr}`);
+      }
+      // Without --kind, the project's root is the API's connector.
+      assert.equal(connector(['status', '--target', root, '--check']).status, 0);
+      // A directory with another kind's connector is refused, not misread.
+      const mismatch = connector([
+        'status',
+        '--target',
+        join(root, `${PRODUCT.web}`),
+        '--kind',
+        'api',
+      ]);
+      assert.equal(mismatch.status, 2);
+      assert.match(mismatch.stderr, /has the spa connector, not the api one/);
+    },
+  );
+
+  test('a kind this Audit Hub left out is refused, saying why, before anything is written', () => {
+    const source = hub();
+    const target = project();
+    for (const kind of ['spa', 'expo']) {
+      assert.throws(
+        () => add(target, kind, { hub: source }),
+        new RegExp(`^Error: This Audit Hub has no ${kind} connector \\(packages/audit-`),
+      );
     }
-    assert.equal(manifestOf(root).kind, 'api');
-    assert.equal(manifestOf(join(root, `${PRODUCT.web}`)).kind, 'spa');
-    assert.equal(manifestOf(join(root, `${PRODUCT.mobile}`)).kind, 'expo');
-    assert.ok(existsSync(join(root, `${PRODUCT.web}/src/audit/reporter.ts`)));
-    assert.ok(existsSync(join(root, `${PRODUCT.mobile}/src/lib/audit/audit-client.ts`)));
-    for (const kind of ['api', 'spa', 'expo']) {
-      const run = connector(['status', '--target', root, '--kind', kind, '--check']);
-      assert.equal(run.status, 0, `${kind}: ${run.stderr}`);
-    }
-    // Without --kind, the project's root is the API's connector.
-    assert.equal(connector(['status', '--target', root, '--check']).status, 0);
-    // A directory with another kind's connector is refused, not misread.
-    const mismatch = connector([
-      'status',
-      '--target',
-      join(root, `${PRODUCT.web}`),
-      '--kind',
-      'api',
-    ]);
-    assert.equal(mismatch.status, 2);
-    assert.match(mismatch.stderr, /has the spa connector, not the api one/);
+    assert.equal(existsSync(join(target, MANIFEST)), false);
   });
 
   test('an unknown kind is refused with the usage exit code, before anything is written', () => {

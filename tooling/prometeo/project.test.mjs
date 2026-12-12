@@ -63,6 +63,8 @@ function fixture() {
     'apps/audit-api/package.json': '{"name":"audit-api"}',
     'apps/audit-panel/package.json': '{"name":"audit-panel"}',
     'packages/audit-contract/package.json': '{"name":"@prometeo/audit-contract"}',
+    'packages/audit-web/package.json': '{"name":"@prometeo/audit-web"}',
+    'packages/audit-expo/package.json': '{"name":"@prometeo/audit-expo"}',
     '.github/workflows/eas-build.yml': 'name: EAS build\n',
     'docker-compose.yml': [
       'services:',
@@ -111,6 +113,22 @@ describe('droppedPaths', () => {
     assert.ok(paths.includes('deploy/web-image/nginx/19-app-links.sh'), 'mobile only');
     assert.ok(paths.includes('deploy/audit-vps'));
   });
+
+  it("keeps an embedded Audit Hub's connectors of the product's own clients, all of them alone", () => {
+    const CONNECTORS = ['packages/audit-nestjs', 'packages/audit-web', 'packages/audit-expo'];
+    const connectorsOf = (/** @type {string} */ profile) => {
+      const paths = droppedPaths(new Set(PROFILES[profile] ?? []));
+      return CONNECTORS.filter((path) => !paths.includes(path));
+    };
+    for (const profile of ['audit', 'platform-audit', 'full']) {
+      assert.deepEqual(connectorsOf(profile), CONNECTORS, profile);
+    }
+    assert.deepEqual(connectorsOf('web-audit'), ['packages/audit-nestjs', 'packages/audit-web']);
+    assert.deepEqual(connectorsOf('app-audit'), ['packages/audit-nestjs', 'packages/audit-expo']);
+    for (const profile of ['web', 'app', 'platform']) {
+      assert.deepEqual(connectorsOf(profile), [], profile);
+    }
+  });
 });
 
 describe('resolveTargets', () => {
@@ -155,6 +173,17 @@ describe('planInit and applyPlan', () => {
     const manifest = readManifest(root);
     assert.equal(manifest.profile, 'web');
     assert.deepEqual(manifest.targets, ['api', 'web', 'landing']);
+    assert.deepEqual(checkProject(root), []);
+  });
+
+  it('drops the connector of a client the product leaves out, with Audit Hub embedded', () => {
+    const root = fixture();
+    const plan = planInit(root, ['api', 'web', 'landing', 'audit']);
+    assert.ok(plan.paths.includes('packages/audit-expo'));
+    assert.ok(!plan.paths.includes('packages/audit-web'));
+    applyPlan(root, plan, { profile: 'web-audit' });
+    assert.equal(existsSync(join(root, 'packages/audit-expo')), false);
+    assert.equal(existsSync(join(root, 'packages/audit-web/package.json')), true);
     assert.deepEqual(checkProject(root), []);
   });
 

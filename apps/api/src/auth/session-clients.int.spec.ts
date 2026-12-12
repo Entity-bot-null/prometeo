@@ -6,11 +6,12 @@ import {
   bearer,
   cookiesOf,
   seedUser,
-  signIn,
   signInBrowser,
+  signInMobile as signIn,
   TEST_PASSWORD,
 } from '../../test/auth.js';
 import { envelopeOf } from '../../test/http.js';
+import { MailWorker } from '../infrastructure/mail/mail-worker.service.js';
 import { BROWSER_REFUSED } from './mobile-client.guard.js';
 
 // What keeps the web app's sessions and the mobile app's apart on one API
@@ -220,6 +221,45 @@ describe('Session clients (integration)', () => {
       await expect(
         t.prisma.session.groupBy({ by: ['client'], where: { revokedAt: null }, _count: true }),
       ).resolves.toEqual([{ client: 'mobile', _count: 1 }]);
+    });
+  });
+
+  describe("a password change on one client ends the other client's sessions", () => {
+    const change = { currentPassword: TEST_PASSWORD, newPassword: 'violet harbour lantern 7' };
+
+    beforeEach(() => {
+      // The notice of the change stays in the outbox: no mail is sent.
+      vi.spyOn(t.app.get(MailWorker), 'wake').mockImplementation(() => undefined);
+    });
+
+    it('signs the phones out when the web app changes the password', async () => {
+      const phone = await signIn(t.server, EMAIL);
+      const browser = await signInBrowser(t.server, EMAIL);
+      await request(t.server)
+        .post('/api/account/password')
+        .set(bearer(browser.accessToken))
+        .send(change)
+        .expect(200);
+      await request(t.server).get('/api/users/me').set(bearer(phone.accessToken)).expect(401);
+      await request(t.server)
+        .post('/api/mobile/auth/refresh')
+        .send({ refreshToken: phone.refreshToken })
+        .expect(401);
+    });
+
+    it('signs the browsers out when the app changes the password', async () => {
+      const phone = await signIn(t.server, EMAIL);
+      const browser = await signInBrowser(t.server, EMAIL);
+      await request(t.server)
+        .post('/api/mobile/account/password')
+        .set(bearer(phone.accessToken))
+        .send(change)
+        .expect(200);
+      await request(t.server).get('/api/users/me').set(bearer(browser.accessToken)).expect(401);
+      await request(t.server)
+        .post('/api/auth/refresh')
+        .set('Cookie', browser.refreshCookie)
+        .expect(401);
     });
   });
 

@@ -115,6 +115,17 @@ td {
   max-width: 24rem;
 }
 
+.checkbox {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+/* An action that destroys data: never the color alone, its label says so. */
+.danger {
+  color: #b42318;
+}
+
 /* A heading that takes the focus when its view appears (FocusHeading): read
    by screen readers, no outline for a heading nobody can act on. */
 h1[tabindex='-1']:focus {

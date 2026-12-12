@@ -47,13 +47,20 @@ files, the blocks marked for it.
 
 ## Profiles
 
-| Profile    | Targets                   | For                                         |
-| ---------- | ------------------------- | ------------------------------------------- |
-| `web`      | api, web, landing         | a web product                               |
-| `app`      | api, mobile, landing      | a mobile product (Android and iOS)          |
-| `platform` | api, web, mobile, landing | a multiplatform product: one API, both apps |
-| `audit`    | audit                     | an Audit Hub instance                       |
-| `full`     | every target              | the template itself; a product with its hub |
+| Profile          | Targets                          | For                                         |
+| ---------------- | -------------------------------- | ------------------------------------------- |
+| `web`            | api, web, landing                | a web product                               |
+| `app`            | api, mobile, landing             | a mobile product (Android and iOS)          |
+| `platform`       | api, web, mobile, landing        | a multiplatform product: one API, both apps |
+| `web-audit`      | api, web, landing, audit         | a web product with its own Audit Hub        |
+| `app-audit`      | api, mobile, landing, audit      | a mobile product with its own Audit Hub     |
+| `platform-audit` | api, web, mobile, landing, audit | a multiplatform product with its Audit Hub  |
+| `audit`          | audit                            | an Audit Hub instance                       |
+| `full`           | every target                     | the template itself                         |
+
+Only the product's clients combine: the web app, the mobile app or both, always with the product API
+and the public site. Audit Hub runs alone or embedded in a product, where its connectors can audit
+the product's apps (`pnpm connector add`, docs/audit/).
 
 `pnpm prometeo init --profile <profile>` deletes every folder and marked block of the targets the
 profile leaves out, then checks that nothing refers to them (`pnpm prometeo check`).

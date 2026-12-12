@@ -2,14 +2,13 @@ import { Logger } from '@nestjs/common';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestApp, resetDatabase, type TestApp } from '../../test/app.js';
-import {
-  bearer,
-  browserSessionOf,
-  seedUser,
-  sessionOf,
-  signIn,
-  signInBrowser,
-} from '../../test/auth.js';
+import { anyClient, bearer, seedUser, signIn } from '../../test/auth.js';
+// prometeo:begin mobile
+import { signInMobile } from '../../test/auth.js';
+// prometeo:end mobile
+// prometeo:begin web
+import { browserSessionOf, signInBrowser } from '../../test/auth.js';
+// prometeo:end web
 import { envelopeOf } from '../../test/http.js';
 import {
   deleteMessagesTo,
@@ -80,7 +79,7 @@ describe.skipIf(skipWithoutMailpit)('sign-up (PostgreSQL + Mailpit)', () => {
   }
 
   const confirm = (token: string, password = PASSWORD) =>
-    request(t.server).post('/api/mobile/auth/sign-ups/confirm').send({ token, password });
+    request(t.server).post(anyClient().paths.signUpConfirm).send({ token, password });
 
   beforeEach(async () => {
     t = await app();
@@ -97,7 +96,7 @@ describe.skipIf(skipWithoutMailpit)('sign-up (PostgreSQL + Mailpit)', () => {
     const token = await linkFor(email);
     expect(await t.prisma.user.count({ where: { email } })).toBe(0);
     await request(t.server)
-      .post('/api/mobile/auth/sign-in')
+      .post(anyClient().paths.signIn)
       .send({ email, password: PASSWORD })
       .expect(401);
     expect(JSON.stringify(await t.prisma.signUp.findMany())).not.toContain(token);
@@ -108,20 +107,22 @@ describe.skipIf(skipWithoutMailpit)('sign-up (PostgreSQL + Mailpit)', () => {
     expect(text).toContain(`https://app.example.com/app/confirm-sign-up#token=${token}`);
 
     const res = await confirm(token).expect(200);
-    // The session the app adopts: both tokens in the body.
-    const session = sessionOf(res);
-    expect(session.user).toMatchObject({ email, name: 'Ada Lovelace', role: 'member' });
+    // The session the client adopts, in its own transport.
+    expect(envelopeOf<{ user: unknown }>(res).data.user).toMatchObject({
+      email,
+      name: 'Ada Lovelace',
+      role: 'member',
+    });
+    const session = anyClient().sessionOf(t.server, res);
     await request(t.server).get('/api/users/me').set(bearer(session.accessToken)).expect(200);
-    await request(t.server)
-      .post('/api/mobile/auth/refresh')
-      .send({ refreshToken: session.refreshToken })
-      .expect(200);
+    await session.refresh().expect(200);
     await signIn(t.server, email, PASSWORD);
     expect(await t.prisma.signUp.count()).toBe(0);
     // The link worked once.
     await confirm(token).expect(404);
   });
 
+  // prometeo:begin web
   it("confirms in a browser too: a refresh cookie, no refresh token in the body, and the browser's previous session ends", async () => {
     const before = await seedUser(t.prisma, { email: address(), name: 'Grace Hopper' });
     const previous = await signInBrowser(t.server, before.email);
@@ -146,6 +147,7 @@ describe.skipIf(skipWithoutMailpit)('sign-up (PostgreSQL + Mailpit)', () => {
       .expect(401);
   });
 
+  // prometeo:end web
   it('answers the same, at once, for a new address and one with an account; the owner gets a notice', async () => {
     const owner = await seedUser(t.prisma, { email: address(), name: 'Grace Hopper' });
     const fresh = address();
@@ -269,9 +271,10 @@ describe.skipIf(skipWithoutMailpit)('sign-up (PostgreSQL + Mailpit)', () => {
     expect(await t.prisma.signUp.count()).toBe(0);
   });
 
-  it('starts a session of its own, like a sign-in: any other one is left alone', async () => {
+  // prometeo:begin mobile
+  it('starts a session of its own in the app, like a sign-in: any other one is left alone', async () => {
     const before = await seedUser(t.prisma, { email: address(), name: 'Grace Hopper' });
-    const session = await signIn(t.server, before.email);
+    const session = await signInMobile(t.server, before.email);
     const email = address();
     const token = await linkFor(email);
     await request(t.server)
@@ -285,6 +288,7 @@ describe.skipIf(skipWithoutMailpit)('sign-up (PostgreSQL + Mailpit)', () => {
       .expect(200);
   });
 
+  // prometeo:end mobile
   it('limits requests per address asked for: one person running out blocks nobody else', async () => {
     const statuses = [];
     for (let i = 0; i < 6; i++) statuses.push((await ask('nobody@example.test')).status);

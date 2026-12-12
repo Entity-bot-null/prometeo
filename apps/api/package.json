@@ -6,7 +6,6 @@
   "type": "module",
   "scripts": {
     "postinstall": "prisma generate",
-    "generate": "prisma generate",
     "dev": "prisma generate && nest start --watch --path tsconfig.dev.json",
     "build": "prisma generate && nest build",
     "start": "node dist/main.js",

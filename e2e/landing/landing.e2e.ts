@@ -49,7 +49,7 @@ test('the footer leads to the privacy and account deletion pages', async ({ page
     .getByRole('link', { name: 'Delete your account' })
     .click();
   await expect(page).toHaveURL(`${LANDING_URL}/delete-account/`);
-  await expect(page.getByRole('heading', { name: 'From the app' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'By email' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'privacy@example.com' })).toHaveAttribute(
     'href',
     'mailto:privacy@example.com?subject=Delete%20my%20account',

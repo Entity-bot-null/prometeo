@@ -9,7 +9,6 @@
   },
   "scripts": {
     "prepare": "pnpm types:generate",
-    "generate": "pnpm types:generate",
     "types:generate": "expo customize tsconfig.json",
     "start": "expo start",
     "android": "expo run:android",

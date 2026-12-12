@@ -19,7 +19,7 @@
 /** @type {Readonly<Record<TargetName, Target>>} */
 export const TARGETS = Object.freeze({
   api: {
-    description: 'the product API (NestJS, PostgreSQL): identity, push, openapi/api.json',
+    description: 'the product API (NestJS, PostgreSQL): identity, openapi/api.json',
     requires: [],
     apps: ['api'],
     scripts: [],
@@ -33,7 +33,7 @@ export const TARGETS = Object.freeze({
   mobile: {
     // The landing serves what the stores require of a published app (the
     // privacy policy, the account deletion page) and the app's link files.
-    description: 'the Expo app for Android and iOS',
+    description: 'the Expo app for Android and iOS, and its devices and push notices in the API',
     requires: ['api', 'landing'],
     apps: ['mobile'],
     scripts: [
@@ -84,10 +84,20 @@ export const OWNERSHIP = Object.freeze([
       'observability/prometheus/tests/api-*.test.yaml',
     ],
   },
-  // The web SPA: its routes in the public web image, its signals, its suite.
+  // The web SPA: its routes in the public web image, its signals, its suite,
+  // and the product API's code for browsers alone: the session in an httpOnly
+  // cookie (docs/adr/0014-one-api-for-browser-and-mobile-sessions.md), the Web
+  // Vitals intake, the server of the browser suite.
   {
     targets: ['web'],
     paths: [
+      'apps/api/src/auth/browser-sessions.controller.ts',
+      'apps/api/src/auth/browser-sessions.int.spec.ts',
+      'apps/api/src/auth/session-cookies.ts',
+      'apps/api/src/auth/session-cookies.spec.ts',
+      'apps/api/src/telemetry',
+      'apps/api/scripts/e2e-env.mjs',
+      'apps/api/scripts/e2e-server.mjs',
       'e2e/web',
       'deploy/web-image/nginx/routes/web.conf.template',
       'deploy/web-image/nginx/spa-security-headers.conf',
@@ -98,10 +108,21 @@ export const OWNERSHIP = Object.freeze([
     ],
   },
   // The mobile app: its release and device workflows, its links in the
-  // public web image, its agent tooling (Expo plugin and MCP), its docs.
+  // public web image, its agent tooling (Expo plugin and MCP), its docs, and
+  // the product API's code for the app alone: the session in the body under
+  // /api/mobile, push notifications (devices, their outbox and its table
+  // migration), the minimum app version.
   {
     targets: ['mobile'],
     paths: [
+      'apps/api/src/auth/mobile-sessions.controller.ts',
+      'apps/api/src/auth/mobile-sessions.int.spec.ts',
+      'apps/api/src/auth/mobile-client.guard.ts',
+      'apps/api/src/auth/mobile-client.guard.spec.ts',
+      'apps/api/src/devices',
+      'apps/api/src/infrastructure/push',
+      'apps/api/src/common/http/app-version.*',
+      'apps/api/prisma/migrations/20261201000050_add_push_notifications',
       '.github/workflows/eas-build.yml',
       '.github/workflows/eas-update.yml',
       '.github/workflows/eas-rollback.yml',
@@ -137,6 +158,13 @@ export const OWNERSHIP = Object.freeze([
   {
     targets: ['landing', 'web'],
     paths: ['deploy/web-image', 'scripts/web-server-routes.test.mjs'],
+  },
+  // How the product API keeps the web app's sessions and the mobile app's
+  // apart: needs both clients.
+  {
+    targets: ['web', 'mobile'],
+    all: true,
+    paths: ['apps/api/src/auth/session-clients.int.spec.ts'],
   },
   // Server deployment shared by both APIs.
   { targets: ['api', 'audit'], paths: ['.github/workflows/deploy-server.yml'] },
@@ -194,6 +222,24 @@ export const TEMPLATE_ONLY = Object.freeze({
  */
 export const JSON_EDITS = Object.freeze([
   {
+    // The product API's scripts that run a client's own files.
+    file: 'apps/api/package.json',
+    edit: (json, isDropped) => {
+      /** @type {Record<string, string>} */
+      const runs = {
+        'e2e:server': 'apps/api/scripts/e2e-server.mjs',
+        push: 'apps/api/src/infrastructure/push',
+      };
+      if (!json.scripts) return;
+      json.scripts = Object.fromEntries(
+        Object.entries(json.scripts).filter(([script]) => {
+          const path = runs[script];
+          return path === undefined || !isDropped(path);
+        }),
+      );
+    },
+  },
+  {
     // release-please writes the version into every app and contract.
     file: '.github/release-please-config.json',
     edit: (json, isDropped) => {
@@ -220,11 +266,20 @@ export const REFERENCE_EXEMPT = Object.freeze([
   'scripts/ci/plan.test.mjs',
 ]);
 
-/** @type {Readonly<Record<string, readonly TargetName[]>>} */
+/**
+ * The profiles. Only the product's clients combine, always with the product
+ * API and the public site: the web app, the mobile app or both. Audit Hub
+ * runs alone, or embedded in a product (the `-audit` profiles), where its
+ * connectors can audit the product's apps (`pnpm connector add`).
+ * @type {Readonly<Record<string, readonly TargetName[]>>}
+ */
 export const PROFILES = Object.freeze({
   web: ['api', 'web', 'landing'],
   app: ['api', 'mobile', 'landing'],
   platform: ['api', 'web', 'mobile', 'landing'],
+  'web-audit': ['api', 'web', 'landing', 'audit'],
+  'app-audit': ['api', 'mobile', 'landing', 'audit'],
+  'platform-audit': ['api', 'web', 'mobile', 'landing', 'audit'],
   audit: ['audit'],
   full: TARGET_NAMES,
 });
@@ -234,8 +289,11 @@ export const PROFILE_DESCRIPTIONS = Object.freeze({
   web: 'a web product: the API, the SPA and the public site',
   app: 'a mobile product: the API, the Expo app and the public site',
   platform: 'a multiplatform product: one API, the SPA, the Expo app and the public site',
+  'web-audit': 'a web product with its own Audit Hub',
+  'app-audit': 'a mobile product with its own Audit Hub',
+  'platform-audit': 'a multiplatform product with its own Audit Hub',
   audit: 'an Audit Hub instance',
-  full: 'every target: the template itself, or a product with its own Audit Hub',
+  full: 'every target: the template itself',
 });
 
 /**

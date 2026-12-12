@@ -8,7 +8,9 @@ import {
   type ThrottlerStorage,
 } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
+// prometeo:begin web
 import { refreshTokenOf } from '../../auth/session-cookies.js';
+// prometeo:end web
 import { normalizeEmail } from '../utils/email.js';
 import { sha256Hex } from '../utils/sha256.js';
 
@@ -34,10 +36,40 @@ export const ROUTE_THROTTLER = 'route';
 export const ROUTE_IP_THROTTLER = 'route-ip';
 
 /**
- * What of the request a route's limit counts per (with the client IP): a
- * field of the body, or a browser's refresh cookie.
+ * A string field of the request body, read before validation (guards run
+ * before pipes): anything else counts as no account, which the validation
+ * then refuses.
  */
-export type RouteLimitField = 'email' | 'refreshToken' | 'token' | 'refreshCookie';
+function bodyField(req: Request, field: string): string | undefined {
+  const body: unknown = req.body;
+  const value =
+    typeof body === 'object' && body !== null
+      ? (body as Record<string, unknown>)[field]
+      : undefined;
+  return typeof value === 'string' ? value : undefined;
+}
+
+/**
+ * What a route's own limit can count per besides the client IP, and where a
+ * request names it: the address tried, a link's token, a refresh token (the
+ * mobile app's in the body, a browser's in its cookie).
+ */
+const ACCOUNT_KEYS = {
+  email: (req: Request) => {
+    const email = bodyField(req, 'email');
+    return email === undefined ? undefined : normalizeEmail(email);
+  },
+  token: (req: Request) => bodyField(req, 'token'),
+  // prometeo:begin mobile
+  refreshToken: (req: Request) => bodyField(req, 'refreshToken'),
+  // prometeo:end mobile
+  // prometeo:begin web
+  refreshCookie: (req: Request) => refreshTokenOf(req),
+  // prometeo:end web
+} satisfies Record<string, (req: Request) => string | undefined>;
+
+/** What of the request a route's limit counts per, with the client IP (ACCOUNT_KEYS). */
+export type RouteLimitField = keyof typeof ACCOUNT_KEYS;
 
 /** What a route's own limit counts per: a field of the body, or the signed-in user. */
 export type RouteLimitKey = RouteLimitField | 'user';
@@ -49,9 +81,8 @@ export interface RouteLimit {
   ttlSec: number;
   /**
    * Counts per signed-in user (`user`: routes behind @Auth), or per client IP
-   * and a field of the body: the address tried (`email`), the refresh token
-   * presented (`refreshToken`) or a link's token (`token`), or a browser's
-   * refresh cookie (`refreshCookie`), hashed. Without it, per client IP only.
+   * and what the request names (ACCOUNT_KEYS: the address tried, a link's
+   * token, a refresh token), hashed. Without it, per client IP only.
    */
   per?: RouteLimitKey;
   /** With a field of the body: every account from one address together, a looser limit. */
@@ -88,22 +119,11 @@ function declaredIpCeiling(context: ExecutionContext): { limit: number; ttlSec: 
 /** The client address Express resolved through trust proxy. */
 const clientIp = (req: Request): string => req.ip ?? 'unknown';
 
-/**
- * The account a request names, for a per-account limit. The body is read
- * before validation (guards run before pipes): anything but a string counts
- * as no account, which the validation then refuses.
- */
+/** The account a request names, for a per-account limit: '-' when it names none. */
 export function accountKeyOf(req: Request, field: RouteLimitField): string {
-  const body: unknown = req.body;
-  const value =
-    field === 'refreshCookie'
-      ? refreshTokenOf(req)
-      : typeof body === 'object' && body !== null
-        ? (body as Record<string, unknown>)[field]
-        : undefined;
-  if (typeof value !== 'string') return '-';
+  const value = ACCOUNT_KEYS[field](req);
   // Hashed: no address or token is kept as a counter's key.
-  return sha256Hex(field === 'email' ? normalizeEmail(value) : value);
+  return value === undefined ? '-' : sha256Hex(value);
 }
 
 /** The ThrottlerModule options: the three throttlers, on `storage` (RATE_LIMIT_STORE). */

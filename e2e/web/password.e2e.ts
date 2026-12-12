@@ -100,7 +100,7 @@ test.describe('with email', () => {
 
     // This browser: still signed in, after a reload too (its new session).
     await here.reload();
-    await expect(here.getByRole('heading', { name: 'Your account' })).toBeVisible();
+    await expect(here.getByRole('heading', { name: 'Your account', exact: true })).toBeVisible();
     // The other one: its session ended on the server.
     await elsewhere.reload();
     await expect(elsewhere).toHaveURL(/\/sign-in$/);

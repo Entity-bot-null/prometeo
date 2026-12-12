@@ -38,12 +38,14 @@ const urlPath = z
     'must be "/" or a path such as /app, without a trailing slash',
   );
 
+// prometeo:begin mobile
 // An app version as the stores and the app report it: major.minor.patch.
 const appVersion = z
   .string()
   .trim()
   .regex(/^\d{1,9}\.\d{1,9}\.\d{1,9}$/, 'must be a version such as 1.4.0 (major.minor.patch)');
 
+// prometeo:end mobile
 // Express "trust proxy": a hop count, or addresses/subnets/names.
 const trustProxy = z
   .string()
@@ -154,23 +156,29 @@ export const EnvSchema = z
     // a proxy that does not pass the client's Host (the web image), nothing
     // else tells the API its public origin.
     APP_ORIGIN: optional(origin),
-    // Where the web app and the app's links live under APP_ORIGIN: links in
-    // emails are APP_ORIGIN + APP_BASE_PATH + the screen (+ #token=...). The
-    // web image serves the web app at /app/ (apps/web: Vite's base, the
-    // router's basename, nginx) and the mobile app claims /app/*
-    // (apps/mobile/app.config.ts, the association files of its link domain):
-    // change them together.
+    // Where the links live under APP_ORIGIN: links in emails are APP_ORIGIN +
+    // APP_BASE_PATH + the screen (+ #token=...). Change it together with:
+    // prometeo:begin web
+    // the web app's path (apps/web: Vite's base, the router's basename, the
+    // web image's routes);
+    // prometeo:end web
+    // prometeo:begin mobile
+    // the paths the mobile app claims (apps/mobile/app.config.ts, the
+    // association files of its link domain).
+    // prometeo:end mobile
     APP_BASE_PATH: emptyAsUnset(urlPath.default('/app')),
     // Which proxy hops may set X-Forwarded-For (client IP for rate limits and
     // logs). Required in production, where the right value depends on the
     // topology and a wrong one lets clients choose their own IP; loopback
     // only elsewhere.
     TRUST_PROXY: optional(trustProxy),
+    // prometeo:begin web
     // SameSite of the web app's session cookies (auth/auth.constants.ts):
     // strict by default; lax when the web app must open signed in from a link
     // on another site; none only for a web app on another site (CORS_ORIGINS),
     // in production (it requires Secure cookies).
     AUTH_COOKIE_SAMESITE: z.enum(['strict', 'lax', 'none']).default('strict'),
+    // prometeo:end web
 
     // Per route, over a sliding window: per signed-in user (a valid access
     // token), per client IP otherwise. Sign-in and refresh also have tighter
@@ -288,6 +296,7 @@ export const EnvSchema = z
     // account by confirming their address. Off by default: accounts are then
     // created by an operator (user:create). Requires email.
     SIGN_UP_ENABLED: flag.default(false),
+    // prometeo:begin mobile
 
     // The oldest app version the API serves, per platform: an older one gets
     // 426 Upgrade Required (common/http/app-version.middleware.ts,
@@ -306,8 +315,10 @@ export const EnvSchema = z
     EXPO_ACCESS_TOKEN: optional(
       z.string().regex(/^[A-Za-z0-9_-]{20,200}$/, 'must be an Expo access token'),
     ),
+    // prometeo:end mobile
   })
   .superRefine((values, ctx) => {
+    // prometeo:begin web
     // Browsers drop SameSite=None cookies that are not Secure, and cookies
     // are Secure in production only.
     if (values.AUTH_COOKIE_SAMESITE === 'none' && values.NODE_ENV !== 'production') {
@@ -317,6 +328,7 @@ export const EnvSchema = z
         message: 'none requires Secure cookies, which are only set in production',
       });
     }
+    // prometeo:end web
     if (values.TRUST_PROXY === undefined && values.NODE_ENV === 'production') {
       ctx.addIssue({
         code: 'custom',

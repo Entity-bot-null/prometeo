@@ -15,8 +15,7 @@ import { Prisma } from '../prisma/generated/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { hashAccountToken, matchesLinkToken } from './account-tokens.js';
 import { normalizeEmail, SIGN_UP_ENABLED, SIGN_UP_MAX_FAILED_ATTEMPTS } from './auth.constants.js';
-import type { SessionClient } from '../common/types/request-user.js';
-import { AuthService, type SignInResult } from './auth.service.js';
+import { AuthService, type SessionStart, type SignInResult } from './auth.service.js';
 import type { AuthUser, SignUpDto } from './dto/auth.schemas.js';
 import { checkPassword, hashPassword } from './password.js';
 import { passwordProblem } from './password-policy.js';
@@ -92,14 +91,13 @@ export class SignUpService {
    * chosen with it, and signs the person in. A wrong password counts against
    * the sign-up (dropped after SIGN_UP_MAX_FAILED_ATTEMPTS); the link then
    * stops working. Two confirmations of one link: the second finds it gone.
-   * The session starts for `client`; like a browser's sign-in, it ends the
-   * session the browser's cookie already held (previousToken).
+   * The session starts as a sign-in does (`start`: its client, and a
+   * browser's previous session, which ends).
    */
   async confirm(
     token: string,
     password: string,
-    client: SessionClient,
-    previousToken?: string,
+    start: SessionStart,
     now = Date.now(),
   ): Promise<SignInResult> {
     if (!this.available) throw new ForbiddenException(SIGN_UP_CLOSED);
@@ -155,10 +153,12 @@ export class SignUpService {
       throw error;
     }
     this.logger.log(`Account ${user.id} created by sign-up`);
-    await this.auth.retirePrevious(client, previousToken);
+    // prometeo:begin web
+    await this.auth.retirePrevious(start);
+    // prometeo:end web
     return this.auth.sessionFor(
       user,
-      await this.sessions.create(user.id, signUp.passwordHash, client),
+      await this.sessions.create(user.id, signUp.passwordHash, start.client),
     );
   }
 

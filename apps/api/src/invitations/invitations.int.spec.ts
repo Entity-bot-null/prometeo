@@ -2,7 +2,10 @@ import { Logger } from '@nestjs/common';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestApp, resetDatabase, type TestApp } from '../../test/app.js';
-import { bearer, browserSessionOf, seedUser, signIn, signInBrowser } from '../../test/auth.js';
+import { anyClient, bearer, seedUser, signIn } from '../../test/auth.js';
+// prometeo:begin web
+import { browserSessionOf, signInBrowser } from '../../test/auth.js';
+// prometeo:end web
 import { envelopeOf } from '../../test/http.js';
 import {
   deleteMessagesTo,
@@ -65,7 +68,7 @@ describe.skipIf(skipWithoutMailpit)('invitations (PostgreSQL + Mailpit)', () => 
   }
 
   const accept = (token: string, name = 'Katherine Johnson', password = PASSWORD) =>
-    request(t.server).post('/api/mobile/auth/invitations/accept').send({ token, name, password });
+    request(t.server).post(anyClient().paths.invitationAccept).send({ token, name, password });
 
   beforeEach(async () => {
     t = await app();
@@ -203,6 +206,7 @@ describe.skipIf(skipWithoutMailpit)('invitations (PostgreSQL + Mailpit)', () => 
     expect(await t.prisma.user.count({ where: { email } })).toBe(0);
   });
 
+  // prometeo:begin web
   it("accepts in a browser too: a refresh cookie, no refresh token in the body, and the browser's previous session ends", async () => {
     const someone = await seedUser(t.prisma, { email: address(), name: 'Someone' });
     const previous = await signInBrowser(t.server, someone.email);
@@ -231,6 +235,7 @@ describe.skipIf(skipWithoutMailpit)('invitations (PostgreSQL + Mailpit)', () => 
       .expect(401);
   });
 
+  // prometeo:end web
   it('answers 409 when the address got an account after the invitation was sent', async () => {
     const email = address();
     await invite(email).expect(201);
@@ -243,7 +248,7 @@ describe.skipIf(skipWithoutMailpit)('invitations (PostgreSQL + Mailpit)', () => 
     const offered = await request(t.server).get('/api/auth/capabilities').expect(200);
     expect(envelopeOf<{ invitations: boolean }>(offered).data.invitations).toBe(true);
     await request(t.server)
-      .post('/api/mobile/auth/invitations/accept')
+      .post(anyClient().paths.invitationAccept)
       .set('Sec-Fetch-Site', 'cross-site')
       .set('Origin', 'https://evil.example')
       .send({ token: 'a'.repeat(43), name: 'X', password: PASSWORD })

@@ -2,7 +2,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { MISSING_ID } from '../../test/access.js';
 import { createTestApp, resetDatabase, type TestApp } from '../../test/app.js';
-import { asUser, seedUser, signIn } from '../../test/auth.js';
+import { asUser, seedUser, signInMobile as signIn } from '../../test/auth.js';
 import { envelopeOf } from '../../test/http.js';
 
 // The devices push notifications go to, over HTTP on the real database:
@@ -32,8 +32,8 @@ describe('Devices (integration)', () => {
     await t.app.close();
   });
 
-  const asAlice = () => asUser(t.app, alice.id);
-  const asBob = () => asUser(t.app, bob.id);
+  const asAlice = () => asUser(t.app, alice.id, 'member', 0, 'mobile');
+  const asBob = () => asUser(t.app, bob.id, 'member', 0, 'mobile');
   const register = (installation: string, headers: Record<string, string>, body: object) =>
     request(t.server).put(`/api/mobile/devices/${installation}`).set(headers).send(body);
   const devices = () =>

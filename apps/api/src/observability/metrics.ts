@@ -117,6 +117,7 @@ const mailOutboxGauges = lazy<[ObservableGauge, ObservableGauge]>(() => {
   return [waiting, oldest];
 });
 
+// prometeo:begin mobile
 // Push notifications (docs/architecture.md#push-notifications). Attributes
 // are the notification's kind and the outcome: never a user, a device or a
 // token.
@@ -169,6 +170,8 @@ const outdatedClients = lazy<Counter>(() =>
     description: 'Requests refused with 426: the app version is older than the minimum served',
   }),
 );
+
+// prometeo:end mobile
 
 // prometeo:begin web
 // Web Vitals the web app reports (telemetry/web-vitals.ts). The buckets hold
@@ -257,6 +260,7 @@ export function observeMailOutbox(read: () => MailOutboxGaugeValues | undefined)
   mailOutboxGauges();
 }
 
+// prometeo:begin mobile
 export type PushOutcome = 'sent' | 'delivered' | 'retry' | 'failed' | 'unregistered' | 'expired';
 
 /** One push notification's outcome: a ticket, a receipt, a retry or a refusal. */
@@ -274,12 +278,13 @@ export function observePushOutbox(read: () => PushOutboxGaugeValues | undefined)
   pushOutboxGauges();
 }
 
-export function recordAccountDeletion(): void {
-  accountDeletions().add(1);
-}
-
 export function recordOutdatedClient(platform: 'ios' | 'android'): void {
   outdatedClients().add(1, { 'app.platform': platform });
+}
+
+// prometeo:end mobile
+export function recordAccountDeletion(): void {
+  accountDeletions().add(1);
 }
 // prometeo:begin web
 

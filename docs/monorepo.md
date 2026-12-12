@@ -115,8 +115,10 @@ listed in `prometeo.json`; `pnpm prometeo status` prints them.
 <!-- prometeo:begin mobile -->
 
 - **`mobile`**: `apps/mobile`, the EAS and Android end-to-end workflows, the app's link files and
-  open-in-app page in the public web image, the agents' Expo tooling and the mobile docs. Needs
-  `api` and `landing` (the stores require a public privacy policy and account deletion page).
+  open-in-app page in the public web image, the agents' Expo tooling, the mobile docs, and the
+  product API's code for the app (mobile sessions, devices and push notifications, the minimum app
+  version) with its signals. Needs `api` and `landing` (the stores require a public privacy policy
+  and account deletion page).
 
 <!-- prometeo:end mobile -->
 <!-- prometeo:begin landing -->
@@ -141,6 +143,18 @@ listed in `prometeo.json`; `pnpm prometeo status` prints them.
 
 The public web image (`deploy/web-image`) belongs to `landing` and `web` together: it goes only
 when both are dropped. A path shared by several targets goes only when every one of them is.
+
+**Observability follows the targets.** `observability/` holds one set of files per signal source
+(`SETS` in `scripts/check-observability.mjs`): a metric catalog, dashboards, alert rules and their
+tests, named after the set. Each set's files are its target's in `OWNERSHIP`, never split by
+markers (dashboards and catalogs are JSON, and an alert's rule group, test and dashboard go
+together), so a profile keeps exactly the signals of the code it keeps. A client whose signals the
+product API records has its own set on the API's job: its catalog lists the metrics its code in
+the API records (marked in the API's `src/observability/metrics.ts`), and its panels and alerts
+live in its own dashboard and rule files. Docs about them are marked for the target.
+`pnpm observability:check` refuses a set's file whose app is gone, and the registry's tests run
+its checks (without Docker) on every shaped profile
+([observability.md](observability.md#dashboards-and-alerts-as-code)).
 
 ## Profiles
 

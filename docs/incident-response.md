@@ -105,8 +105,8 @@ The mobile app's own questions:
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Which app build is it?  | The release, build and `update.id` on its Sentry events                                                                                                                                                                                                   |
 | Is the app the problem? | The app's Sentry project by release, build and `update.id`; its `network` breadcrumbs carry the request ids of the calls that failed ([observability.md](observability.md#the-mobile-app)); Play Console's Android vitals and App Store Connect's crashes |
-| Are old apps refused?   | `app_client_outdated_total` by `app_platform` ("API service" → Installed apps); the API's `MOBILE_MIN_VERSION_*`                                                                                                                                          |
-| Do push notices arrive? | "API service" → Push notifications; `pnpm --filter api push status`                                                                                                                                                                                       |
+| Are old apps refused?   | `app_client_outdated_total` by `app_platform` ("Mobile app" → Installed apps); the API's `MOBILE_MIN_VERSION_*`                                                                                                                                           |
+| Do push notices arrive? | "Mobile app" → Push notifications; `pnpm --filter api push status`                                                                                                                                                                                        |
 | Do app links open it?   | `pnpm smoke --url <public URL> --require-app-links` once the app's identity is set on the public web image                                                                                                                                                |
 
 <!-- prometeo:end mobile -->
@@ -131,8 +131,11 @@ The web app's rules (`web-vitals-alerts.yaml`) link here too, to
 <!-- prometeo:end web -->
 <!-- prometeo:begin mobile -->
 
-A mobile release cannot be rolled back on the phones that installed it: the server stays
-compatible with every app version still in use ([api-conventions.md](api-conventions.md)).
+The mobile app's rules (`mobile-app-alerts.yaml`: push notifications, installed apps refused as
+outdated) link here too, to [15](#15-installed-apps-refused-as-outdated) and
+[19](#19-push-notifications-not-delivered). A mobile release cannot be rolled back on the phones
+that installed it: the server stays compatible with every app version still in use
+([api-conventions.md](api-conventions.md)).
 <!-- prometeo:end mobile -->
 <!-- prometeo:begin api -->
 
@@ -555,18 +558,16 @@ The mobile app's project: [17](#17-a-bad-app-release-or-ota-update).
 - **Document:** affected records and users, the window of lost or wrong data, the notification
   decision (REQUIERE CONFIGURACIÓN: data protection obligations).
 
-### 15. Installed apps refused as outdated
-
-The minimum supported app version belongs to the mobile app: a project without it refuses no
-client as outdated, and `ApiClientsRefusedAsOutdated` never fires there.
 <!-- prometeo:end api -->
 <!-- prometeo:begin mobile -->
+
+### 15. Installed apps refused as outdated
 
 - **Alerts:** `ApiClientsRefusedAsOutdated` (`app_platform` label).
 - **Symptoms:** a large share of the API's requests answered 426
   (`This version of the app is no longer supported: update it to continue`); users of one
   platform report that the app only shows "Update the app", and that the store offers no update;
-  `app_client_outdated_total` rising for that platform ("API service" → Installed apps).
+  `app_client_outdated_total` rising for that platform ("Mobile app" → Installed apps).
 - **Impact:** every install of that platform older than its minimum sees only the update screen.
   When the minimum is above the version the store offers, that is every user of the platform,
   new installs included: an outage for them (SEV1 or SEV2, by the platform's share).
@@ -715,15 +716,7 @@ On a phone with the app, that link opens the app ([18](#18-app-links-open-the-br
 - **Document:** what changed (identity, certificate, domain), how long links opened the browser,
   and the check that would have caught it before release.
 
-<!-- prometeo:end mobile -->
-<!-- prometeo:begin api -->
-
 ### 19. Push notifications not delivered
-
-Push notifications belong to the mobile app: a project without it sends none, and
-`ApiPushBacklog` and `ApiPushDeliveryFailed` never fire there.
-<!-- prometeo:end api -->
-<!-- prometeo:begin mobile -->
 
 - **Alerts:** `ApiPushBacklog` (notifications wait more than 15 minutes), `ApiPushDeliveryFailed`
   (`push_kind` label: notifications given up on). Dead tokens (`outcome="unregistered"`: apps
@@ -754,7 +747,7 @@ Push notifications belong to the mobile app: a project without it sends none, an
   something unexpected), `no_receipt` (Expo never had its receipt: sent, its fate unknown).
 - **Signals:** `app_push_outbox_waiting`, `app_push_outbox_oldest_age_seconds`,
   `app_push_deliveries_total` by `outcome` (`sent`, `delivered`, `retry`, `failed`,
-  `unregistered`, `expired`), `app_push_devices_disabled_total`; "API service" → Push
+  `unregistered`, `expired`), `app_push_devices_disabled_total`; "Mobile app" → Push
   notifications.
 - **Immediate actions:** none needed for a transient outage of the push service: every instance
   retries on its own (30 s, then doubling to an hour, with jitter). If nothing moves at all, check

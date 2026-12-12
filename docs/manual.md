@@ -805,11 +805,18 @@ platforms), `bundle:check`, `perf:check`, `test`, `test:e2e`, `test:e2e:stack`, 
 
 The public site in `apps/landing` (Astro): the home page, privacy, account deletion and a not-found
 page, in English (`/`) and Spanish (`/es/`), with no client JavaScript (the CSP has
-`script-src 'none'` and the budget is 0 kB).
+`script-src 'none'` and the budget is 0 kB). It offers the product's clients, and only those: what
+the project drops goes from the site too ([how-to.md](how-to.md#the-clients-on-the-landing)).
 <!-- prometeo:end landing -->
+<!-- prometeo:begin web -->
+
+With the web app its actions open it at `/app/` (the header's "Sign in", the home page's "Start in
+your browser") and the home page shows it in a browser window.
+<!-- prometeo:end web -->
 <!-- prometeo:begin mobile -->
 
-With the mobile app it also says where to download it and serves the page its links show where
+With the mobile app it also says where to download it (the store badges, the phone on the home
+page) and serves the page its links show where
 the app does not open them; the account deletion page is the URL Google Play's Data safety form
 asks for.
 <!-- prometeo:end mobile -->

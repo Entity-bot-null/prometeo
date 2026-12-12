@@ -506,8 +506,8 @@ its apps. The suites:
 <!-- prometeo:begin landing -->
 
 - **`landing`** (`e2e/landing/landing.e2e.ts`): the built site on its preview server,
-  `http://localhost:4370`, as visitors and search engines see it: the home page and its way to
-  the download, both languages, the privacy and account deletion pages, the skip link, the
+  `http://localhost:4370`, as visitors and search engines see it: the home page and its way into
+  each client the project has, both languages, the privacy and account deletion pages, the skip link, the
   not-found page, `robots.txt` and the sitemap.
 
 <!-- prometeo:end landing -->

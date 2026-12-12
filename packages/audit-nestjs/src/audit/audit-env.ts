@@ -46,10 +46,6 @@ export const AUDIT_ENV_SHAPE = {
   AUDIT_HUB_WEBHOOK_SECRET_PREVIOUS: optional(secret),
   /** The response actions this project runs when Audit Hub asks (comma-separated). */
   AUDIT_HUB_RESPONSE_ACTIONS: responseActions,
-  /** "Was it you?" pushed to the user's phones: `expo` (the push module), unset for none. */
-  AUDIT_HUB_PUSH: optional(z.enum(['expo'])),
-  /** Expo's access token, when the project's push security requires one. */
-  AUDIT_HUB_EXPO_ACCESS_TOKEN: optional(z.string().regex(/^[\x21-\x7e]{1,512}$/)),
   /** Queued events above which the queue is reported as backed up. */
   AUDIT_HUB_QUEUE_ALERT: z.preprocess(
     (value) => (value === '' ? undefined : value),
@@ -115,20 +111,8 @@ export function checkAuditEnv(values: AuditEnvInput, ctx: z.RefinementCtx): void
       message: 'must differ from AUDIT_HUB_WEBHOOK_SECRET',
     });
   }
-  if (values.AUDIT_HUB_EXPO_ACCESS_TOKEN !== undefined && values.AUDIT_HUB_PUSH === undefined) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['AUDIT_HUB_EXPO_ACCESS_TOKEN'],
-      message: 'requires AUDIT_HUB_PUSH=expo',
-    });
-  }
-  // Each needs the webhooks: Audit Hub asks for response actions through them,
-  // and the "Was it you?" the push module pushes arrives by one.
-  for (const name of [
-    'AUDIT_HUB_WEBHOOK_SECRET_PREVIOUS',
-    'AUDIT_HUB_RESPONSE_ACTIONS',
-    'AUDIT_HUB_PUSH',
-  ] as const) {
+  // Each needs the webhooks: Audit Hub asks for response actions through them.
+  for (const name of ['AUDIT_HUB_WEBHOOK_SECRET_PREVIOUS', 'AUDIT_HUB_RESPONSE_ACTIONS'] as const) {
     const given =
       name === 'AUDIT_HUB_RESPONSE_ACTIONS' ? values[name].length > 0 : values[name] !== undefined;
     if (given && values.AUDIT_HUB_WEBHOOK_SECRET === undefined) {
@@ -154,8 +138,6 @@ export interface AuditConfig {
   queueAlert: number;
   /** The project's release as the heartbeat reports it. */
   appVersion: string;
-  /** The push module: off (null), or Expo's push service. */
-  push: { provider: 'expo'; accessToken: string | undefined } | null;
 }
 
 const VERSION_TOKEN = /^[A-Za-z0-9.+_-]{1,32}$/;
@@ -191,9 +173,5 @@ export function auditConfigFromEnv(env: AuditEnvInput): AuditConfig | null {
     responseActions: env.AUDIT_HUB_RESPONSE_ACTIONS,
     queueAlert: env.AUDIT_HUB_QUEUE_ALERT,
     appVersion: VERSION_TOKEN.test(release) ? release : 'unversioned',
-    push:
-      env.AUDIT_HUB_PUSH === 'expo'
-        ? { provider: 'expo', accessToken: env.AUDIT_HUB_EXPO_ACCESS_TOKEN }
-        : null,
   };
 }

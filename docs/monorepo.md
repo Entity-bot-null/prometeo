@@ -161,7 +161,9 @@ project keeps.
 
 Only the product's clients combine: the web app, the mobile app or both, always with the product
 API and the public site. Audit Hub runs alone, or embedded in a product, where its connectors can
-audit the product's own apps. The portfolio site (`site`) stands alone: a person's or a studio's
+audit the product's own apps. Embedded, it keeps the connectors of the product's own clients
+(`packages/audit-web` with the web app, `packages/audit-expo` with the mobile app); alone, all of
+them, for the products it connects to. The portfolio site (`site`) stands alone: a person's or a studio's
 portfolio, unrelated to the product and to Audit Hub.
 
 `--targets` takes any set whose requirements hold (`web` without `api` is refused); a set that

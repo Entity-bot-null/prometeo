@@ -112,7 +112,7 @@ export type FieldSpec = z.infer<typeof FieldSpecSchema>;
 export const FieldsSchema = z
   .record(z.string().regex(FIELD_NAME_PATTERN), FieldSpecSchema)
   .refine((fields) => Object.keys(fields).length <= LIMITS.catalogFields, {
-    message: `at most ${String(LIMITS.catalogFields)} fields`,
+    error: `at most ${String(LIMITS.catalogFields)} fields`,
   });
 export type Fields = z.infer<typeof FieldsSchema>;
 
@@ -144,11 +144,11 @@ export const CatalogDocumentSchema = z
     actions: z.record(z.string().regex(ACTION_PATTERN), ActionSpecSchema),
   })
   .refine((catalog) => Object.keys(catalog.actions).length <= LIMITS.catalogActions, {
-    message: `at most ${String(LIMITS.catalogActions)} actions`,
+    error: `at most ${String(LIMITS.catalogActions)} actions`,
     path: ['actions'],
   })
   .refine((catalog) => canonicalJsonBytes(catalog) <= LIMITS.catalogBytes, {
-    message: `at most ${String(LIMITS.catalogBytes)} bytes`,
+    error: `at most ${String(LIMITS.catalogBytes)} bytes`,
   });
 export type CatalogDocument = z.infer<typeof CatalogDocumentSchema>;
 

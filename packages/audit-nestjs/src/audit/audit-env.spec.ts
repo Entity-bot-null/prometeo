@@ -177,37 +177,6 @@ describe('AUDIT_ENV_SHAPE and checkAuditEnv', () => {
     ).toBe(secret(4));
   });
 
-  it('wants the webhook secret with the push module, and the module with its access token', () => {
-    expect(issues({ ...CONNECTION, AUDIT_HUB_PUSH: 'expo' })).toEqual([
-      {
-        path: 'AUDIT_HUB_PUSH',
-        message: 'requires AUDIT_HUB_WEBHOOK_SECRET: Audit Hub asks through signed webhooks',
-      },
-    ]);
-    expect(
-      issues({
-        ...CONNECTION,
-        AUDIT_HUB_WEBHOOK_SECRET: secret(3),
-        AUDIT_HUB_EXPO_ACCESS_TOKEN: 'expo-access-token_1',
-      }),
-    ).toEqual([{ path: 'AUDIT_HUB_EXPO_ACCESS_TOKEN', message: 'requires AUDIT_HUB_PUSH=expo' }]);
-    for (const value of ['fcm', 'EXPO']) {
-      expect(
-        issues({ ...CONNECTION, AUDIT_HUB_WEBHOOK_SECRET: secret(3), AUDIT_HUB_PUSH: value }).map(
-          (issue) => issue.path,
-        ),
-      ).toEqual(['AUDIT_HUB_PUSH']);
-    }
-    expect(
-      issues({
-        ...CONNECTION,
-        AUDIT_HUB_WEBHOOK_SECRET: secret(3),
-        AUDIT_HUB_PUSH: 'expo',
-        AUDIT_HUB_EXPO_ACCESS_TOKEN: 'has a space',
-      }).map((issue) => issue.path),
-    ).toEqual(['AUDIT_HUB_EXPO_ACCESS_TOKEN']);
-  });
-
   it('reads the response actions as a comma-separated list', () => {
     const env = parse({
       ...CONNECTION,
@@ -263,25 +232,7 @@ describe('auditConfigFromEnv', () => {
       responseActions: ['revoke_sessions'],
       queueAlert: 250,
       appVersion: '2.4.0',
-      push: null,
     });
-  });
-
-  it("turns the push module on with Expo's service, with its access token when given", () => {
-    const withWebhooks = { ...CONNECTION, AUDIT_HUB_WEBHOOK_SECRET: secret(3) };
-    expect(auditConfigFromEnv(parse({ ...withWebhooks, AUDIT_HUB_PUSH: 'expo' }))?.push).toEqual({
-      provider: 'expo',
-      accessToken: undefined,
-    });
-    expect(
-      auditConfigFromEnv(
-        parse({
-          ...withWebhooks,
-          AUDIT_HUB_PUSH: 'expo',
-          AUDIT_HUB_EXPO_ACCESS_TOKEN: 'expo-access-token_1',
-        }),
-      )?.push,
-    ).toEqual({ provider: 'expo', accessToken: 'expo-access-token_1' });
   });
 
   it('has no webhook secret and no response action when none is set', () => {

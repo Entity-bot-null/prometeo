@@ -11,7 +11,7 @@ copia en el proyecto como código fuente
 ([ADR 0009](adr/0009-distribute-connectors-as-vendored-source.md)): después de `add` es código del
 proyecto, cubierto por su propio lint, sus tipos, sus tests y su cobertura.
 `pnpm connector:check` instala cada uno en una copia temporal de las propias apps de producto de
-Prometeo (`apps/api`, `apps/web`, `apps/mobile`) y ejecuta su typecheck y sus tests
+Prometeo (su API, su app web y su app móvil) y ejecuta su typecheck y sus tests
 ([ADR 0017](adr/0017-check-the-connectors-against-the-product-apps.md)).
 
 ## Contenido
@@ -55,9 +55,8 @@ Prometeo (`apps/api`, `apps/web`, `apps/mobile`) y ejecuta su typecheck y sus te
   `TRUST_PROXY`, nunca un encabezado leído directamente.
 - **Agrega rutas:** `POST /api/audit/client-events` (los eventos propios de las apps, a través de la
   API), `POST /api/audit/webhooks` (los webhooks firmados de Audit Hub), `GET /api/account/activity`,
-  `GET /api/account/security-prompts`, `POST /api/account/security-prompts/:id/answer`, y `PUT` y
-  `DELETE /api/account/push-token` con el módulo de push (la seguridad de la cuenta, para la persona
-  con sesión iniciada).
+  `GET /api/account/security-prompts` y `POST /api/account/security-prompts/:id/answer` (la
+  seguridad de la cuenta, para la persona con sesión iniciada).
 - **Reporta** su heartbeat al arrancar y después cada minuto (versión, catálogo, cola, los eventos
   que los teléfonos descartaron al cerrar sesión), y cuatro métricas.
 
@@ -100,7 +99,7 @@ salta esta sección y la siguiente: define las [variables](#variables), y más
 adelante mantiene el conector al día con [`update`](#actualizar).
 
 Si no, desde un checkout de Prometeo en un tag de release, con las dependencias del proyecto
-instaladas (`--target` es la raíz del proyecto; el conector va a su `apps/api`, en un proyecto
+instaladas (`--target` es la raíz del proyecto; el conector va a su API, en un proyecto
 creado desde Prometeo igual que en uno de las antiguas plantillas):
 
 ```sh
@@ -109,16 +108,19 @@ pnpm connector add --target ../my-project
 
 `add`:
 
-- copia el conector a `apps/api/src/audit/` y el contrato sobre el que está construido a
-  `apps/api/src/audit/contract/`, con sus specs;
+- copia el conector a `src/audit/` de la API y el contrato sobre el que está construido a
+  `src/audit/contract/`, con sus specs;
 - crea una sola vez los adaptadores propios del proyecto, que nunca se sobrescriben después:
   - `host.ts`: lo que el conector usa del proyecto (guards, decoradores, `clientIp`);
   - `audit.wiring.ts`: el store (Prisma), el transporte (`createExternalHttpClient`), el lock
     (`LockService`), y lo que hace el proyecto cuando Audit Hub se lo pide;
   - `app-catalog.ts`: las acciones propias del proyecto;
+  - `audit.push.ts`: "¿Fuiste tú?" en los teléfonos del usuario, por el outbox de push del
+    proyecto, con su spec ([Notificaciones push](#notificaciones-push)); en una API sin él (un
+    proyecto sin la app móvil), el push apagado;
   - `audit.int.spec.ts`: el spec de integración de todo ello, contra la base de datos del proyecto
     y un Audit Hub propio en un puerto local;
-- agrega los modelos del conector a `apps/api/prisma/schema.prisma` entre
+- agrega los modelos del conector a `prisma/schema.prisma` de la API entre
   `// audit-connector:begin` y `// audit-connector:end`, y una línea en `model User` marcada
   `// audit-connector` (la relación que Prisma exige en los dos lados);
 - escribe la migración (`prisma migrate diff`, sin necesidad de una base de datos). Sin las
@@ -131,8 +133,9 @@ Imprime los pasos que faltan. Después, en el proyecto: `pnpm db:migrate`.
 
 ## Conectarlo
 
-En un proyecto creado desde Prometeo, `add` hace las ediciones 1 a 3 por sí mismo y lista los
-archivos que editó: la API queda conectada, y `pnpm contract` lleva al contrato las rutas del
+En un proyecto creado desde Prometeo, `add` hace las ediciones 1 a 3 por sí mismo (y registra la
+plantilla del push, [Notificaciones push](#notificaciones-push)) y lista los archivos que editó: la
+API queda conectada, y `pnpm contract` lleva al contrato las rutas del
 conector (`--no-wire` te las deja a ti). Las hace todas o ninguna: en un proyecto cuyos archivos no
 están donde Prometeo los tiene (uno de las antiguas plantillas, o uno que los movió), lo dice e
 imprime los pasos, y haces estas cuatro ediciones a mano:
@@ -155,7 +158,7 @@ imprime los pasos, y haces estas cuatro ediciones a mano:
    `MailModule`. El módulo es global: cualquier servicio puede inyectar `AuditService`.
 3. `src/openapi/openapi.spec.ts`: `/api/audit/webhooks` en las rutas públicas (Audit Hub la firma;
    no tiene usuario).
-4. `apps/api/.env.example`: las variables de abajo, comentadas.
+4. `.env.example` de la API: las variables de abajo, comentadas.
 
 ## Variables
 
@@ -173,8 +176,6 @@ aplicación.
 | `AUDIT_HUB_WEBHOOK_SECRET_PREVIOUS` | el anterior, durante una rotación                                                                                           |
 | `AUDIT_HUB_RESPONSE_ACTIONS`        | las acciones de respuesta que ejecuta el proyecto, separadas por comas (`revoke_sessions`); requiere el secreto de webhooks |
 | `AUDIT_HUB_QUEUE_ALERT`             | eventos en cola a partir de los cuales el log avisa que la cola se acumuló (por omisión 10000)                              |
-| `AUDIT_HUB_PUSH`                    | `expo`: envía "¿Fuiste tú?" como push a los teléfonos del usuario (ver abajo); requiere el secreto de webhooks              |
-| `AUDIT_HUB_EXPO_ACCESS_TOKEN`       | el access token de push de Expo, cuando el proyecto de Expo lo exige; requiere `AUDIT_HUB_PUSH`                             |
 
 El conector reporta `APP_RELEASE` como la versión de su aplicación en el heartbeat. Cambiar
 `AUDIT_HUB_PSEUDONYM_KEY` rompe el vínculo entre los eventos viejos y los nuevos de un mismo correo:
@@ -385,30 +386,30 @@ const handlers: AuditHandlers = {
 
 ## Notificaciones push
 
-Con `AUDIT_HUB_PUSH=expo`, una pregunta "¿Fuiste tú?" llega a los teléfonos del usuario como
-notificación push, a través del servicio de push de Expo
-([ADR 0013](adr/0013-deliver-webhooks-and-response-actions-through-an-outbox.md)). Sin ella, la
-pregunta aparece de todos modos en la app la próxima vez que se abre.
+Un "¿Fuiste tú?" llega a los teléfonos del usuario como notificación push a través de los propios
+dispositivos y el outbox de push del proyecto (`src/infrastructure/push` de Prometeo, que envía por
+el servicio de push de Expo), encolada en la transacción que guarda la pregunta
+([ADR 0013](adr/0013-deliver-webhooks-and-response-actions-through-an-outbox.md)). Está encendida
+cuando lo está el push del proyecto (`PUSH_ENABLED`); sin él, la pregunta igualmente aparece en la
+app la próxima vez que se abre.
 
-- **La app registra cada teléfono.** Después de un inicio de sesión, la app móvil envía su token de
-  push de Expo a `PUT /api/account/push-token` (`{ token, platform }`, `ios` o `android`); al cerrar
-  sesión lo quita con `DELETE /api/account/push-token`, para que la siguiente persona que inicie
-  sesión en ese teléfono no reciba nada de la anterior. Un token pertenece a una sola cuenta a la
-  vez: registrarlo para otra lo mueve. Las dos rutas responden 204, y 404 mientras el módulo está
-  apagado.
-- **El push lleva solo la pantalla que abre.** Sus datos son `{ url: "/security/prompts/<id>" }`, en
-  el canal de Android `security`; el usuario responde en la app, con sesión iniciada, nunca desde la
-  notificación. Su texto está en inglés por omisión; `handlers.promptPush(prompt)` en
-  `audit.wiring.ts` lo dice con las palabras del proyecto (`{ title, body }`).
-- **Tokens olvidados.** Se borra un token para el que el servicio de Expo responde
-  `DeviceNotRegistered` (la app se desinstaló). Un push que falla queda en el log y nunca hace
-  fallar el webhook: la pregunta se guarda de todos modos. `handlers.onSecurityPrompt` corre después
-  de ambos.
-- **Los tokens son datos personales de la cuenta:** tabla `audit_push_tokens`, se borran con el
-  usuario.
+- **Los dispositivos de la propia app.** Los teléfonos son los que la app registra para sus
+  propias notificaciones (`/api/mobile/devices/{installationId}`); el conector no guarda tokens
+  propios (el conector 0.4.0 eliminó `audit_push_tokens`).
+- **El push solo lleva la pantalla que abre.** Sus datos son `{ url: "/security/prompts/<id>" }`;
+  el usuario responde en la app, con sesión, nunca desde la notificación. Su texto es el de la
+  plantilla, `src/audit/audit.push.ts` (creada por `add`, del proyecto: sus palabras son tuyas),
+  registrada como el tipo de push `security_prompt` (añadido a `PushKind` en el esquema de Prisma,
+  la línea marcada `// audit-connector`) en `src/infrastructure/push/push.templates.ts`.
+- **Lo que hace el outbox.** Los tokens muertos, los reintentos, la caducidad (siete días, la de la
+  pregunta) y los registros de los avisos son del outbox de push del proyecto.
+  `handlers.onSecurityPrompt` se ejecuta después del commit.
 
-El emisor está en `audit.wiring.ts` (`expoPushSender`, el `createExternalHttpClient` del proyecto con
-un timeout), así que las reglas de salida del proyecto aplican a `exp.host`.
+En un proyecto creado desde Prometeo, `add` registra la plantilla y el tipo de push; en otro,
+implementa `AUDIT_PUSH` en `audit.push.ts` con el push propio del proyecto (`AuditPromptPush`), o
+déjalo en `null`. Una API sin notificaciones push (un proyecto creado sin la app móvil) recibe un
+`audit.push.ts` que lo deja en `null`: las preguntas esperan en las pantallas de seguridad de la
+cuenta.
 
 ## Observabilidad
 
@@ -424,7 +425,7 @@ Las métricas del conector, sobre el OpenTelemetry del proyecto:
 En un proyecto creado desde Prometeo (o desde las antiguas plantillas), cada paso:
 
 1. `observability/api-metrics.json`: las cuatro series.
-2. `apps/api/src/observability/metrics-catalog.spec.ts`: registra cada una una vez
+2. `src/observability/metrics-catalog.spec.ts` de la API: registra cada una una vez
    (`recordEvents`, `recordHubRequest`, `observeQueue`).
 3. `observability/prometheus/rules/api-alerts.yaml`: `ApiAuditBacklog` (el evento más viejo con más
    de 15 minutos, durante 10), `ApiAuditRejections` (eventos que Audit Hub rechazó uno por uno, que
@@ -504,21 +505,22 @@ Expo (`packages/audit-expo`, instalado en `src/lib/audit/`) le da a la app su pa
 - **La seguridad de la cuenta**, para las pantallas de la app: `useAccountActivity`,
   `useSecurityPrompts`, `useSecurityPrompt` y `useAnswerSecurityPrompt` (TanStack Query, sin UI
   propia).
-- **"¿Fuiste tú?" como push**, con el módulo de push de la API (`AUDIT_HUB_PUSH=expo`): la app envía
-  su token de push de Expo después de cada inicio de sesión y lo quita al cerrar sesión.
+- **"¿Fuiste tú?" como push**, por el outbox de push de la API a los teléfonos que la app registra
+  para sus propias notificaciones ([Notificaciones push](#notificaciones-push)): nada propio que
+  registrar.
 
 ### Instalarlo
 
 Desde un checkout de Prometeo en un tag de release:
 
 ```sh
-pnpm connector add --kind expo --target ../my-project/apps/mobile
+pnpm connector add --kind expo --target ../my-project
 ```
 
-En un proyecto creado desde la antigua plantilla de la app, cuya app Expo está en la raíz:
-`--target ../my-app`. Sobre la raíz de un proyecto de Prometeo, `--target ../my-project --kind expo`
-encuentra `apps/mobile` por sí solo. Las rutas de abajo son las de la app (bajo `apps/mobile/` en
-un proyecto creado desde Prometeo).
+Sobre la raíz de un proyecto de Prometeo, `add` encuentra su app Expo por sí solo; `--target` puede
+ser también la carpeta de la propia app Expo. En un proyecto creado desde la antigua plantilla de la
+app, cuya app Expo está en la raíz: `--target ../my-app`. Las rutas de abajo son las de la app (bajo
+su carpeta en un proyecto creado desde Prometeo).
 
 `add` copia el conector a `src/lib/audit/` con sus specs, y la parte del contrato que usa a
 `src/lib/audit/contract/` con los suyos: la cobertura de la app cuenta cada archivo bajo `src/`, así
@@ -526,51 +528,49 @@ que no recibe ningún módulo que no importe. Los specs usan solo `describe`, `i
 inyectados: los mismos archivos corren con Vitest en Audit Hub y con Jest en la app; ahí el SQL de
 la cola corre sobre el SQLite propio de Node. Crea los adaptadores una sola vez:
 
-| Adaptador                         | Qué es                                                                                                                            |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `src/api/audit.ts`                | las rutas de la API a través del cliente `api` de la app: el token de la sesión, el timeout, el id de la solicitud                |
-| `src/lib/storage/auditQueue.ts`   | el archivo SQLite propio de la cola, `audit-queue.db`, y el id de la instalación en `persistentStorage`                           |
-| `src/lib/audit/audit.wiring.ts`   | el cliente sobre los módulos de Expo, los hooks, `signOut()`, `pushTokenRegistrar`, `registerPushToken()`, `recordRejectedLink()` |
-| `src/lib/audit/audit.int.spec.ts` | el spec de integración de todo ello, contra la API simulada de la app                                                             |
+| Adaptador                         | Qué es                                                                                                                             |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `src/api/audit.ts`                | las rutas de la API a través del cliente `api` de la app: el token de la sesión, el timeout, el id de la solicitud                 |
+| `src/lib/storage/auditQueue.ts`   | el archivo SQLite propio de la cola, `audit-queue.db`, y el id de la instalación en `persistentStorage`                            |
+| `src/lib/audit/audit.wiring.ts`   | el cliente sobre los módulos de Expo, los hooks, `signOut()`, `recordRejectedLink()`, las cabeceras del conector en cada solicitud |
+| `src/lib/audit/audit.int.spec.ts` | el spec de integración de todo ello, contra la API simulada de la app                                                              |
 
 ### Conectarlo
 
-Las ediciones, las mismas en todas las apps de la plantilla:
+En un proyecto creado desde Prometeo, `add` hace las ediciones 1 a 3 por sí mismo, todas o
+ninguna, y lista los archivos que editó (`--no-wire` te las deja a ti); en una app cuyos archivos no
+están donde Prometeo los tiene, las imprime. Las demás son código propio de la app, a mano:
 
-1. `pnpm expo install expo-crypto` (`pnpm --filter mobile exec expo install expo-crypto` en un
-   proyecto creado desde Prometeo): un módulo nativo, así que el siguiente build para las tiendas
-   lo incluye.
-2. `openapi/api.json` (`openapi/openapi.json` en un proyecto de las antiguas plantillas): el
+1. `package.json`: `expo-crypto` en el SDK de la app (a mano, `pnpm expo install expo-crypto`),
+   después `pnpm install`: un módulo nativo, así que el siguiente build para las tiendas lo incluye.
+2. `src/lib/storage/index.ts`: `auditInstallation: 'audit.installation'` en `STORAGE_KEYS`.
+   `src/api/http.ts`: una opción `extraHeaders` de `createHttp`, que se agrega a cada solicitud
+   (las cabeceras propias del cliente ganan). `src/api/client.ts`: `setRequestHeaders()`, con la
+   que el wiring da a cada solicitud las cabeceras del conector, también a la de inicio de sesión
+   (es donde aparece un dispositivo nuevo).
+3. `src/test/setup.ts`: `expo-crypto` y `expo-sqlite` (el SQLite de Node, en memoria), y el
+   transporte falso del conector para `@/api/audit`, así los specs propios de la app no necesitan
+   rutas de auditoría.
+4. `openapi/api.json` (`openapi/openapi.json` en un proyecto de las antiguas plantillas): el
    contrato propio de la API, con las rutas que agrega su conector; después `pnpm contract`.
-3. `src/lib/storage/index.ts`: `auditInstallation: 'audit.installation'` en `STORAGE_KEYS`.
-4. `src/api/http.ts` y `src/api/client.ts`: una opción `headers` en `createHttp`, que se lee antes de
-   la verificación de cancelación, y `setRequestHeaders()` para los dos clientes (el inicio de sesión
-   es público, y es donde aparece un dispositivo nuevo). Ids de solicitud con `getRandomValues` de
-   `expo-crypto`.
 5. `src/app/_layout.tsx`: `useEffect(() => audit.start(), [])`; `audit.bindUser(user.id)` en
    `session.onSignIn`; `audit.sessionEnded(useSessionStore.getState().endedBy)` en
    `session.onSignOut`.
-6. `src/app/(app)/_layout.tsx`: `audit.bindUser(id)` y `registerPushToken()` en cuanto `useMe`
-   conoce al usuario (una sesión restaurada); `useNotificationNavigation(recordRejectedLink)`;
-   `usePushTokenChanges(...)` para registrar de nuevo un token reemplazado.
-7. Cierra sesión con `signOut()` del wiring: la cola y el token de push se van mientras la sesión
-   sigue siendo válida (`session.signOut()` borra el token antes de llamar a sus listeners).
-8. `src/app/+native-intent.tsx`: `recordRejectedLink()` para un enlace que la lista de permitidos
-   rechaza.
+6. `src/app/(app)/_layout.tsx`: `audit.bindUser(id)` en cuanto `useMe` conoce al usuario (una
+   sesión restaurada).
+7. Cierra sesión con `signOut()` del wiring: la cola se va mientras la sesión sigue siendo válida
+   (`session.signOut()` borra el token antes de llamar a sus listeners).
+8. `src/app/+native-intent.tsx`, y donde `src/lib/notifications` abre una notificación tocada:
+   `recordRejectedLink()` para un enlace que la lista de permitidos rechaza.
 9. `src/lib/links.ts`: `/security/prompts/<uuid>` en la lista de permitidos, con su prefijo de App
    Links; la pantalla pregunta, el enlace nunca responde.
-10. `src/lib/notifications`: el canal de Android `security` en `configureNotifications()`, con
-    importancia alta: la API envía los push por él.
-11. `src/test/setup.ts`: `expo-crypto` y `expo-sqlite` (el SQLite de Node, en memoria), y el
-    transporte falso del conector para `@/api/audit`, para que los specs propios de la app no
-    necesiten rutas de auditoría.
-12. Las pantallas: la pregunta (`/security/prompts/[id]`) y la actividad de la cuenta, cada una en
+10. Las pantallas: la pregunta (`/security/prompts/[id]`) y la actividad de la cuenta, cada una en
     `src/a11y.spec.tsx`; el inventario de datos de `SECURITY.md` y los formularios de las tiendas.
 
 ### Ubicación (opcional)
 
 El viaje imposible necesita saber dónde está el teléfono. Con `expo-location`
-(`pnpm expo install expo-location`, o `pnpm --filter mobile exec expo install expo-location`), solo
+(`pnpm expo install expo-location` en la carpeta de la app), solo
 para las alertas de inicio de sesión:
 
 - un consentimiento propio en las preferencias (`locationConsent`, por omisión `unknown`), que se
@@ -596,12 +596,11 @@ la app.
 - El catálogo: el catálogo base declara las tres acciones de cliente; la API rechaza cualquier otra
   acción del dispositivo (`action_not_allowed`) salvo que el proyecto la declare con
   `source: 'client'` o `'both'`.
-- Push: `AUDIT_HUB_PUSH=expo` (y `AUDIT_HUB_EXPO_ACCESS_TOKEN` cuando el proyecto de Expo lo exige),
-  ver [Notificaciones push](#notificaciones-push).
+- Push: el del propio proyecto (`PUSH_ENABLED`), ver [Notificaciones push](#notificaciones-push).
 - Una aplicación en Audit Hub para la API y todos sus clientes
   ([Qué aplicaciones registrar](#qué-aplicaciones-registrar)).
 
-`pnpm connector update --target ../my-project/apps/mobile` funciona como para la API: las tablas de
+`pnpm connector update --kind expo --target ../my-project` funciona como para la API: las tablas de
 la cola cambian solo con las migraciones propias del conector (`PRAGMA user_version`), que corren
 cuando la app abre la cola.
 
@@ -618,34 +617,36 @@ ve la página, a través de la propia API de la app:
 - `client.session.expired`: el servidor terminó la sesión de la página; se envía si la misma persona
   vuelve a iniciar sesión en esa página.
 
-No cuesta nada hasta que el conector de la API está encendido: un búfer de como máximo 20 eventos en
-el bundle inicial (`src/audit/report.ts`, unos cientos de bytes), y el reporter en un chunk lazy que
-`src/main.tsx` carga después del primer render solo cuando `GET /api/auth/capabilities` dice
-`auditClientEvents`. El reporter guarda los eventos en memoria, por usuario, y los envía cada 30
+Cuesta poco mientras el conector de la API está apagado: un búfer de como máximo 20 eventos en el
+bundle inicial (`src/audit/report.ts`, unos cientos de bytes), y el reporter en un chunk lazy que
+`src/main.tsx` carga después del primer render; el conector de la API rechaza sus eventos (404)
+mientras está apagado, y se descartan. El reporter guarda los eventos en memoria, por usuario, y los envía cada 30
 segundos y cuando la página se oculta (`keepalive`, puede estar cerrándose): nunca los eventos de una
 persona con la sesión de otra. La página de la cuenta lista la actividad propia de la persona.
 
 ```sh
-pnpm connector add --kind spa --target ../my-project/apps/web
+pnpm connector add --kind spa --target ../my-project
 ```
 
 Se instala en el propio directorio de la app web, con un manifiesto propio (la raíz del proyecto
 tiene el de la API): el reporter en `src/audit/` con sus specs, la parte del contrato que usa en
 `src/audit/contract/`, y el adaptador `src/audit/audit.wiring.ts` (el cliente `api` y la sesión de
-la app) con su spec. Después:
+la app) con su spec. En un proyecto creado desde Prometeo, `add` hace las ediciones 1 a 3 por sí
+mismo, todas o ninguna, y lista los archivos que editó (después, `pnpm install`); en otro, a mano:
 
-1. `pnpm add -D zod` en la app web (`pnpm --filter web add -D zod` en un proyecto creado desde
-   Prometeo): los tipos y los specs del contrato. El bundle no recibe nada de
-   eso: el reporter solo importa tipos y el módulo UUIDv7 (`connector.test.mjs` lo comprueba).
-2. La API: `auditClientEvents: this.audit.enabled` en sus capabilities (`AuthCapabilitiesSchema` y
-   `AuthController`); `pnpm contract`.
-3. `src/auth/capabilities.ts`: el campo nuevo, y `loadCapabilities()` exportado para
-   `src/main.tsx`, que importa `./audit/audit.wiring` y llama a `startAudit()`.
-4. `reportAudit()` en `src/auth/return-path.ts` (una ruta rechazada, una vez por cada navegación: el
+1. `zod` entre las dependencias de desarrollo de la app web: los tipos y los specs del contrato. El
+   bundle no recibe nada de eso: el reporter solo importa tipos y el módulo UUIDv7
+   (`connector.test.mjs` lo comprueba).
+2. `src/main.tsx`: después del primer render, importa `./audit/audit.wiring` y llama a
+   `startAudit()`.
+3. `reportAudit()` en `src/auth/return-path.ts` (una ruta rechazada, una vez por cada navegación: el
    guard la lee en cada render) y en `src/auth/session.ts` (una renovación de la sesión que el
    servidor rechazó, con el id del usuario, antes de que se borre la sesión).
-5. `src/pages/AccountPage.tsx`: "Recent activity" a partir de `GET /api/account/activity`, con la
+
+Después, a mano en todos los proyectos:
+
+4. `src/pages/AccountPage.tsx`: "Recent activity" a partir de `GET /api/account/activity`, con la
    atribución de la base de datos de geolocalización cuando la respuesta trae una.
-6. `performance-budget.json`: el conector agrega 1.7 kB al total y nada al JavaScript inicial (el
+5. `performance-budget.json`: el conector agrega 1.7 kB al total y nada al JavaScript inicial (el
    chunk del reporter 1.3 kB, la actividad 0.4 kB): dale al reporter un presupuesto propio y sube
    el total 1 kB, con el motivo.

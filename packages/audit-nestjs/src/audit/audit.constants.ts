@@ -1,7 +1,7 @@
 import { CONTRACT_VERSION } from './contract/index.js';
 
 /** Who sends: every request to Audit Hub names its connector and version. */
-export const CONNECTOR = { name: 'audit-nestjs', version: '0.3.2' } as const;
+export const CONNECTOR = { name: 'audit-nestjs', version: '0.4.0' } as const;
 export { CONTRACT_VERSION };
 
 // Injection tokens: the connector's settings and the ports the project
@@ -12,7 +12,7 @@ export const AUDIT_TRANSPORT = Symbol('AUDIT_TRANSPORT');
 export const AUDIT_LOCK = Symbol('AUDIT_LOCK');
 export const AUDIT_HANDLERS = Symbol('AUDIT_HANDLERS');
 export const AUDIT_CLOCK = Symbol('AUDIT_CLOCK');
-/** The push sender, or null: the push module is off. */
+/** The prompts' push through the project's push outbox (AuditPromptPush), or null: off. */
 export const AUDIT_PUSH = Symbol('AUDIT_PUSH');
 
 /** The forwarder's pace: one batch every 2 seconds at most (the hub's per-app quota). */
@@ -48,9 +48,6 @@ export const PROMPT_KEEP_MS = 90 * 24 * 60 * 60_000;
  */
 export const SAMPLE_WINDOW_MS = 60_000;
 export const SAMPLE_MAX_PER_WINDOW = 100;
-
-/** Messages per request to Expo's push service (its limit). */
-export const PUSH_BATCH = 100;
 
 /** Client events: older than this, or later than the clock skew, take the server's time. */
 export const CLIENT_MAX_AGE_MS = 7 * 24 * 60 * 60_000;

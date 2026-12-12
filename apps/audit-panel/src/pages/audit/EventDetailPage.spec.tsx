@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthUser } from '../../auth';
 import { resetForTests, setSession } from '../../auth/session';
 import { formatDateTime, formatWhen } from '../../audit/format';
@@ -16,7 +16,7 @@ import {
   VERIFIED,
 } from '../../test/events';
 import { failure, ok, stubFetch } from '../../test/http';
-import { renderRoute } from '../../test/render';
+import { loadRoute, renderRoute } from '../../test/render';
 
 const viewer: AuthUser = {
   id: '0190b6a1-0000-7000-8000-000000000004',
@@ -38,13 +38,15 @@ function answering(event: EventDetail, id = ID) {
 const section = (name: string) => screen.getByRole('region', { name });
 
 /** The value next to a label in a section's facts. */
-function fact(sectionName: string, label: string) {
-  const term = within(section(sectionName)).getByText(label, { selector: 'dt' });
+function fact(region: HTMLElement, label: string) {
+  const term = within(region).getByText(label, { selector: 'dt' });
   return term.nextElementSibling as HTMLElement;
 }
 
 const heading = () => screen.findByRole('heading', { level: 1 });
 
+// The page and its frame load lazily: imported once here, not in the first test.
+beforeAll(() => loadRoute(`/events/${ID}`));
 beforeEach(() => {
   resetForTests();
   setSession({ accessToken: 'token-1', expiresIn: 900, user: viewer });
@@ -71,21 +73,22 @@ describe('EventDetailPage', () => {
     expect(badges.getByText(formatWhen(OCCURRED))).toHaveClass('muted');
     expect(screen.queryByText(/is blocked since/)).not.toBeInTheDocument();
 
-    expect(fact('Actor', 'Name')).toHaveTextContent('Ann Example');
-    expect(fact('Actor', 'Phone')).toHaveTextContent(/^•••• 5678$/);
-    expect(fact('Actor', 'Email')).toHaveTextContent(
+    const actor = section('Actor');
+    expect(fact(actor, 'Name')).toHaveTextContent('Ann Example');
+    expect(fact(actor, 'Phone')).toHaveTextContent(/^•••• 5678$/);
+    expect(fact(actor, 'Email')).toHaveTextContent(
       'Pseudonym only: Audit Hub never keeps addresses. ps_9f8e7d',
     );
-    expect(within(fact('Actor', 'Id')).getByRole('link', { name: 'user-42' })).toHaveAttribute(
+    expect(within(fact(actor, 'Id')).getByRole('link', { name: 'user-42' })).toHaveAttribute(
       'href',
       `/apps/${SHOP}/actors/user-42`,
     );
-    expect(fact('Actor', 'Role')).toHaveTextContent('customer');
-    expect(fact('Actor', 'Type')).toHaveTextContent('user');
-    expect(fact('Actor', 'Acting for')).toHaveTextContent('support-1');
-    expect(fact('Actor', 'Session')).toHaveTextContent('sess-55');
+    expect(fact(actor, 'Role')).toHaveTextContent('customer');
+    expect(fact(actor, 'Type')).toHaveTextContent('user');
+    expect(fact(actor, 'Acting for')).toHaveTextContent('support-1');
+    expect(fact(actor, 'Session')).toHaveTextContent('sess-55');
 
-    const network = 'Network and location';
+    const network = section('Network and location');
     expect(fact(network, 'IP address')).toHaveTextContent('203.0.113.5');
     expect(fact(network, 'Country')).toHaveTextContent('ES');
     expect(fact(network, 'Place')).toHaveTextContent('Alcalá Madrid');
@@ -100,25 +103,27 @@ describe('EventDetailPage', () => {
     expect(fact(network, 'Device')).toHaveTextContent('iPhone16,2 (mobile)');
     expect(fact(network, 'Device id')).toHaveTextContent('dev-abc');
     expect(fact(network, 'Operating system')).toHaveTextContent('iOS 18.1');
-    expect(within(section(network)).queryByText('Browser')).toBeNull();
+    expect(within(network).queryByText('Browser')).toBeNull();
 
-    expect(fact('Request', 'Route')).toHaveTextContent('/users/:id/password');
-    expect(fact('Request', 'Method')).toHaveTextContent('POST');
-    expect(fact('Request', 'Status')).toHaveTextContent('200');
-    expect(fact('Request', 'Duration')).toHaveTextContent('1,520 ms');
-    expect(fact('Request', 'Request id')).toHaveTextContent('req-123');
-    expect(fact('Request', 'Trace id')).toHaveTextContent('4bf92f3577b34da6a3ce929d0e0e4736');
+    const request = section('Request');
+    expect(fact(request, 'Route')).toHaveTextContent('/users/:id/password');
+    expect(fact(request, 'Method')).toHaveTextContent('POST');
+    expect(fact(request, 'Status')).toHaveTextContent('200');
+    expect(fact(request, 'Duration')).toHaveTextContent('1,520 ms');
+    expect(fact(request, 'Request id')).toHaveTextContent('req-123');
+    expect(fact(request, 'Trace id')).toHaveTextContent('4bf92f3577b34da6a3ce929d0e0e4736');
 
-    expect(fact('Client', 'Type')).toHaveTextContent('ios');
-    expect(fact('Client', 'App version')).toHaveTextContent('5.2.0 520');
-    expect(fact('Client', 'Screen')).toHaveTextContent('SettingsScreen');
-    expect(fact('Client', 'Locale')).toHaveTextContent('es-ES');
-    expect(fact('Client', 'Time zone')).toHaveTextContent('Europe/Madrid');
-    expect(fact('Client', 'Network')).toHaveTextContent('wifi');
-    expect(fact('Client', 'SDK')).toHaveTextContent('audit-swift 1.4.0');
-    expect(fact('Client', 'Declared by the client')).toHaveTextContent('appVersion');
+    const client = section('Client');
+    expect(fact(client, 'Type')).toHaveTextContent('ios');
+    expect(fact(client, 'App version')).toHaveTextContent('5.2.0 520');
+    expect(fact(client, 'Screen')).toHaveTextContent('SettingsScreen');
+    expect(fact(client, 'Locale')).toHaveTextContent('es-ES');
+    expect(fact(client, 'Time zone')).toHaveTextContent('Europe/Madrid');
+    expect(fact(client, 'Network')).toHaveTextContent('wifi');
+    expect(fact(client, 'SDK')).toHaveTextContent('audit-swift 1.4.0');
+    expect(fact(client, 'Declared by the client')).toHaveTextContent('appVersion');
 
-    const audit = 'Audit and integrity';
+    const audit = section('Audit and integrity');
     expect(fact(audit, 'Risk')).toHaveTextContent('35 / 100');
     expect(fact(audit, 'Severity')).toHaveTextContent('medium');
     expect(fact(audit, 'Category')).toHaveTextContent('security');
@@ -135,11 +140,12 @@ describe('EventDetailPage', () => {
     expect(fact(audit, 'Signature')).toHaveTextContent('c2lnbmF0dXJl');
     expect(fact(audit, 'Signing key')).toHaveTextContent('key-2026');
 
+    const resource = section('Resource');
     expect(
-      within(fact('Resource', 'Resource')).getByRole('link', { name: 'order ord-7' }),
+      within(fact(resource, 'Resource')).getByRole('link', { name: 'order ord-7' }),
     ).toHaveAttribute('href', `/apps/${SHOP}/resources/order/ord-7`);
-    expect(fact('Resource', 'Name')).toHaveTextContent('Order 7');
-    expect(fact('Resource', 'Inside')).toHaveTextContent('customer cus-9');
+    expect(fact(resource, 'Name')).toHaveTextContent('Order 7');
+    expect(fact(resource, 'Inside')).toHaveTextContent('customer cus-9');
 
     // The JSON as highlighted code.
     const change = section('Change');
@@ -176,7 +182,7 @@ describe('EventDetailPage', () => {
     });
     renderRoute(`/events/${ID}`);
     await heading();
-    const network = 'Network and location';
+    const network = section('Network and location');
     expect(fact(network, 'Browser')).toHaveTextContent(/^Safari 18\.1$/);
     expect(fact(network, 'Operating system')).toHaveTextContent(/^iOS 18\.1$/);
     expect(fact(network, 'Device')).toHaveTextContent(/^Apple iPhone \(mobile\)$/);
@@ -189,7 +195,7 @@ describe('EventDetailPage', () => {
     });
     renderRoute(`/events/${ID}`);
     await heading();
-    expect(fact('Network and location', 'Coordinates')).toHaveTextContent(
+    expect(fact(section('Network and location'), 'Coordinates')).toHaveTextContent(
       `19.43261, -99.13321 (± 5 m, precise, from the device, with consent, ${formatDateTime(OCCURRED)})`,
     );
   });
@@ -198,7 +204,7 @@ describe('EventDetailPage', () => {
     answering({ ...full, location: null });
     renderRoute(`/events/${ID}`);
     await heading();
-    expect(fact('Network and location', 'Coordinates')).toHaveTextContent(
+    expect(fact(section('Network and location'), 'Coordinates')).toHaveTextContent(
       '≈ 40.48, -3.36 (± 20 km, from the IP address)',
     );
   });
@@ -220,13 +226,13 @@ describe('EventDetailPage', () => {
     // No description: the action's key is the title.
     expect(await heading()).toHaveTextContent('user.password_changed');
 
-    const audit = 'Audit and integrity';
+    const audit = section('Audit and integrity');
     expect(fact(audit, 'Risk')).toHaveTextContent('0 / 100');
-    expect(within(section(audit)).queryByText('Reason')).toBeNull();
-    expect(within(section(audit)).queryByText('Sequence')).toBeNull();
+    expect(within(audit).queryByText('Reason')).toBeNull();
+    expect(within(audit).queryByText('Sequence')).toBeNull();
     expect(fact(audit, 'Sealed')).toHaveTextContent('not yet (within a minute)');
     expect(fact(audit, 'Last verified')).toHaveTextContent('—');
-    expect(within(section(audit)).queryByText('Seal hash')).toBeNull();
+    expect(within(audit).queryByText('Seal hash')).toBeNull();
     expect(
       within(section('Actor'))
         .getAllByRole('term')
@@ -259,8 +265,8 @@ describe('EventDetailPage', () => {
     ).toBeInTheDocument();
     expect(within(network).queryByText('IP address')).toBeNull();
     // What is not personal stays, and the device's coordinates are kept apart.
-    expect(fact('Network and location', 'Browser')).toHaveTextContent('Safari');
-    expect(fact('Network and location', 'Coordinates')).toHaveTextContent(/^40.48, -3.36/);
+    expect(fact(network, 'Browser')).toHaveTextContent('Safari');
+    expect(fact(network, 'Coordinates')).toHaveTextContent(/^40.48, -3.36/);
   });
 
   it('shows a change without fields, partial places and quality, and a seal without a number', async () => {
@@ -283,10 +289,12 @@ describe('EventDetailPage', () => {
     // The personal values of the change, kept like the rest of the personal data.
     expect(personal).toHaveTextContent('Personal values (kept 90 days)');
     expect(personal?.nextElementSibling).toHaveTextContent('"email": "x"');
-    expect(fact('Network and location', 'Operating system')).toHaveTextContent(/^Android$/);
-    expect(fact('Network and location', 'Place')).toHaveTextContent(/^Bavaria$/);
+    expect(fact(section('Network and location'), 'Operating system')).toHaveTextContent(
+      /^Android$/,
+    );
+    expect(fact(section('Network and location'), 'Place')).toHaveTextContent(/^Bavaria$/);
     expect(screen.getByText('Flags: late')).toBeInTheDocument();
-    expect(fact('Audit and integrity', 'Sealed')).toHaveTextContent(/^yes, seal$/);
+    expect(fact(section('Audit and integrity'), 'Sealed')).toHaveTextContent(/^yes, seal$/);
   });
 
   it('shows a change made of an after only, and quality without flags', async () => {
@@ -319,10 +327,10 @@ describe('EventDetailPage', () => {
     renderRoute(`/events/${ID}`);
     await heading();
 
-    expect(fact('Actor', 'Id')).toHaveTextContent('not an id');
-    expect(within(fact('Actor', 'Id')).queryByRole('link')).toBeNull();
-    expect(fact('Resource', 'Resource')).toHaveTextContent('Order ord-7');
-    expect(within(fact('Resource', 'Resource')).queryByRole('link')).toBeNull();
+    expect(fact(section('Actor'), 'Id')).toHaveTextContent('not an id');
+    expect(within(fact(section('Actor'), 'Id')).queryByRole('link')).toBeNull();
+    expect(fact(section('Resource'), 'Resource')).toHaveTextContent('Order ord-7');
+    expect(within(fact(section('Resource'), 'Resource')).queryByRole('link')).toBeNull();
     const table = screen.getByRole('table', { name: 'Events with the same request id' });
     expect(within(table).queryAllByRole('link')).toEqual([]);
   });
@@ -487,7 +495,7 @@ describe('EventDetailPage, hostile values', () => {
       ['Resource', 'Inside', `${p} ${p}`],
     ];
     for (const [sectionName, label, text] of exact) {
-      expect(fact(sectionName, label).textContent, `${sectionName} / ${label}`).toBe(text);
+      expect(fact(section(sectionName), label).textContent, `${sectionName} / ${label}`).toBe(text);
     }
     expect(screen.getAllByText(p, { selector: '.badge' })).toHaveLength(2);
     expect(screen.getAllByText(`${p} · 1`, { selector: '.badge' })).toHaveLength(2);
@@ -524,8 +532,8 @@ describe('EventDetailPage, hostile values', () => {
     // The only links in the page are the app's own: no value of the event is one.
     const hrefs = [...main.querySelectorAll('a')].map((link) => link.getAttribute('href'));
     expect(hrefs.filter((href) => !href?.startsWith('/'))).toEqual([]);
-    expect(within(fact('Actor', 'Id')).queryByRole('link')).toBeNull();
-    expect(within(fact('Resource', 'Resource')).queryByRole('link')).toBeNull();
+    expect(within(fact(section('Actor'), 'Id')).queryByRole('link')).toBeNull();
+    expect(within(fact(section('Resource'), 'Resource')).queryByRole('link')).toBeNull();
     expect(within(table).queryAllByRole('link')).toEqual([]);
     expect(alert).not.toHaveBeenCalled();
   });
@@ -538,10 +546,12 @@ describe('EventDetailPage, hostile values', () => {
     });
     renderRoute(`/events/${ID}`);
     await heading();
-    expect(fact('Actor', 'Id').textContent).toBe('javascript:alert(1)');
-    expect(within(fact('Actor', 'Id')).queryByRole('link')).toBeNull();
-    expect(fact('Resource', 'Resource').textContent).toBe('order <script>alert(1)</script>');
-    expect(within(fact('Resource', 'Resource')).queryByRole('link')).toBeNull();
+    expect(fact(section('Actor'), 'Id').textContent).toBe('javascript:alert(1)');
+    expect(within(fact(section('Actor'), 'Id')).queryByRole('link')).toBeNull();
+    expect(fact(section('Resource'), 'Resource').textContent).toBe(
+      'order <script>alert(1)</script>',
+    );
+    expect(within(fact(section('Resource'), 'Resource')).queryByRole('link')).toBeNull();
     expect(document.querySelector('script')).toBeNull();
   });
 });

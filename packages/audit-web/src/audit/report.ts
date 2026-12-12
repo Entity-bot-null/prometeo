@@ -3,8 +3,8 @@ export const QUEUE_MAX = 20;
 
 // The part of the SPA connector in the initial bundle: a buffer the app's
 // code reports into (src/auth/return-path.ts, src/auth/session.ts) before
-// the reporter (reporter.ts, a lazy chunk) is loaded, and whether or not it
-// ever is: the API's capabilities decide (auditClientEvents).
+// the reporter (reporter.ts, a lazy chunk loaded after the first render)
+// takes it; the API's connector refuses the events (404) while it is off.
 
 /** One of the page's own events, as the app's code reports it. */
 export interface Reported {

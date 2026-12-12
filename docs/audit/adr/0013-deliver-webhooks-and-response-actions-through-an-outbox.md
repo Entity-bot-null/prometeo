@@ -4,6 +4,12 @@
 - **Date:** 2026-10-14
 - **Deciders:** Audit Hub maintainers
 
+> **Update (2026-12-01, connector 0.4.0):** the push module below is gone. In Prometeo the API
+> has its own devices and push outbox; "Was it you?" is queued there, as the push kind
+> `security_prompt`, in the transaction that stores the prompt, and the connector keeps no push
+> tokens (`audit_push_tokens` dropped; `AUDIT_HUB_PUSH` and `AUDIT_HUB_EXPO_ACCESS_TOKEN` removed).
+> See the connection guide's [Push notifications](../connection-guide.md#push-notifications).
+
 ## Context
 
 Audit Hub must tell an application about two things:

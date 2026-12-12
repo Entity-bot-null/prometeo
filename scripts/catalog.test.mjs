@@ -68,8 +68,9 @@ describe('keptOut', () => {
     assert.equal(keptOut('react', PLAIN), false);
   });
 
-  test('the OpenTelemetry packages everywhere, until both APIs share a major', () => {
-    assert.equal(keptOut('@opentelemetry/api', PLAIN), true);
+  test('the OpenTelemetry packages join it: both APIs share their versions', () => {
+    assert.equal(keptOut('@opentelemetry/api', PLAIN), false);
+    assert.equal(keptOut('@opentelemetry/sdk-trace', PLAIN), false);
   });
 });
 

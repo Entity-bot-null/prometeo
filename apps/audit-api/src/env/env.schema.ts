@@ -269,7 +269,7 @@ export const EnvSchema = z
     // Losing it makes every stored secret unusable (docs/audit/adr/0006).
     AUDIT_SECRETS_KEY: optional(signingSecret),
     // During a rotation only: the previous key, used to decrypt, never to
-    // encrypt (pnpm --filter api audit secrets:reencrypt moves every secret).
+    // encrypt (pnpm --filter audit-api audit secrets:reencrypt moves every secret).
     AUDIT_SECRETS_KEY_PREVIOUS: optional(signingSecret),
     // Signs the integrity seals and checkpoints of the audit log (HMAC-SHA256,
     // docs/audit/adr/0008). Never stored in the database: whoever can edit the

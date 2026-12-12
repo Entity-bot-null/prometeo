@@ -12,12 +12,12 @@ import {
   AUDIT_CLOCK,
   AUDIT_CONFIG,
   AUDIT_HANDLERS,
+  AUDIT_PUSH,
   AUDIT_STORE,
   PROMPT_TTL_MS,
 } from './audit.constants.js';
-import type { AuditHandlers, AuditStore, SecurityPrompt } from './audit.ports.js';
+import type { AuditHandlers, AuditPromptPush, AuditStore, SecurityPrompt } from './audit.ports.js';
 import { AuditService } from './audit.service.js';
-import { PushService } from './push.service.js';
 import {
   bodyDigest,
   parseSignatureHeader,
@@ -56,7 +56,7 @@ export class WebhooksService {
     @Inject(AUDIT_HANDLERS) private readonly handlers: AuditHandlers,
     @Inject(AUDIT_CLOCK) private readonly clock: () => number,
     private readonly audit: AuditService,
-    private readonly push: PushService,
+    @Inject(AUDIT_PUSH) private readonly push: AuditPromptPush | null,
   ) {}
 
   async receive(req: Request): Promise<WebhookStatus> {
@@ -97,10 +97,8 @@ export class WebhooksService {
             expiresAt: new Date(this.clock() + PROMPT_TTL_MS),
           });
           if (prompt !== null) {
-            // Pushed to the user's phones once it is stored (the push module).
-            after.push(async () => {
-              await this.push.notifyPrompt(prompt);
-            });
+            // Its push to the user's phones, queued with it (the project's push outbox).
+            if (this.push !== null) await this.push.enqueue(tx, prompt);
             if (this.handlers.onSecurityPrompt !== undefined) {
               const onPrompt = this.handlers.onSecurityPrompt;
               after.push(() => onPrompt(prompt));

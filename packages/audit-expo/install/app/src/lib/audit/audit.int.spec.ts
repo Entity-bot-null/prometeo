@@ -1,5 +1,4 @@
 import * as Network from 'expo-network';
-import * as Notifications from 'expo-notifications';
 import { AppState } from 'react-native';
 
 import { auditTransport, retryAfterOf } from '@/api/audit';
@@ -8,14 +7,7 @@ import { secureStorage, STORAGE_KEYS } from '@/lib/storage';
 import { bodyOf, failure, json, ok, stubFetch, type StubbedFetch } from '@/test/http';
 import { endTestSession, signInForTest } from '@/test/session';
 
-import {
-  audit,
-  auditTriggers,
-  pushTokenRegistrar,
-  recordRejectedLink,
-  registerPushToken,
-  signOut,
-} from './audit.wiring';
+import { audit, auditTriggers, recordRejectedLink, signOut } from './audit.wiring';
 import { DEVICE_ID_PATTERN } from './contract';
 
 // The connector's adapters in the app (src/api/audit.ts, src/lib/storage/auditQueue.ts,
@@ -32,10 +24,8 @@ const PROMPT = {
   createdAt: '2026-10-17T12:00:00.000Z',
   expiresAt: '2026-10-24T12:00:00.000Z',
 };
-const PHONE = 'ExponentPushToken[phone-1]';
 
 let fetchStub: StubbedFetch;
-let log: jest.SpyInstance;
 
 /** The events the API received, by action. */
 async function sentActions(): Promise<string[]> {
@@ -59,11 +49,9 @@ function accepting(request: Request) {
 
 beforeEach(() => {
   // The template's sign-out does not wait for the server's logout: it logs that it was not confirmed.
-  log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+  jest.spyOn(console, 'log').mockImplementation(() => undefined);
   fetchStub = stubFetch({
     'POST /api/audit/client-events': accepting,
-    'PUT /api/account/push-token': () => new Response(null, { status: 204 }),
-    'DELETE /api/account/push-token': () => new Response(null, { status: 204 }),
   });
 });
 
@@ -121,7 +109,7 @@ describe('the transport (src/api/audit.ts)', () => {
   it('keeps the events for later when the session it went with ended', async () => {
     await signInForTest(fetchStub);
     fetchStub.on('POST /api/audit/client-events', () => failure(401, 'Session revoked'));
-    fetchStub.on('POST /api/auth/refresh', () => failure(401, 'Session revoked'));
+    fetchStub.on('POST /api/mobile/auth/refresh', () => failure(401, 'Session revoked'));
     await expect(auditTransport.sendEvents(batch)).resolves.toEqual({ kind: 'later', status: 401 });
   });
 
@@ -136,7 +124,7 @@ describe('the transport (src/api/audit.ts)', () => {
     await endTestSession(fetchStub);
     await secureStorage.setItem(STORAGE_KEYS.refreshToken, 'refresh-1');
     useSessionStore.setState({ status: 'signedIn', endedBy: null });
-    fetchStub.on('POST /api/auth/refresh', () => failure(500, 'Database down'));
+    fetchStub.on('POST /api/mobile/auth/refresh', () => failure(500, 'Database down'));
     await expect(auditTransport.sendEvents(batch)).resolves.toEqual({
       kind: 'later',
       status: 500,
@@ -174,26 +162,6 @@ describe('the transport (src/api/audit.ts)', () => {
     expect(await bodyOf(answer!)).toEqual({ answer: 'not_me' });
   });
 
-  it("registers the phone's push token, unless the API has no push module", async () => {
-    await signInForTest(fetchStub);
-    await expect(auditTransport.registerPushToken(PHONE, 'ios')).resolves.toBe(true);
-    await expect(auditTransport.unregisterPushToken(PHONE)).resolves.toBeUndefined();
-
-    fetchStub.on('PUT /api/account/push-token', () => failure(404, 'Not found'));
-    fetchStub.on('DELETE /api/account/push-token', () => failure(404, 'Not found'));
-    await expect(auditTransport.registerPushToken(PHONE, 'ios')).resolves.toBe(false);
-    await expect(auditTransport.unregisterPushToken(PHONE)).resolves.toBeUndefined();
-
-    fetchStub.on('PUT /api/account/push-token', () => failure(503, 'Unavailable'));
-    fetchStub.on('DELETE /api/account/push-token', () => failure(503, 'Unavailable'));
-    await expect(auditTransport.registerPushToken(PHONE, 'ios')).rejects.toMatchObject({
-      kind: 'server',
-    });
-    await expect(auditTransport.unregisterPushToken(PHONE)).rejects.toMatchObject({
-      kind: 'server',
-    });
-  });
-
   it('reads Retry-After in seconds or as a date', () => {
     const at = Date.UTC(2026, 9, 17, 12, 0, 0);
     const with_ = (value: string) => new Response(null, { headers: { 'Retry-After': value } });
@@ -222,61 +190,32 @@ describe('the wiring (audit.wiring.ts)', () => {
     expect(await audit.deviceId()).toBe(first?.headers.get('X-Device-Id'));
   });
 
-  it("at sign-out, sends the queue and forgets the phone's push token, then signs out", async () => {
-    jest.mocked(Notifications.getPermissionsAsync).mockResolvedValueOnce({
-      granted: true,
-      canAskAgain: true,
-      status: 'granted',
-    } as never);
-    jest.mocked(Notifications.getDevicePushTokenAsync).mockResolvedValueOnce({
-      type: 'ios',
-      data: 'device-token',
-    });
+  it('at sign-out, sends the queue, then signs out', async () => {
     await signInForTest(fetchStub);
     await audit.bindUser('user-member');
-    await audit.registerPushToken({ kind: 'expo', value: PHONE, platform: 'ios' });
-    await registerPushToken(); // a device token (no EAS project): not one the API takes
 
     await signOut();
-    expect(useSessionStore.getState()).toEqual({ status: 'signedOut', endedBy: 'user' });
-    const forgotten = fetchStub.requests.find((request) => request.method === 'DELETE');
-    expect(await bodyOf(forgotten!)).toEqual({ token: PHONE });
+    expect(useSessionStore.getState()).toEqual({
+      status: 'signedOut',
+      endedBy: 'user',
+      user: null,
+    });
     expect(await sentActions()).toEqual(['client.session.started']);
   });
 
-  it("hands the app's push tokens to the API, and logs what it could not send", async () => {
+  it('logs a batch the API refused, and drops it', async () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     await signInForTest(fetchStub);
     await audit.bindUser('user-member');
-    await pushTokenRegistrar.register({ kind: 'expo', value: PHONE, platform: 'android' });
-    await pushTokenRegistrar.register({ kind: 'device', value: 'fcm-token', platform: 'android' });
-    const registered = fetchStub.requests.find((request) => request.method === 'PUT');
-    expect(await bodyOf(registered!)).toEqual({ token: PHONE, platform: 'android' });
-
     fetchStub.on('POST /api/audit/client-events', () => failure(404, 'Not found'));
     recordRejectedLink();
     await new Promise((resolve) => setTimeout(resolve, 10));
     await audit.flush();
     if (__DEV__) {
-      expect(log).toHaveBeenCalledWith(
-        '[app] Push token not registered: the API takes Expo push tokens only',
-        '',
-      );
       expect(warn).toHaveBeenCalledWith(
         '[app] The API refused a batch of audit events: dropped',
         expect.objectContaining({ status: 404 }),
       );
-    }
-  });
-
-  it('never fails a sign-in for a push token it could not read, and says so', async () => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-    jest.mocked(Notifications.getPermissionsAsync).mockRejectedValueOnce(new Error('unavailable'));
-    await expect(registerPushToken()).resolves.toBeUndefined();
-    if (__DEV__) {
-      expect(warn).toHaveBeenCalledWith('[app] Push token not registered', {
-        error: 'Error: unavailable',
-      });
     }
   });
 

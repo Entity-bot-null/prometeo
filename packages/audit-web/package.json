@@ -1,8 +1,8 @@
 {
   "name": "@prometeo/audit-web",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "private": true,
-  "description": "Audit Hub connector for the web app of a project created from Prometeo (apps/web) or the former project-template-web: the page's own events (a CSP violation, a refused return path, an expired session), queued in memory per user and sent through the app's API from a lazy chunk. Installed as source (docs/audit/adr/0009).",
+  "description": "Audit Hub connector for the web app of a project created from Prometeo (its web app) or the former project-template-web: the page's own events (a CSP violation, a refused return path, an expired session), queued in memory per user and sent through the app's API from a lazy chunk. Installed as source (docs/audit/adr/0009).",
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",

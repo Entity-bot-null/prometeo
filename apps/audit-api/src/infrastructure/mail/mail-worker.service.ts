@@ -271,7 +271,7 @@ export class MailWorker implements OnApplicationBootstrap, OnModuleDestroy {
     recordMailDelivery(claimed.kind, 'failed', seconds);
     await this.store.markFailed(claimed, category);
     this.logger.error(
-      `Gave up on ${label}: ${category}. Inspect and retry: pnpm --filter api mail status`,
+      `Gave up on ${label}: ${category}. Inspect and retry: pnpm --filter audit-api mail status`,
     );
   }
 

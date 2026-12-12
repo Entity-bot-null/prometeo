@@ -13,7 +13,12 @@
  *   apps: string[],
  *   scripts: string[],
  * }} Target
- * @typedef {{ paths: string[], targets: TargetName[], all?: boolean }} Ownership
+ * @typedef {{
+ *   paths: string[],
+ *   targets: TargetName[],
+ *   all?: boolean,
+ *   keep?: (kept: ReadonlySet<TargetName>) => boolean,
+ * }} Ownership
  */
 
 /** @type {Readonly<Record<TargetName, Target>>} */
@@ -56,7 +61,7 @@ export const TARGETS = Object.freeze({
     description: 'Audit Hub: its API, its admin panel, the event contract and the connectors',
     requires: [],
     apps: ['audit-api', 'audit-panel'],
-    scripts: ['connector', 'dev:demo', 'dev:totp'],
+    scripts: ['connector', 'connector:check', 'dev:demo', 'dev:totp'],
   },
   site: {
     // A person's or a studio's portfolio: its own project, unrelated to the
@@ -72,9 +77,21 @@ export const TARGETS = Object.freeze({
 export const TARGET_NAMES = /** @type {TargetName[]} */ (Object.keys(TARGETS));
 
 /**
+ * Kept with Audit Hub for one client of the product: an Audit Hub on its own
+ * keeps it for the products it connects to (its connectors are vendored into
+ * other repositories); embedded in a product, only when the product has that
+ * client.
+ * @param {TargetName} client
+ * @returns {(kept: ReadonlySet<TargetName>) => boolean}
+ */
+const forClient = (client) => (kept) => kept.has('audit') && (kept.has(client) || !kept.has('api'));
+
+/**
  * Who owns each path outside the apps' own folders. A path goes when every
  * target listed is dropped, or, with `all: true`, when any of them is (a test
- * of how two targets work together, for example). A `*` in a path's last segment matches any run of
+ * of how two targets work together, for example); with `keep`, also when
+ * that refuses the targets kept (a part of a target that only some of the
+ * sets keeping it need). A `*` in a path's last segment matches any run of
  * characters in that folder's entry names.
  * @type {readonly Ownership[]}
  */
@@ -186,8 +203,6 @@ export const OWNERSHIP = Object.freeze([
     paths: [
       'packages/audit-contract',
       'packages/audit-nestjs',
-      'packages/audit-web',
-      'packages/audit-expo',
       'openapi/audit-api.json',
       'e2e/audit',
       'docs/audit',
@@ -207,6 +222,9 @@ export const OWNERSHIP = Object.freeze([
       'scripts/client-hints.test.mjs',
     ],
   },
+  // The connectors of the product's clients (docs/audit/connection-guide.md).
+  { targets: ['audit'], paths: ['packages/audit-web'], keep: forClient('web') },
+  { targets: ['audit'], paths: ['packages/audit-expo'], keep: forClient('mobile') },
   // The portfolio site: its publication on GitHub Pages, its suite, its doc.
   {
     targets: ['site'],
@@ -364,7 +382,8 @@ export function isTargetName(name) {
 
 /**
  * Every path owned by a target set's dropped part: the apps of the dropped
- * targets and the ownership entries none of the kept targets shares.
+ * targets and the ownership entries none of the kept targets shares, or
+ * whose `keep` refuses the set.
  * @param {ReadonlySet<TargetName>} kept
  * @returns {string[]}
  */
@@ -376,10 +395,10 @@ export function droppedPaths(kept) {
     for (const app of TARGETS[name].apps) paths.push(`apps/${app}`);
   }
   for (const entry of OWNERSHIP) {
-    const keep = entry.all
+    const owned = entry.all
       ? entry.targets.every((name) => kept.has(name))
       : entry.targets.some((name) => kept.has(name));
-    if (!keep) paths.push(...entry.paths);
+    if (!owned || (entry.keep !== undefined && !entry.keep(kept))) paths.push(...entry.paths);
   }
   if (TARGET_NAMES.some((name) => !kept.has(name))) paths.push(...TEMPLATE_ONLY.paths);
   return paths;

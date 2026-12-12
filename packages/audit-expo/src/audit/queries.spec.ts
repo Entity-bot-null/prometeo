@@ -29,7 +29,14 @@ const ITEM = {
 
 function setup() {
   const transport = new FakeTransport();
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  // No garbage-collection timers (gcTime Infinity, mutations too): their
+  // 5-minute default would keep Jest from exiting once the app runs this spec.
+  const client = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, gcTime: Infinity },
+      mutations: { retry: false, gcTime: Infinity },
+    },
+  });
   return { transport, client };
 }
 

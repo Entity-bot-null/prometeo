@@ -2,15 +2,13 @@ import { randomUUID } from 'node:crypto';
 import type { AuditConfig } from './audit-env.js';
 import type {
   AuditLock,
-  AuditPushSender,
+  AuditPromptPush,
   AuditStore,
   AuditTransport,
   HubRequest,
   HubResponse,
   NewSecurityPrompt,
   PromptAnswer,
-  PushMessage,
-  PushPlatform,
   QueuedEvent,
   QueueStats,
   SecurityPrompt,
@@ -68,13 +66,6 @@ export const TEST_CONFIG: AuditConfig = {
   responseActions: ['revoke_sessions'],
   queueAlert: 100,
   appVersion: '1.2.3',
-  push: null,
-};
-
-/** TEST_CONFIG with the push module on. */
-export const TEST_PUSH_CONFIG: AuditConfig = {
-  ...TEST_CONFIG,
-  push: { provider: 'expo', accessToken: undefined },
 };
 
 interface Row {
@@ -272,45 +263,17 @@ export class MemoryStore implements AuditStore {
     await Promise.resolve();
     return 0;
   }
-
-  /** Push tokens: token → its user and platform. */
-  pushTokens = new Map<string, { userId: string; platform: PushPlatform }>();
-
-  async savePushToken(userId: string, token: string, platform: PushPlatform): Promise<void> {
-    await Promise.resolve();
-    this.pushTokens.set(token, { userId, platform });
-  }
-
-  async deletePushToken(userId: string, token: string): Promise<boolean> {
-    await Promise.resolve();
-    if (this.pushTokens.get(token)?.userId !== userId) return false;
-    return this.pushTokens.delete(token);
-  }
-
-  async pushTokensOf(userId: string): Promise<string[]> {
-    await Promise.resolve();
-    return [...this.pushTokens].filter(([, owner]) => owner.userId === userId).map(([t]) => t);
-  }
-
-  async forgetPushTokens(tokens: readonly string[]): Promise<number> {
-    await Promise.resolve();
-    return tokens.filter((token) => this.pushTokens.delete(token)).length;
-  }
 }
 
-/** Expo's push service as a function of the push; every push kept. */
-export class FakePushSender implements AuditPushSender {
-  readonly sent: { tokens: string[]; message: PushMessage }[] = [];
-  constructor(
-    public respond: (tokens: readonly string[]) => { unregistered: string[] } = () => ({
-      unregistered: [],
-    }),
-  ) {}
+/** The project's push outbox, for prompts: what was queued, and with which transaction. */
+export class FakePromptPush implements AuditPromptPush {
+  readonly queued: { tx: unknown; userId: string; promptId: string }[] = [];
+  constructor(public devices = 1) {}
 
-  async send(tokens: readonly string[], message: PushMessage): Promise<{ unregistered: string[] }> {
+  async enqueue(tx: unknown, prompt: SecurityPrompt): Promise<number> {
     await Promise.resolve();
-    this.sent.push({ tokens: [...tokens], message });
-    return this.respond(tokens);
+    this.queued.push({ tx, userId: prompt.userId, promptId: prompt.id });
+    return this.devices;
   }
 }
 

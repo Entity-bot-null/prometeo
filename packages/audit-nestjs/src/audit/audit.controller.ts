@@ -1,17 +1,15 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
   HttpCode,
   Param,
   ParseUUIDPipe,
   Post,
-  Put,
   Query,
   Req,
 } from '@nestjs/common';
-import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import type { z } from 'zod';
 import { ActivityService } from './activity.service.js';
@@ -25,8 +23,6 @@ import {
   ActivityQuerySchema,
   AnsweredSecurityPromptSchema,
   ClientEventBatchResultSchema,
-  PushTokenDeleteSchema,
-  PushTokenSchema,
   SecurityPromptAnswerSchema,
   SecurityPromptListSchema,
   WebhookReplySchema,
@@ -41,7 +37,6 @@ import {
   ZodBody,
   ZodQuery,
 } from './host.js';
-import { type PushTokenBody, type PushTokenDeleteBody, PushService } from './push.service.js';
 import { SecurityPromptsService } from './security-prompts.service.js';
 import { WebhooksService } from './webhooks.service.js';
 
@@ -102,7 +97,6 @@ export class AccountSecurityController {
   constructor(
     private readonly activity: ActivityService,
     private readonly prompts: SecurityPromptsService,
-    private readonly push: PushService,
   ) {}
 
   @Get('activity')
@@ -140,34 +134,5 @@ export class AccountSecurityController {
     @Body() body: z.infer<typeof SecurityPromptAnswerSchema>,
   ) {
     return this.prompts.answer(user.id, id, body.answer);
-  }
-
-  @Put('push-token')
-  @HttpCode(204)
-  @RouteRateLimit({ limit: 10, ttlSec: 60 })
-  @ApiOperation({
-    summary: 'This phone\'s push token, for "Was it you?" (after each sign-in)',
-    description:
-      'The push module (AUDIT_HUB_PUSH=expo); 404 when it is off. A token belongs to one account: the last one signed in on the phone takes it.',
-  })
-  @ZodBody(PushTokenSchema)
-  @ApiResponse({ status: 204, description: 'Registered' })
-  @ApiErrors(400, 401, 404, 429)
-  async registerPushToken(@CurrentUser() user: RequestUser, @Body() body: PushTokenBody) {
-    await this.push.register(user, body);
-  }
-
-  @Delete('push-token')
-  @HttpCode(204)
-  @RouteRateLimit({ limit: 10, ttlSec: 60 })
-  @ApiOperation({
-    summary: "Forget this phone's push token (at sign-out)",
-    description: 'Idempotent; 404 when the push module is off.',
-  })
-  @ZodBody(PushTokenDeleteSchema)
-  @ApiResponse({ status: 204, description: 'Forgotten' })
-  @ApiErrors(400, 401, 404, 429)
-  async forgetPushToken(@CurrentUser() user: RequestUser, @Body() body: PushTokenDeleteBody) {
-    await this.push.unregister(user, body);
   }
 }

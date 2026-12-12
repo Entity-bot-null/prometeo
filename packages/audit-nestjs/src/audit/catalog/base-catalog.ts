@@ -1,7 +1,7 @@
 import { type ActionSpec, type FieldSpec, RESPONSE_ACTIONS } from '../contract/index.js';
 
 // Every identity flow of the API a connected project is built on (Prometeo's
-// apps/api, formerly project-template-web's), as Audit Hub's base catalog
+// product API, formerly project-template-web's), as Audit Hub's base catalog
 // (docs/audit/design/contract.md#base-catalog): where each is recorded is
 // in the connection guide. Tags drive Audit Hub's detection rules; the
 // user-visible ones appear in "My account's security".

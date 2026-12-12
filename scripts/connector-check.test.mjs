@@ -10,7 +10,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { copyRepository, kindsToCheck, sdkRange, withZod } from './connector-check.mjs';
+import { copyRepository, kindsToCheck } from './connector-check.mjs';
+import { KINDS, PRODUCT } from './connector.mjs';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const TMP = mkdtempSync(join(tmpdir(), 'connector-check-test-'));
@@ -30,12 +31,21 @@ function write(dir, path, content) {
 }
 
 describe('kindsToCheck', () => {
-  test('every kind whose app the repository has, or those asked for', () => {
+  test('every kind whose app and connector the repository has, or those asked for', () => {
     const root = join(TMP, 'kinds');
-    write(root, 'apps/api/package.json', '{}');
-    write(root, 'apps/mobile/package.json', '{}');
+    for (const kind of Object.values(KINDS)) write(root, `${kind.packageDir}/package.json`, '{}');
+    write(root, `${PRODUCT.api}/package.json`, '{}');
+    write(root, `${PRODUCT.mobile}/package.json`, '{}');
     assert.deepEqual(kindsToCheck(root, undefined), ['api', 'expo']);
     assert.deepEqual(kindsToCheck(root, 'expo, spa'), ['expo']);
+  });
+
+  test("an app whose connector this Audit Hub left out (a product's other client) is not checked", () => {
+    const root = join(TMP, 'embedded');
+    write(root, `${KINDS.api?.packageDir ?? ''}/package.json`, '{}');
+    write(root, `${PRODUCT.api}/package.json`, '{}');
+    write(root, `${PRODUCT.mobile}/package.json`, '{}');
+    assert.deepEqual(kindsToCheck(root, undefined), ['api']);
   });
 
   test('an unknown kind is refused', () => {
@@ -69,34 +79,5 @@ describe('copyRepository', () => {
     for (const path of ['gone.txt', 'node_modules', '.env']) {
       assert.equal(existsSync(join(to, path)), false, path);
     }
-  });
-});
-
-describe('withZod', () => {
-  const contract = JSON.stringify({ dependencies: { zod: '^4.6.7' } });
-
-  test('adds the range the contract declares, the development dependencies kept in order', () => {
-    const web = JSON.stringify({
-      name: 'web',
-      devDependencies: { vite: '^8', '@types/node': '^24' },
-    });
-    const next = JSON.parse(withZod(web, contract) ?? '{}');
-    assert.deepEqual(Object.entries(next.devDependencies), [
-      ['@types/node', '^24'],
-      ['vite', '^8'],
-      ['zod', '^4.6.7'],
-    ]);
-  });
-
-  test('nothing when the app has zod already', () => {
-    assert.equal(withZod(JSON.stringify({ dependencies: { zod: '^4' } }), contract), undefined);
-    assert.equal(withZod(JSON.stringify({ devDependencies: { zod: '^4' } }), contract), undefined);
-  });
-});
-
-describe('sdkRange', () => {
-  test("an Expo module's range from the app's SDK", () => {
-    assert.equal(sdkRange(JSON.stringify({ dependencies: { expo: '~58.0.23' } })), '~58.0.0');
-    assert.throws(() => sdkRange(JSON.stringify({ dependencies: {} })), /declares no expo version/);
   });
 });

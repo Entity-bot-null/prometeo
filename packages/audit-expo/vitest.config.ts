@@ -1,10 +1,11 @@
 import { defineConfig } from 'vitest/config';
 
-// The connector is copied into Expo apps created from Prometeo (apps/mobile)
-// or the former app template (docs/audit/adr/0009) and its specs run there under Jest: they use only the
-// globals both runners have (describe, it, expect, beforeEach, afterEach)
-// and injected fakes, never vi.* or jest.*. The app template's thresholds
-// apply, raised to the contract's.
+// The connector is copied into the Expo app of a project created from
+// Prometeo, or from the former app template (docs/audit/adr/0009), and its
+// specs run there under Jest: they use only the globals both runners have
+// (describe, it, expect, beforeEach, afterEach) and injected fakes, never
+// vi.* or jest.*. The app template's thresholds apply, raised to the
+// contract's.
 export default defineConfig({
   test: {
     globals: true,

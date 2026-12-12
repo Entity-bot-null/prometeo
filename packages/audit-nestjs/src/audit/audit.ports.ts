@@ -54,19 +54,9 @@ export interface NewSecurityPrompt {
   expiresAt: Date;
 }
 
-export type PushPlatform = 'ios' | 'android';
-
-/** What a push says: a title, a line, and the screen it opens (never an action). */
-export interface PushMessage {
-  title: string;
-  body: string;
-  /** An internal path of the app, e.g. /security/prompts/<id>. */
-  url: string;
-}
-
 /**
  * The connector's tables (audit_outbox, audit_outbox_state,
- * audit_webhook_receipts, audit_security_prompts, audit_push_tokens).
+ * audit_webhook_receipts, audit_security_prompts).
  */
 export interface AuditStore {
   /** Runs `work` in a transaction of its own. */
@@ -107,22 +97,18 @@ export interface AuditStore {
   ): Promise<SecurityPrompt | null>;
   /** Answered or expired prompts older than `before`. */
   forgetPrompts(before: Date): Promise<number>;
-  /**
-   * A phone of the user's, for pushes. A token belongs to one account: the
-   * last one signed in on that phone takes it.
-   */
-  savePushToken(userId: string, token: string, platform: PushPlatform): Promise<void>;
-  /** The user's token gone (signed out on that phone); false when it was not theirs. */
-  deletePushToken(userId: string, token: string): Promise<boolean>;
-  pushTokensOf(userId: string): Promise<string[]>;
-  /** Tokens the push service no longer knows. */
-  forgetPushTokens(tokens: readonly string[]): Promise<number>;
 }
 
-/** Push notifications: Expo's push service, through the project's HTTP client. */
-export interface AuditPushSender {
-  /** Sends `message` to each token; answers the tokens no longer registered, to forget. */
-  send(tokens: readonly string[], message: PushMessage): Promise<{ unregistered: string[] }>;
+/**
+ * "Was it you?" pushed to the user's phones through the project's own
+ * devices and push outbox (docs/audit/adr/0013): queued in the transaction
+ * that stores the prompt, so the push exists if and only if the prompt does.
+ * The project's push template says what it shows and opens the prompt's
+ * screen (securityPromptPath).
+ */
+export interface AuditPromptPush {
+  /** Queues the prompt's push for every device of its user; answers how many. */
+  enqueue(tx: AuditTx, prompt: SecurityPrompt): Promise<number>;
 }
 
 /** Audit Hub's answer: no answer at all is an AuditTransportError. */
@@ -172,10 +158,8 @@ export interface AuditHandlers {
   >;
   /** A user answered "it was not me": e.g. end their sessions, in the answer's transaction. */
   onNotMe?: (tx: AuditTx, userId: string) => Promise<void>;
-  /** A new "Was it you?" prompt, after it is stored (and pushed, with the push module). */
+  /** A new "Was it you?" prompt, after it is stored (and its push queued). */
   onSecurityPrompt?: (prompt: SecurityPrompt) => Promise<void>;
-  /** The push of a prompt, in the project's words: English by default. */
-  promptPush?: (prompt: SecurityPrompt) => Omit<PushMessage, 'url'>;
   /** An alert Audit Hub raised about this application. */
   onAlert?: (alert: z.infer<typeof AlertCreatedDataSchema>) => Promise<void>;
 }

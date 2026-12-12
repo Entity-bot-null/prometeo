@@ -1,7 +1,7 @@
 import { renderMail } from './layout.js';
 import type { MailTemplate } from './registry.js';
 
-// The operator's delivery check (pnpm --filter api mail test --to <address>):
+// The operator's delivery check (pnpm --filter audit-api mail test --to <address>):
 // proves the SMTP settings, the sender and the worker together. Sent on an
 // operator's request only, so it is not held back by the per-address limits.
 export const testTemplate: MailTemplate = {

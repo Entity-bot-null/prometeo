@@ -22,6 +22,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { stripMarkers } from '../tooling/prometeo/markers.mjs';
+import { TARGET_NAMES } from '../tooling/prometeo/targets.mjs';
 import {
   add,
   adaptersOf,
@@ -32,6 +34,7 @@ import {
   EXPO_CONTRACT_FILES,
   extrasOf,
   forBundler,
+  forMigrationRules,
   HUB_ONLY_CONTRACT_FILES,
   KINDS,
   MANIFEST,
@@ -39,6 +42,7 @@ import {
   nextSteps,
   payloadOf,
   PRISTINE_DIR,
+  PRODUCT,
   readManifest,
   resolveTarget,
   SPA_CONTRACT_FILES,
@@ -47,6 +51,10 @@ import {
   walk,
   wireApi,
   wireProject,
+  wireMobile,
+  wireWeb,
+  WEB_WIRING_MARK,
+  MOBILE_WIRING_MARK,
   withBackRelations,
   withoutConnector,
   writeMigration,
@@ -61,13 +69,12 @@ after(() => {
 });
 
 const API = /** @type {import('./connector.mjs').Kind} */ (KINDS.api);
-const CORE = 'apps/api/src/audit';
-const SCHEMA = 'apps/api/prisma/schema.prisma';
+const CORE = `${PRODUCT.api}/src/audit`;
+const SCHEMA = `${PRODUCT.api}/prisma/schema.prisma`;
 const PACKAGE = 'packages/audit-nestjs';
 const BEGIN = '// audit-connector:begin';
 const END = '// audit-connector:end';
-const BACK_RELATION =
-  '  auditSecurityPrompts AuditSecurityPrompt[] // audit-connector\n  auditPushTokens AuditPushToken[] // audit-connector';
+const BACK_RELATION = '  auditSecurityPrompts AuditSecurityPrompt[] // audit-connector';
 const NOW = new Date('2026-10-15T12:34:56.789Z');
 
 /** A project's schema: a model named like User before it, a relation to it after. */
@@ -168,7 +175,7 @@ function hub(version = '1.0.0') {
   for (const path of [
     `${PACKAGE}/package.json`,
     `${PACKAGE}/src/audit`,
-    `${PACKAGE}/install/api`,
+    `${PACKAGE}/install`,
     'packages/audit-contract/src',
   ]) {
     cpSync(join(REPO, path), join(dir, path), { recursive: true });
@@ -202,7 +209,7 @@ function installed() {
  * @param {string} dir
  */
 function installPrisma(dir) {
-  const bin = 'apps/api/node_modules/.bin/prisma';
+  const bin = `${PRODUCT.api}/node_modules/.bin/prisma`;
   write(
     dir,
     bin,
@@ -287,9 +294,41 @@ describe('payloadOf and adaptersOf', () => {
     }
     for (const double of API.doubles) assert.ok(adapters.has(`${CORE}/${double}`), double);
   });
+
+  test("an API without the product's push outbox: the adapter that turns the prompts' push off", () => {
+    const [part] = API.optional ?? [];
+    assert.ok(part !== undefined);
+    const withPush = project();
+    write(withPush, part.needs, "// the product API's push templates\n");
+    assert.deepEqual(adaptersOf(API, REPO, withPush), adapters);
+
+    const without = adaptersOf(API, REPO, project());
+    const otherwise = join(REPO, PACKAGE, part.otherwise, 'src/audit');
+    assert.deepEqual(
+      [...without.keys()].sort(),
+      [...adapters.keys()]
+        .filter((file) => !part.adapters.includes(file))
+        .concat(walk(otherwise).map((file) => `${CORE}/${file}`))
+        .sort(),
+    );
+    assert.equal(
+      without.get(`${CORE}/audit.push.ts`),
+      readFileSync(join(otherwise, 'audit.push.ts'), 'utf8'),
+    );
+    assert.equal(without.has(`${CORE}/audit.push.spec.ts`), false);
+  });
 });
 
-describe('the Expo kind', () => {
+/**
+ * Skips what needs a connector this Audit Hub left out: embedded in a
+ * product, it keeps the connectors of the product's own apps only.
+ * @param {string} kind
+ */
+const without = (kind) =>
+  !existsSync(join(REPO, KINDS[kind]?.packageDir ?? '', 'package.json')) &&
+  `this Audit Hub has no ${kind} connector`;
+
+describe('the Expo kind', { skip: without('expo') }, () => {
   const EXPO = /** @type {import('./connector.mjs').Kind} */ (KINDS.expo);
   const APP_CORE = 'src/lib/audit';
   const CONTRACT = 'src/lib/audit/contract';
@@ -393,7 +432,7 @@ describe('the Expo kind', () => {
   });
 });
 
-describe('the SPA kind', () => {
+describe('the SPA kind', { skip: without('spa') }, () => {
   const SPA = /** @type {import('./connector.mjs').Kind} */ (KINDS.spa);
   const CONTRACT = 'src/audit/contract';
   const payload = payloadOf(SPA);
@@ -463,7 +502,7 @@ describe('the SPA kind', () => {
     for (const [file, content] of payload) assert.equal(read(target, file), content, file);
     const steps = nextSteps(result);
     assert.match(steps, /^Installed @prometeo\/audit-web /);
-    assert.match(steps, /auditClientEvents/);
+    assert.match(steps, /import\("\.\/audit\/audit\.wiring"\) and startAudit\(\)/);
     assert.match(steps, /connection-guide\.md#the-web-app/);
   });
 });
@@ -472,22 +511,25 @@ describe('resolveTarget', () => {
   /** A project created from Prometeo: its API, its web app and its Expo app. */
   function prometeo() {
     const dir = project();
-    write(dir, 'apps/web/package.json', '{ "name": "web" }\n');
-    write(dir, 'apps/mobile/package.json', '{ "name": "mobile" }\n');
+    write(dir, `${PRODUCT.web}/package.json`, '{ "name": "web" }\n');
+    write(dir, `${PRODUCT.mobile}/package.json`, '{ "name": "mobile" }\n');
     return dir;
   }
 
   test("a project created from Prometeo: the API's connector at its root, the others in their app", () => {
     const root = prometeo();
     assert.equal(resolveTarget(root, 'api'), root);
-    assert.equal(resolveTarget(root, 'spa'), join(root, 'apps/web'));
-    assert.equal(resolveTarget(root, 'expo'), join(root, 'apps/mobile'));
+    assert.equal(resolveTarget(root, 'spa'), join(root, `${PRODUCT.web}`));
+    assert.equal(resolveTarget(root, 'expo'), join(root, `${PRODUCT.mobile}`));
   });
 
   test('an app named directly, or an Expo app at the root of its project, is itself', () => {
     const root = prometeo();
-    assert.equal(resolveTarget(join(root, 'apps/web'), 'spa'), join(root, 'apps/web'));
-    assert.equal(resolveTarget(join(root, 'apps/mobile'), 'expo'), join(root, 'apps/mobile'));
+    assert.equal(resolveTarget(join(root, `${PRODUCT.web}`), 'spa'), join(root, `${PRODUCT.web}`));
+    assert.equal(
+      resolveTarget(join(root, `${PRODUCT.mobile}`), 'expo'),
+      join(root, `${PRODUCT.mobile}`),
+    );
     const app = join(TMP, `app-${String((counter += 1))}`);
     write(app, 'package.json', '{ "name": "app" }\n');
     assert.equal(resolveTarget(app, 'expo'), app);
@@ -501,6 +543,16 @@ describe('resolveTarget', () => {
 });
 
 describe('withBackRelations and withoutConnector', () => {
+  test("adds the connector's push kind to the project's PushKind, marked, and takes it back", () => {
+    const schema = `${PROJECT_SCHEMA}\nenum PushKind {\n  password_changed\n}\n`;
+    const added = withBackRelations(schema);
+    assert.match(
+      added,
+      /^enum PushKind \{\n {2}password_changed\n {2}security_prompt \/\/ audit-connector\n\}$/m,
+    );
+    assert.equal(withoutConnector(added), schema);
+  });
+
   test("adds the marked back-relation as model User's last field, and nowhere else", () => {
     const schema = withBackRelations(PROJECT_SCHEMA);
     assert.equal(
@@ -547,8 +599,11 @@ describe('add', () => {
       assert.equal(read(target, file), content, file);
       assert.equal(read(target, pristine(file)), content, pristine(file));
     }
-    const adapters = adaptersOf(API, source);
+    const adapters = adaptersOf(API, source, target);
     for (const [file, content] of adapters) assert.equal(read(target, file), content, file);
+    // Its API has no push outbox: "Was it you?" goes without a push.
+    assert.match(read(target, `${CORE}/audit.push.ts`), /useValue: null/);
+    assert.equal(existsSync(join(target, `${CORE}/audit.push.spec.ts`)), false);
 
     const contract = read(source, 'packages/audit-contract/src/version.ts');
     assert.deepEqual(manifestOf(target), {
@@ -623,13 +678,13 @@ describe('add', () => {
     const result = add(target, 'api', { hub: source, now: NOW });
     const path = join(
       target,
-      'apps/api/prisma/migrations/20261015123456_add_audit_connector/migration.sql',
+      `${PRODUCT.api}/prisma/migrations/20261015123456_add_audit_connector/migration.sql`,
     );
     assert.equal(result.migration, path);
     assert.equal(readFileSync(path, 'utf8'), expectedMigration(source));
     // Prisma compared the schema before add with the schema after it.
-    assert.equal(read(target, 'apps/api/prisma-before.prisma'), PROJECT_SCHEMA);
-    const args = read(target, 'apps/api/prisma-args.txt').trimEnd().split('\n');
+    assert.equal(read(target, `${PRODUCT.api}/prisma-before.prisma`), PROJECT_SCHEMA);
+    const args = read(target, `${PRODUCT.api}/prisma-args.txt`).trimEnd().split('\n');
     assert.deepEqual(
       [...args.slice(0, 3), ...args.slice(4)],
       ['migrate', 'diff', '--from-schema', '--to-schema', join(target, SCHEMA), '--script'],
@@ -648,10 +703,16 @@ describe('migration and writeMigration', () => {
     const path = migration(target, source, NOW);
     assert.equal(
       path,
-      join(target, 'apps/api/prisma/migrations/20261015123456_add_audit_connector/migration.sql'),
+      join(
+        target,
+        `${PRODUCT.api}/prisma/migrations/20261015123456_add_audit_connector/migration.sql`,
+      ),
     );
     assert.equal(readFileSync(path, 'utf8'), expectedMigration(source));
-    assert.equal(read(target, 'apps/api/prisma-before.prisma').trimEnd(), PROJECT_SCHEMA.trimEnd());
+    assert.equal(
+      read(target, `${PRODUCT.api}/prisma-before.prisma`).trimEnd(),
+      PROJECT_SCHEMA.trimEnd(),
+    );
   });
 
   test("nothing without the project's dependencies", () => {
@@ -661,7 +722,7 @@ describe('migration and writeMigration', () => {
       () => migration(target, source, NOW),
       /Install the project's dependencies first \(pnpm install\)/,
     );
-    assert.equal(existsSync(join(target, 'apps/api/prisma/migrations')), false);
+    assert.equal(existsSync(join(target, `${PRODUCT.api}/prisma/migrations`)), false);
   });
 
   test('a project without the connector, or without its models, is refused', () => {
@@ -875,15 +936,15 @@ describe('update', () => {
       result.migration,
       join(
         target,
-        'apps/api/prisma/migrations/20261017093000_update_audit_connector/migration.sql',
+        `${PRODUCT.api}/prisma/migrations/20261017093000_update_audit_connector/migration.sql`,
       ),
     );
     // From the schema as it was, with the extras of the versions after the installed one only.
-    assert.equal(read(target, 'apps/api/prisma-before.prisma'), before);
+    assert.equal(read(target, `${PRODUCT.api}/prisma-before.prisma`), before);
     assert.equal(
       read(
         target,
-        'apps/api/prisma/migrations/20261017093000_update_audit_connector/migration.sql',
+        `${PRODUCT.api}/prisma/migrations/20261017093000_update_audit_connector/migration.sql`,
       ),
       'CREATE TABLE "audit_outbox" ();\n\n-- the extra of 1.1.0\n',
     );
@@ -993,15 +1054,22 @@ describe('insertAt', () => {
   });
 });
 
+/** The product API's push templates: a project without the mobile app has none. */
+const PUSH_TEMPLATES = `${PRODUCT.api}/src/infrastructure/push/push.templates.ts`;
+
 describe('wireApi', () => {
-  const hasApi = existsSync(join(REPO, 'apps/api/package.json'));
+  const hasApi = existsSync(join(REPO, `${PRODUCT.api}/package.json`));
+  const hasPush = existsSync(join(REPO, PUSH_TEMPLATES));
 
   test(
     "this repository's API: the connector's variables, module and webhook route",
     { skip: !hasApi },
     () => {
-      const files = wireApi((path) => readFileSync(join(REPO, path), 'utf8'));
-      const schema = files.get('apps/api/src/env/env.schema.ts') ?? '';
+      const files = wireApi(
+        (path) => readFileSync(join(REPO, path), 'utf8'),
+        (path) => existsSync(join(REPO, path)),
+      );
+      const schema = files.get(`${PRODUCT.api}/src/env/env.schema.ts`) ?? '';
       assert.match(
         schema,
         /^import \{ AUDIT_ENV_SHAPE, checkAuditEnv \} from '\.\.\/audit\/audit-env\.js';$/m,
@@ -1010,15 +1078,32 @@ describe('wireApi', () => {
         schema,
         /\.\.\.AUDIT_ENV_SHAPE,\n {2}\}\)\n {2}\.superRefine\(\(values, ctx\) => \{\n {4}checkAuditEnv\(values, ctx\);\n/,
       );
-      const module = files.get('apps/api/src/app.module.ts') ?? '';
+      const module = files.get(`${PRODUCT.api}/src/app.module.ts`) ?? '';
       assert.match(module, /^import \{ AuditModule \} from '\.\/audit\/audit\.module\.js';$/m);
       assert.match(
         module,
         /^ {4}MailModule,\n(?: {4}\/\/.*\n)* {4}AuditModule\.forRoot\(auditConfigFromEnv\(env\)\),$/m,
       );
       assert.match(
-        files.get('apps/api/src/openapi/openapi.spec.ts') ?? '',
+        files.get(`${PRODUCT.api}/src/openapi/openapi.spec.ts`) ?? '',
         /^ {4}'POST \/api\/audit\/webhooks',$/m,
+      );
+    },
+  );
+
+  test(
+    "this repository's push outbox: the template of the prompts' push kind",
+    { skip: !hasPush },
+    () => {
+      const templates =
+        wireApi((path) => readFileSync(join(REPO, path), 'utf8')).get(PUSH_TEMPLATES) ?? '';
+      assert.match(
+        templates,
+        /^import \{ securityPromptPush \} from '\.\.\/\.\.\/audit\/audit\.push\.js';$/m,
+      );
+      assert.match(
+        templates,
+        /^export const PUSH_TEMPLATE_REGISTRY: PushTemplates = \{\n(?: {2}\/\/.*\n)* {2}security_prompt: securityPromptPush,$/m,
       );
     },
   );
@@ -1032,12 +1117,15 @@ describe('wireApi', () => {
 });
 
 describe('wireProject, as add runs it', () => {
-  const hasApi = existsSync(join(REPO, 'apps/api/package.json'));
-  const WIRED = [
-    'apps/api/src/env/env.schema.ts',
-    'apps/api/src/app.module.ts',
-    'apps/api/src/openapi/openapi.spec.ts',
+  const hasApi = existsSync(join(REPO, `${PRODUCT.api}/package.json`));
+  const WITHOUT_PUSH = [
+    `${PRODUCT.api}/src/env/env.schema.ts`,
+    `${PRODUCT.api}/src/app.module.ts`,
+    `${PRODUCT.api}/src/openapi/openapi.spec.ts`,
   ];
+  const WIRED = existsSync(join(REPO, PUSH_TEMPLATES))
+    ? [...WITHOUT_PUSH, PUSH_TEMPLATES]
+    : WITHOUT_PUSH;
 
   /** A project with this repository's API files where the wiring goes. */
   function prometeoApi() {
@@ -1077,11 +1165,171 @@ describe('wireProject, as add runs it', () => {
     );
   });
 
+  test(
+    'a project created without the mobile app: its API wired, "Was it you?" without a push',
+    { skip: !hasApi },
+    () => {
+      // This repository's API as a project without the mobile app has it:
+      // its mobile blocks gone (pnpm prometeo), and with them its push outbox.
+      const target = project();
+      const kept = new Set(TARGET_NAMES.filter((name) => name !== 'mobile'));
+      for (const file of WITHOUT_PUSH)
+        write(target, file, stripMarkers(read(REPO, file), kept).text);
+      const result = add(target, 'api', { migration: false });
+      assert.deepEqual(result.wiring, { wired: WITHOUT_PUSH });
+      assert.match(read(target, `${CORE}/audit.push.ts`), /useValue: null/);
+      assert.equal(existsSync(join(target, `${CORE}/audit.push.spec.ts`)), false);
+    },
+  );
+
   test('add --no-wire leaves the integration points to do by hand', { skip: !hasApi }, () => {
     const target = prometeoApi();
     const result = add(target, 'api', { migration: false, wire: false });
     assert.deepEqual(result.wiring, { wired: [] });
     assert.doesNotMatch(read(target, WIRED[0] ?? ''), /AUDIT_ENV_SHAPE/);
+  });
+});
+
+describe('wireWeb, as add --kind spa runs it', { skip: without('spa') }, () => {
+  const hasWeb = existsSync(join(REPO, PRODUCT.web, 'package.json'));
+  const WIRED = ['src/main.tsx', 'src/auth/return-path.ts', 'src/auth/session.ts'];
+
+  /** This repository's web app, as far as the wiring reads it. */
+  function prometeoWeb() {
+    const dir = join(TMP, `web-app-${String((counter += 1))}`);
+    for (const file of ['package.json', ...WIRED]) {
+      write(dir, file, read(REPO, `${PRODUCT.web}/${file}`));
+    }
+    return dir;
+  }
+
+  test(
+    "this repository's web app: zod, the reporter after the first render, the page's events",
+    { skip: !hasWeb },
+    () => {
+      const files = wireWeb((path) => read(prometeoWeb(), path));
+      assert.match(
+        files.get('src/main.tsx') ?? '',
+        /import\('\.\/audit\/audit\.wiring'\)\n {2}\.then\(\(audit\) => audit\.startAudit\(\)\)/,
+      );
+      assert.match(
+        files.get('src/auth/return-path.ts') ?? '',
+        /reportAudit\('client\.navigation\.return_path_rejected'\);/,
+      );
+      assert.match(
+        files.get('src/auth/session.ts') ?? '',
+        /if \(ended && state\.status === 'authenticated'\) \{\n {4}reportAudit\('client\.session\.expired', undefined, state\.user\.id\);/,
+      );
+      const pkg = JSON.parse(files.get('package.json') ?? '{}');
+      const contract = JSON.parse(read(REPO, 'packages/audit-contract/package.json'));
+      assert.equal(pkg.devDependencies.zod, contract.dependencies.zod);
+    },
+  );
+
+  test(
+    'add --kind spa wires the web app once; a moved return path wires nothing',
+    { skip: !hasWeb },
+    () => {
+      const app = prometeoWeb();
+      const result = add(app, 'spa');
+      assert.deepEqual(result.wiring.wired, ['package.json', ...WIRED]);
+      assert.ok(read(app, 'src/main.tsx').includes(WEB_WIRING_MARK));
+      assert.match(nextSteps(result), /^1\. Wired: package\.json, src\/main\.tsx, /m);
+      assert.deepEqual(wireProject(app, 'spa'), { wired: [] });
+
+      const moved = prometeoWeb();
+      write(moved, 'src/auth/return-path.ts', 'export const returnPath = () => "/";\n');
+      const main = read(moved, 'src/main.tsx');
+      const skipped = add(moved, 'spa');
+      assert.deepEqual(skipped.wiring.wired, []);
+      assert.match(
+        skipped.wiring.skipped ?? '',
+        /return-path\.ts: no returnPath as Prometeo has it/,
+      );
+      assert.equal(read(moved, 'src/main.tsx'), main);
+      assert.match(nextSteps(skipped), /^1\. `pnpm add -D zod` in the web app/m);
+    },
+  );
+});
+
+describe('wireMobile, as add --kind expo runs it', { skip: without('expo') }, () => {
+  const hasMobile = existsSync(join(REPO, PRODUCT.mobile, 'package.json'));
+  const WIRED = [
+    'src/lib/storage/index.ts',
+    'src/api/http.ts',
+    'src/api/client.ts',
+    'src/test/setup.ts',
+  ];
+
+  /** This repository's Expo app, as far as the wiring reads it. */
+  function prometeoMobile() {
+    const dir = join(TMP, `mobile-app-${String((counter += 1))}`);
+    for (const file of ['package.json', ...WIRED]) {
+      write(dir, file, read(REPO, `${PRODUCT.mobile}/${file}`));
+    }
+    return dir;
+  }
+
+  test(
+    "this repository's Expo app: expo-crypto, the storage key, the request headers, the test doubles",
+    { skip: !hasMobile },
+    () => {
+      const files = wireMobile((path) => read(prometeoMobile(), path));
+      const pkg = JSON.parse(files.get('package.json') ?? '{}');
+      const expo = JSON.parse(read(REPO, `${PRODUCT.mobile}/package.json`)).dependencies.expo;
+      assert.equal(pkg.dependencies['expo-crypto'], `~${String(/(\d+)\./.exec(expo)?.[1])}.0.0`);
+      assert.match(
+        files.get('src/lib/storage/index.ts') ?? '',
+        /^ {2}auditInstallation: 'audit\.installation',$/m,
+      );
+      assert.match(
+        files.get('src/api/http.ts') ?? '',
+        /if \(!headers\.has\(name\)\) headers\.set\(name, value\);/,
+      );
+      assert.ok((files.get('src/api/client.ts') ?? '').includes(MOBILE_WIRING_MARK));
+      assert.match(files.get('src/test/setup.ts') ?? '', /jest\.mock\('expo-sqlite'/);
+    },
+  );
+
+  test(
+    'add --kind expo wires the app once; an app whose client moved is left alone',
+    { skip: !hasMobile },
+    () => {
+      const app = prometeoMobile();
+      const result = add(app, 'expo');
+      assert.deepEqual(result.wiring.wired, ['package.json', ...WIRED]);
+      assert.match(nextSteps(result), /^1\. Wired: package\.json, src\/lib\/storage\/index\.ts, /m);
+      assert.deepEqual(wireProject(app, 'expo'), { wired: [] });
+
+      const moved = prometeoMobile();
+      write(moved, 'src/api/client.ts', 'export const api = {};\n');
+      const storage = read(moved, 'src/lib/storage/index.ts');
+      const skipped = add(moved, 'expo');
+      assert.deepEqual(skipped.wiring.wired, []);
+      assert.match(skipped.wiring.skipped ?? '', /client\.ts: no "const common = \{\\n"/);
+      assert.equal(read(moved, 'src/lib/storage/index.ts'), storage);
+      assert.match(nextSteps(skipped), /^1\. `pnpm expo install expo-crypto` in the app/m);
+    },
+  );
+});
+
+describe('forMigrationRules', () => {
+  test("an enum value added only if missing, a contract step's reason right above it", () => {
+    const sql = forMigrationRules(
+      [
+        'ALTER TYPE "PushKind" ADD VALUE \'security_prompt\';',
+        'ALTER TYPE "Other" ADD VALUE IF NOT EXISTS \'x\';',
+        '-- DropTable',
+        'DROP TABLE "audit_push_tokens";',
+        'DROP TABLE "something_else";',
+      ].join('\n'),
+    ).split('\n');
+    assert.equal(sql[0], 'ALTER TYPE "PushKind" ADD VALUE IF NOT EXISTS \'security_prompt\';');
+    assert.equal(sql[1], 'ALTER TYPE "Other" ADD VALUE IF NOT EXISTS \'x\';');
+    assert.match(sql[3] ?? '', /^-- contract: connector 0\.4\.0 pushes "Was it you\?" through/);
+    assert.equal(sql[4], 'DROP TABLE "audit_push_tokens";');
+    // Nothing the connector does not know about gets a reason from it.
+    assert.equal(sql[5], 'DROP TABLE "something_else";');
   });
 });
 
@@ -1113,12 +1361,12 @@ describe('nextSteps', () => {
       manifest,
       kept: [`${CORE}/host.ts`, `${CORE}/app-catalog.ts`],
       schemaChanged: true,
-      migration: '/project/apps/api/prisma/migrations/x/migration.sql',
+      migration: `/project/${PRODUCT.api}/prisma/migrations/x/migration.sql`,
     });
     assert.deepEqual(text.split('\n').slice(0, 3), [
       'Installed @prometeo/audit-nestjs 1.2.3 (contract 1).',
-      "Kept the project's own: apps/api/src/audit/host.ts, apps/api/src/audit/app-catalog.ts.",
-      '1. Migration written: /project/apps/api/prisma/migrations/x/migration.sql. Apply it: `pnpm db:migrate`.',
+      `Kept the project's own: ${PRODUCT.api}/src/audit/host.ts, ${PRODUCT.api}/src/audit/app-catalog.ts.`,
+      `1. Migration written: /project/${PRODUCT.api}/prisma/migrations/x/migration.sql. Apply it: \`pnpm db:migrate\`.`,
     ]);
   });
 });
@@ -1168,29 +1416,51 @@ describe('the command line', () => {
     assert.equal(connector(['status', '--target', target]).status, 0);
   });
 
-  test('a project created from Prometeo, named by its root: each connector where it belongs', () => {
-    const root = project();
-    write(root, 'apps/web/package.json', '{ "name": "web" }\n');
-    write(root, 'apps/mobile/package.json', '{ "name": "mobile" }\n');
-    for (const kind of ['api', 'spa', 'expo']) {
-      const added = connector(['add', '--target', root, '--kind', kind, '--no-migration']);
-      assert.equal(added.status, 0, added.stderr);
+  test(
+    'a project created from Prometeo, named by its root: each connector where it belongs',
+    { skip: without('spa') || without('expo') },
+    () => {
+      const root = project();
+      write(root, `${PRODUCT.web}/package.json`, '{ "name": "web" }\n');
+      write(root, `${PRODUCT.mobile}/package.json`, '{ "name": "mobile" }\n');
+      for (const kind of ['api', 'spa', 'expo']) {
+        const added = connector(['add', '--target', root, '--kind', kind, '--no-migration']);
+        assert.equal(added.status, 0, added.stderr);
+      }
+      assert.equal(manifestOf(root).kind, 'api');
+      assert.equal(manifestOf(join(root, `${PRODUCT.web}`)).kind, 'spa');
+      assert.equal(manifestOf(join(root, `${PRODUCT.mobile}`)).kind, 'expo');
+      assert.ok(existsSync(join(root, `${PRODUCT.web}/src/audit/reporter.ts`)));
+      assert.ok(existsSync(join(root, `${PRODUCT.mobile}/src/lib/audit/audit-client.ts`)));
+      for (const kind of ['api', 'spa', 'expo']) {
+        const run = connector(['status', '--target', root, '--kind', kind, '--check']);
+        assert.equal(run.status, 0, `${kind}: ${run.stderr}`);
+      }
+      // Without --kind, the project's root is the API's connector.
+      assert.equal(connector(['status', '--target', root, '--check']).status, 0);
+      // A directory with another kind's connector is refused, not misread.
+      const mismatch = connector([
+        'status',
+        '--target',
+        join(root, `${PRODUCT.web}`),
+        '--kind',
+        'api',
+      ]);
+      assert.equal(mismatch.status, 2);
+      assert.match(mismatch.stderr, /has the spa connector, not the api one/);
+    },
+  );
+
+  test('a kind this Audit Hub left out is refused, saying why, before anything is written', () => {
+    const source = hub();
+    const target = project();
+    for (const kind of ['spa', 'expo']) {
+      assert.throws(
+        () => add(target, kind, { hub: source }),
+        new RegExp(`^Error: This Audit Hub has no ${kind} connector \\(packages/audit-`),
+      );
     }
-    assert.equal(manifestOf(root).kind, 'api');
-    assert.equal(manifestOf(join(root, 'apps/web')).kind, 'spa');
-    assert.equal(manifestOf(join(root, 'apps/mobile')).kind, 'expo');
-    assert.ok(existsSync(join(root, 'apps/web/src/audit/reporter.ts')));
-    assert.ok(existsSync(join(root, 'apps/mobile/src/lib/audit/audit-client.ts')));
-    for (const kind of ['api', 'spa', 'expo']) {
-      const run = connector(['status', '--target', root, '--kind', kind, '--check']);
-      assert.equal(run.status, 0, `${kind}: ${run.stderr}`);
-    }
-    // Without --kind, the project's root is the API's connector.
-    assert.equal(connector(['status', '--target', root, '--check']).status, 0);
-    // A directory with another kind's connector is refused, not misread.
-    const mismatch = connector(['status', '--target', join(root, 'apps/web'), '--kind', 'api']);
-    assert.equal(mismatch.status, 2);
-    assert.match(mismatch.stderr, /has the spa connector, not the api one/);
+    assert.equal(existsSync(join(target, MANIFEST)), false);
   });
 
   test('an unknown kind is refused with the usage exit code, before anything is written', () => {

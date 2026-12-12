@@ -1,6 +1,6 @@
 {
   "extends": "../../tsconfig.base.json",
-  // As in the web app it is installed into (apps/web/tsconfig.app.json):
+  // As in the web app it is installed into (the web app's tsconfig.app.json):
   // bundler resolution, imports without an extension, type imports kept apart.
   "compilerOptions": {
     "lib": ["ES2023", "DOM", "DOM.Iterable"],

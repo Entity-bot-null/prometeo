@@ -2,15 +2,16 @@
 // product apps (docs/audit/adr/0017, which replaced the pinned example
 // projects of docs/audit/adr/0010). In a throwaway copy of the repository, as
 // it is on disk, each connector is installed the way `pnpm connector add`
-// installs it in a project created from Prometeo (which wires the API's
-// environment schema, module and public route), the integration points left
-// that are mechanical are done (the contract exported again and the
-// clients' types generated from it; the web app's zod, the Expo app's
-// expo-crypto), and every app a connector went into must then pass its own
-// gates there, with its own thresholds: its lint (when it has a lint
-// script), its typecheck and its tests with coverage. With --integration,
-// the API's integration suite too (a PostgreSQL server: DATABASE_URL, as for
-// `pnpm test:integration`).
+// installs it in a project created from Prometeo, which wires it into its
+// app too (the API's environment schema, module and public route; the web
+// app's zod, reporter and reported events; the Expo app's storage key,
+// request headers, test mocks and links). What is left is done here: the
+// dependencies `add` declared installed, the Expo app's expo-crypto added,
+// the contract exported again and the clients' types generated from it.
+// Every app a connector went into must then pass its own gates there, with
+// its own thresholds: its lint (when it has a lint script), its typecheck and
+// its tests with coverage. With --integration, the API's integration suite
+// too (a PostgreSQL server: DATABASE_URL, as for `pnpm test:integration`).
 //
 //   node scripts/connector-check.mjs [--kind api,spa,expo] [--integration] [--keep]
 //
@@ -33,28 +34,35 @@ import {
   readlinkSync,
   rmSync,
   symlinkSync,
-  writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { API_WIRING_MARK } from './connector.mjs';
+import { API_WIRING_MARK, KINDS, PRODUCT } from './connector.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** The product app each kind of connector goes into, from the repository's root. */
-export const APPS = /** @type {const} */ ({
-  api: 'apps/api',
-  spa: 'apps/web',
-  expo: 'apps/mobile',
+export const APPS = Object.freeze({
+  api: PRODUCT.api,
+  spa: PRODUCT.web,
+  expo: PRODUCT.mobile,
+});
+
+/** Each app's workspace package: an app is named after its folder (docs/monorepo.md). */
+const PACKAGES = Object.freeze({
+  api: basename(APPS.api),
+  spa: basename(APPS.spa),
+  expo: basename(APPS.expo),
 });
 
 /** @typedef {keyof typeof APPS} KindName */
 
 /**
  * The kinds to check: those asked for (all by default) whose app the
- * repository at `root` has.
+ * repository at `root` has, and its connector (an Audit Hub embedded in a
+ * product keeps the connectors of the product's own apps only).
  * @param {string} root
  * @param {string | undefined} asked  Comma-separated kinds.
  * @returns {KindName[]}
@@ -65,8 +73,10 @@ export function kindsToCheck(root, asked) {
     if (!(name in APPS))
       throw new Error(`Unknown kind ${name}: one of ${Object.keys(APPS).join(', ')}`);
   }
-  return /** @type {KindName[]} */ (names).filter((name) =>
-    existsSync(join(root, APPS[name], 'package.json')),
+  return /** @type {KindName[]} */ (names).filter(
+    (name) =>
+      existsSync(join(root, APPS[name], 'package.json')) &&
+      existsSync(join(root, KINDS[name]?.packageDir ?? '', 'package.json')),
   );
 }
 
@@ -106,38 +116,6 @@ function isLink(/** @type {string} */ path) {
 }
 
 /**
- * The web app's package.json with zod among its development dependencies (the
- * contract's types and specs; the bundle gets none of it), at the range the
- * contract declares. Undefined when it has zod already.
- * @param {string} webPackage  apps/web/package.json's text.
- * @param {string} contractPackage  packages/audit-contract/package.json's text.
- */
-export function withZod(webPackage, contractPackage) {
-  const web = JSON.parse(webPackage);
-  if (web.dependencies?.zod !== undefined || web.devDependencies?.zod !== undefined) {
-    return undefined;
-  }
-  const range = JSON.parse(contractPackage).dependencies?.zod;
-  if (typeof range !== 'string') throw new Error('packages/audit-contract declares no zod');
-  const devDependencies = Object.fromEntries(
-    Object.entries({ ...web.devDependencies, zod: range }).sort(([a], [b]) => a.localeCompare(b)),
-  );
-  return `${JSON.stringify({ ...web, devDependencies }, null, 2)}\n`;
-}
-
-/**
- * The range of an Expo SDK module for the app's SDK: `~<major>.0.0` from its
- * `expo` dependency (the modules share the SDK's major version).
- * @param {string} appPackage  apps/mobile/package.json's text.
- */
-export function sdkRange(appPackage) {
-  const expo = JSON.parse(appPackage).dependencies?.expo;
-  const major = typeof expo === 'string' ? /(\d+)\./.exec(expo)?.[1] : undefined;
-  if (major === undefined) throw new Error('apps/mobile declares no expo version');
-  return `~${major}.0.0`;
-}
-
-/**
  * @typedef {object} Step
  * @property {string} kind
  * @property {string} name
@@ -154,7 +132,9 @@ function main() {
   });
   const kinds = kindsToCheck(ROOT, values.kind);
   if (kinds.length === 0) {
-    console.log('No product app to check a connector against (apps/api, apps/web, apps/mobile).');
+    console.log(
+      `No product app to check a connector against (${Object.values(PRODUCT).join(', ')}).`,
+    );
     return;
   }
   const work = mkdtempSync(join(tmpdir(), 'connector-check-'));
@@ -200,7 +180,7 @@ function main() {
   const read = (/** @type {string} */ path) => readFileSync(join(work, path), 'utf8');
   /** `pnpm connector add` wired the API's integration points (wireProject). */
   const wired = () => {
-    const ok = read('apps/api/src/env/env.schema.ts').includes(API_WIRING_MARK);
+    const ok = read(`${APPS.api}/src/env/env.schema.ts`).includes(API_WIRING_MARK);
     if (!ok) console.error('connector add left the API unwired: its integration points moved.');
     steps.push({ kind: 'api', name: 'integration points', ok });
     return ok;
@@ -213,65 +193,48 @@ function main() {
     }
 
     // Installed first, each where `pnpm connector add` puts it: the API's at
-    // the root (apps/api), the others in their app.
+    // the root (into the product API), the others in their app.
     const added = Object.fromEntries(
       kinds.map((kind) => [kind, connector(kind, kind === 'api' ? '.' : APPS[kind])]),
     );
     // The dependencies the device connectors bring (their next steps).
-    let reinstall = false;
-    if (added.spa === true) {
-      const next = withZod(
-        read('apps/web/package.json'),
-        read('packages/audit-contract/package.json'),
-      );
-      if (next !== undefined) {
-        writeFileSync(join(work, 'apps/web/package.json'), next);
-        reinstall = true;
-      }
-    }
-    if (reinstall)
-      run('spa', 'install zod', 'pnpm', ['install', '--prefer-offline', '--no-frozen-lockfile']);
-    if (added.expo === true) {
-      // A native module of the app's Expo SDK (needs the registry). Its
-      // newest version within the SDK that the supply-chain settings accept
-      // (`expo install` asks for the newest one, which may be too recent for
-      // minimumReleaseAge: never bypassed).
-      run('expo', 'add expo-crypto', 'pnpm', [
-        '--filter',
-        'mobile',
-        'add',
-        `expo-crypto@${sdkRange(read('apps/mobile/package.json'))}`,
+    // What `add` declared in the apps: the web app's zod, the Expo app's
+    // expo-crypto (at the newest version within its SDK that the
+    // supply-chain settings accept: minimumReleaseAge is never bypassed).
+    if (added.spa === true || added.expo === true) {
+      run('all', 'install what add declared', 'pnpm', [
+        'install',
+        '--prefer-offline',
+        '--no-frozen-lockfile',
       ]);
     }
 
     // The API's routes reach the contract, and the clients' types follow it.
     if (added.api === true && wired()) {
       // The export boots the app's module graph: a valid environment.
-      run('api', 'contract', 'pnpm', ['--filter', 'api', 'openapi:export'], {
+      run('api', 'contract', 'pnpm', ['--filter', PACKAGES.api, 'openapi:export'], {
         NODE_ENV: 'development',
       });
       if (existsSync(join(work, APPS.spa, 'package.json'))) {
-        run('spa', 'client types', 'pnpm', ['--filter', 'web', 'api:types']);
+        run('spa', 'client types', 'pnpm', ['--filter', PACKAGES.spa, 'api:types']);
       }
       if (existsSync(join(work, APPS.expo, 'package.json'))) {
-        run('expo', 'client types', 'pnpm', ['--filter', 'mobile', 'api:types']);
+        run('expo', 'client types', 'pnpm', ['--filter', PACKAGES.expo, 'api:types']);
       }
     }
 
     // Each app's own gates, with its own thresholds: its lint too when it
     // has a script of its own (the adapters are linted nowhere else).
-    /** @type {Record<KindName, string>} */
-    const packages = { api: 'api', spa: 'web', expo: 'mobile' };
     for (const kind of kinds) {
       if (added[kind] !== true) continue;
       const scripts = JSON.parse(read(`${APPS[kind]}/package.json`)).scripts ?? {};
       if (scripts.lint !== undefined)
-        run(kind, 'lint', 'pnpm', ['--filter', packages[kind], 'lint']);
-      run(kind, 'typecheck', 'pnpm', ['--filter', packages[kind], 'typecheck']);
-      run(kind, 'tests with coverage', 'pnpm', ['--filter', packages[kind], 'test:coverage']);
+        run(kind, 'lint', 'pnpm', ['--filter', PACKAGES[kind], 'lint']);
+      run(kind, 'typecheck', 'pnpm', ['--filter', PACKAGES[kind], 'typecheck']);
+      run(kind, 'tests with coverage', 'pnpm', ['--filter', PACKAGES[kind], 'test:coverage']);
     }
     if (values.integration && added.api === true) {
-      run('api', 'integration', 'pnpm', ['--filter', 'api', 'test:integration']);
+      run('api', 'integration', 'pnpm', ['--filter', PACKAGES.api, 'test:integration']);
     }
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));

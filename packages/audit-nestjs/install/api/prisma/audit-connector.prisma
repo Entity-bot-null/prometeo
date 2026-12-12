@@ -65,21 +65,4 @@ model AuditSecurityPrompt {
   @@index([expiresAt])
   @@map("audit_security_prompts")
 }
-
-// The phones "Was it you?" is pushed to (the push module, AUDIT_HUB_PUSH):
-// Expo push tokens, one account each. Gone with the account, at sign-out on
-// that phone, or when Expo's push service no longer knows them.
-model AuditPushToken {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  userId    String   @map("user_id") @db.Uuid
-  token     String   @unique @db.VarChar(255)
-  platform  String   @db.VarChar(16)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@map("audit_push_tokens")
-}
 // audit-connector:end

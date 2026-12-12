@@ -58,11 +58,17 @@ const CONNECTOR = {
     JSON.parse(readFileSync(join(ROOT, 'packages/audit-nestjs/package.json'), 'utf8'))
   ).version,
 };
-/** The version of one of this repository's packages. */
-const versionOf = (/** @type {string} */ name) =>
-  /** @type {{ version: string }} */ (
-    JSON.parse(readFileSync(join(ROOT, 'packages', name, 'package.json'), 'utf8'))
-  ).version;
+/**
+ * The version of one of this repository's connectors; the API connector's
+ * for one it left out (an Audit Hub embedded in a product keeps the
+ * connectors of the product's own apps only): the demo's shop still has
+ * both clients.
+ */
+const versionOf = (/** @type {string} */ name) => {
+  const path = join(ROOT, 'packages', name, 'package.json');
+  if (!existsSync(path)) return CONNECTOR.version;
+  return /** @type {{ version: string }} */ (JSON.parse(readFileSync(path, 'utf8'))).version;
+};
 /** The devices' connectors, which send through their API (F8). */
 const DEVICE_SDK = {
   web: { name: 'audit-web', version: versionOf('audit-web') },

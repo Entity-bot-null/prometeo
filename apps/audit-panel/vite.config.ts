@@ -51,7 +51,7 @@ const clientHints = {
 export default defineConfig({
   plugins: [react(), runtimeConfig()],
   server: {
-    // 5171: the product's web app (apps/web) uses 5170, and both run on one
+    // 5171: the product's web app uses 5170, and both run on one
     // machine (docs/monorepo.md).
     port: 5171,
     strictPort: true,
@@ -75,6 +75,10 @@ export default defineConfig({
     include: ['src/**/*.spec.{ts,tsx}'],
     restoreMocks: true,
     unstubGlobals: true,
+    // Half the cores: turbo runs this suite beside the others (pnpm test,
+    // pnpm verify), and with every suite taking every core its heaviest tests
+    // ran past their timeout. Alone it is barely slower.
+    maxWorkers: '50%',
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],

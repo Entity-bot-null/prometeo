@@ -18,6 +18,10 @@ export default defineConfig({
     include: ['src/**/*.spec.ts'],
     exclude: [...configDefaults.exclude, 'src/**/*.int.spec.ts'],
     restoreMocks: true,
+    // Half the cores: turbo runs this suite beside the others (pnpm test,
+    // pnpm verify), and with every suite taking every core its heaviest tests
+    // ran past their timeout. Alone it is barely slower.
+    maxWorkers: '50%',
     // Fixed, fake values: unit specs never read a .env file (env.ts skips it
     // under NODE_ENV=test), so a developer's own settings never leak in.
     env: {

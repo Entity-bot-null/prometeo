@@ -26,12 +26,11 @@ const FIELDS = /** @type {const} */ (['dependencies', 'devDependencies', 'option
 
 /**
  * Shared dependencies kept out of the catalog in every package, by name or
- * prefix, with the reason.
+ * prefix ending in "/", with the reason. None today: both APIs are on
+ * OpenTelemetry JS 3, at the same versions.
+ * @type {Record<string, string>}
  */
-export const KEPT_OUT = {
-  '@opentelemetry/':
-    'The product API is on OpenTelemetry JS 3 (sdk-trace) and Audit Hub on 2 (sdk-trace-base, sdk-trace-node, whose peers refuse @opentelemetry/api 1.10): one version needs Audit Hub moved to 3 first.',
-};
+export const KEPT_OUT = {};
 
 /**
  * The mobile app's dependencies that keep their own version even when others

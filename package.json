@@ -50,6 +50,7 @@
     "iac:database": "node scripts/iac-database.mjs",
     "contract": "node scripts/contract.mjs",
     "connector": "node scripts/connector.mjs",
+    "connector:check": "node scripts/connector-check.mjs",
     "db:up": "docker compose up --detach --wait db",
     "db:down": "docker compose down",
     "db:migrate": "node scripts/db.mjs migrate",

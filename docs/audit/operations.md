@@ -594,4 +594,32 @@ passing ([security.md](security.md#audit-log-integrity-retention-and-erasure)).
 
 ## Deployment
 
-Deployment: see `deploy/` (Audit Hub's own deployment, being set up).
+Audit Hub is an independent platform: its own server, database, Redis, images and GitHub
+environments, apart from the product's. The steps are the product's
+([deploy-vps.md](../deploy-vps.md)), with these files and names:
+
+- **The server's files:** [`deploy/audit-vps/`](../../deploy/audit-vps), copied to
+  `/srv/audit-hub` on the server: `compose.yaml` (the API, its migration job, the panel's web
+  server, the edge, Redis, and PostgreSQL with its nightly backup under the `db` profile),
+  `deploy.sh`, `rollback.sh`, `backup.sh`, `db-init.sh`, and an example of each settings file
+  (`server.env`, `api.env`, `migrate.env`, `panel.env`, `db.env`, `backup.env`, `redis.env`).
+  `api.env` must set `AUDIT_SECRETS_KEY`, `AUDIT_INTEGRITY_KEY`, `JWT_ACCESS_SECRET` and
+  `APP_ORIGIN` ([environment variables](#environment-variables)); the API refuses to boot in
+  production without them.
+- **The database:** `audit`, with the roles `app_migrator`, `app_runtime` and `app_backup`
+  (`db-init.sh`, or by hand on a managed PostgreSQL). The migrations then take the audit log's
+  `UPDATE` and `DELETE` away from `app_runtime` ([security.md](security.md)).
+- **Redis:** its ACL user `app` reaches only the keys of the API's `REDIS_KEY_PREFIX`, `audit:` by
+  default: change both together (`scripts/deploy-vps.test.mjs` checks they agree).
+- **Releases:** the **Deploy Audit Hub** workflow (`.github/workflows/deploy-audit.yml`), started
+  by a person, to the environments `audit-staging` and `audit-production` (each with its own
+  `DEPLOY_HOST`, `PUBLIC_URL`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` and reviewers). It builds
+  the `audit-api`, `audit-api-migrate` and `audit-panel` images and runs `deploy.sh` on the server:
+  migrate, then roll out, and back to the running release on failure. A rollback is a deployment
+  of an earlier release, or `rollback.sh` on the server.
+- **After the first deployment:** [create the first administrator](#create-the-first-administrator).
+- **After a restore** ([disaster-recovery.md](../disaster-recovery.md#restore-procedure)): as the
+  migrator, `SELECT audit_apply_runtime_privileges('app_runtime');`. The nightly backup has no
+  privileges, so the restore leaves the audit log's delete functions open to every role until
+  then; the API says so at boot ([security.md](security.md)).
+- **Its alerts and runbooks:** [incident-response.md](incident-response.md).

@@ -19,6 +19,7 @@ import {
 } from '../../test/time-travel.js';
 import type { Prisma } from '../prisma/generated/client.js';
 import { RetentionService } from '../retention/retention.service.js';
+import { DatabasePrivilegesService } from './database-privileges.service.js';
 import { IntegrityStatusService } from './integrity-status.service.js';
 import { SealerService } from './sealer.service.js';
 import { VerifierService } from './verifier.service.js';
@@ -162,6 +163,32 @@ describe('audit log integrity (integration)', () => {
             tx.$executeRaw`UPDATE "_prisma_migrations" SET "checksum" = "checksum" WHERE false`,
         ),
       ).rejects.toThrow(/permission denied/);
+    });
+
+    it('reports the definer functions a restore opened to every role, until the runtime privileges are applied', async () => {
+      const canRun = async () => {
+        const [row] = await t.prisma.$queryRaw<{ run: boolean }[]>`
+          SELECT has_function_privilege('public', 'audit_delete_events(uuid, uuid, integer)', 'EXECUTE') AS "run"`;
+        return row?.run;
+      };
+      const reported = async () => {
+        const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+        await t.app.get(DatabasePrivilegesService).check();
+        const said = log.mock.calls.map(([message]) => String(message)).join('\n');
+        log.mockRestore();
+        return said;
+      };
+      expect(await canRun()).toBe(false);
+      // What a backup dumped with --no-privileges restores: PostgreSQL's default.
+      await t.prisma
+        .$executeRaw`GRANT EXECUTE ON FUNCTION audit_delete_events(uuid, uuid, integer) TO PUBLIC`;
+      expect(await canRun()).toBe(true);
+      expect(await reported()).toContain('Every role may execute audit_delete_events');
+
+      // The restore procedure's last step (docs/audit/security.md).
+      await t.prisma.$executeRaw`SELECT audit_apply_runtime_privileges('app_runtime')`;
+      expect(await canRun()).toBe(false);
+      expect(await reported()).not.toContain('Every role may execute');
     });
 
     it("refuses the tables' owner too: the trigger stands whatever the grants", async () => {

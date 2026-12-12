@@ -9,9 +9,14 @@ import { GracefulShutdown, ShutdownState } from './shutdown.js';
 const adapterFor = (server: Server) =>
   ({ httpAdapter: { getHttpServer: () => server } }) as unknown as HttpAdapterHost;
 
+// A connection of its own, closed after the reply (agent: false sends
+// Connection: close). Through the default keep-alive agent the socket would
+// stay open, idle, until the client's own timer drops it four seconds later,
+// and the drain would wait for it: the test would time the client's agent,
+// not the shutdown.
 function get(port: number): Promise<number> {
   return new Promise((resolve, reject) => {
-    request({ port, host: '127.0.0.1', path: '/' }, (res) => {
+    request({ port, host: '127.0.0.1', path: '/', agent: false }, (res) => {
       res.resume();
       res.on('end', () => {
         resolve(res.statusCode ?? 0);

@@ -30,8 +30,8 @@ Audit Hub's connectors, meanwhile, were checked against pinned copies of the oth
 that aged between updates.
 
 The decision builds on [ADR 0002](0002-pnpm-monorepo.md) (one pnpm workspace, one package per app)
-and [ADR 0014](0014-one-api-for-browser-and-mobile-sessions.md) (one API for browser and mobile
-sessions), which made the product API common to both clients.
+and the product API's ADR 0014 (one API for browser and mobile sessions; a project without the
+API drops it), which made the product API common to both clients.
 
 ## Options
 

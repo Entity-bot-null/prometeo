@@ -1,0 +1,10 @@
+---
+// / : the home page in English, the default language, with the selected work.
+import { getCollection } from 'astro:content';
+import Home from '../components/Home.astro';
+import { featured, publishedIn, toView } from '../lib/work';
+
+const projects = featured(publishedIn(await getCollection('work'), 'en')).map(toView);
+---
+
+<Home locale="en" projects={projects} />

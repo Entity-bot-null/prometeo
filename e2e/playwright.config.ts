@@ -2,6 +2,9 @@ import { defineConfig, devices, type PlaywrightTestConfig } from '@playwright/te
 // prometeo:begin landing
 import { LANDING_URL } from './support/landing.js';
 // prometeo:end landing
+// prometeo:begin site
+import { SITE_URL } from './support/site.js';
+// prometeo:end site
 // prometeo:begin mobile
 import {
   TEST_APP_IDENTITY,
@@ -34,6 +37,9 @@ import {
 //   audit      Audit Hub's built panel (apps/audit-panel) and API, on its own
 //              database (`audit_e2e`, reseeded every run)
 // prometeo:end audit
+// prometeo:begin site
+//   site       the built portfolio site (apps/site), on its preview server
+// prometeo:end site
 // E2E_SUITES (comma-separated) runs some of them only, and starts only their
 // servers: `E2E_SUITES=landing,app-links pnpm test:e2e` (CI runs each suite
 // in a job of its own). Needs `pnpm build`, the development services for the
@@ -186,6 +192,29 @@ const suites: Record<string, Suite> = {
     };
   })(),
   // prometeo:end audit
+  // prometeo:begin site
+  site: {
+    projects: [
+      {
+        name: 'site',
+        testDir: './site',
+        testMatch: '**/*.e2e.ts',
+        fullyParallel: true,
+        use: { ...devices['Desktop Chrome'], baseURL: SITE_URL },
+      },
+    ],
+    webServer: [
+      {
+        // The built site: static pages, built for this address.
+        command: 'pnpm --filter site preview',
+        cwd: ROOT,
+        url: SITE_URL,
+        timeout: 60_000,
+        reuseExistingServer: false,
+      },
+    ],
+  },
+  // prometeo:end site
 };
 
 const requested = (process.env.E2E_SUITES ?? '')

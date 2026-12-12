@@ -62,6 +62,7 @@ function fixture() {
     'apps/landing/package.json': '{"name":"landing"}',
     'apps/audit-api/package.json': '{"name":"audit-api"}',
     'apps/audit-panel/package.json': '{"name":"audit-panel"}',
+    'apps/site/package.json': '{"name":"site"}',
     'packages/audit-contract/package.json': '{"name":"@prometeo/audit-contract"}',
     '.github/workflows/eas-build.yml': 'name: EAS build\n',
     'docker-compose.yml': [
@@ -131,7 +132,7 @@ describe('planInit and applyPlan', () => {
   it('drops the apps, owned paths, blocks and scripts of the dropped targets', () => {
     const root = fixture();
     const plan = planInit(root, ['api', 'web', 'landing']);
-    assert.deepEqual(plan.dropped, ['mobile', 'audit']);
+    assert.deepEqual(plan.dropped, ['mobile', 'audit', 'site']);
     assert.ok(plan.paths.includes('apps/mobile'));
     assert.ok(plan.paths.includes('apps/audit-api'));
     assert.ok(plan.paths.includes('packages/audit-contract'));

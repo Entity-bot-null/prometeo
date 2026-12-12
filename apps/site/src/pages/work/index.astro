@@ -1,0 +1,10 @@
+---
+// /work/ : every project in English, newest first.
+import { getCollection } from 'astro:content';
+import WorkIndex from '../../components/WorkIndex.astro';
+import { publishedIn, toView } from '../../lib/work';
+
+const projects = publishedIn(await getCollection('work'), 'en').map(toView);
+---
+
+<WorkIndex locale="en" projects={projects} />

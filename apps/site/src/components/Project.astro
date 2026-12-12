@@ -1,0 +1,98 @@
+---
+// One project's page (/work/<slug>/): its title as large as the name, its
+// sentence, its picture across the page, then its facts beside its text (the
+// Markdown of its file, passed in the slot) and the way on to the next one.
+import { localePath, messages, type Locale } from '../i18n';
+import Base from '../layouts/Base.astro';
+import { monumentClass } from '../lib/name';
+import { OWNER } from '../lib/site';
+import type { ProjectView } from '../lib/work';
+import Footer from './Footer.astro';
+import TopBar from './TopBar.astro';
+
+interface Props {
+  locale: Locale;
+  project: ProjectView;
+  next?: ProjectView | undefined;
+}
+
+const { locale, project, next } = Astro.props;
+const t = messages(locale).work;
+const path = `/work/${project.slug}/`;
+const size = monumentClass(project.title.split(/\s+/));
+const facts = [
+  { label: t.discipline, value: project.discipline },
+  { label: t.year, value: String(project.year) },
+  ...project.facts,
+];
+---
+
+<Base
+  locale={locale}
+  title={`${project.title} · ${OWNER.name}`}
+  description={project.summary}
+  path={path}
+>
+  <TopBar locale={locale} path={path} current="work" />
+  <main id="content">
+    <header class="grid gap-x-(--gutter) gap-y-10 px-(--margin) pt-[12svh] pb-16 md:grid-cols-12 md:items-end">
+      <h1 class:list={['monument ml-[-0.04em] text-balance md:col-span-12', size]}>
+        <span class="line-mask">
+          <span class="reveal-line">{project.title}</span>
+        </span>
+      </h1>
+      <p class="reveal-load max-w-[40ch] text-lead [--d:420ms] md:col-span-6 md:col-start-5">
+        {project.summary}
+      </p>
+    </header>
+    <img
+      src={project.cover.src}
+      width={project.cover.width}
+      height={project.cover.height}
+      alt={project.coverAlt}
+      class="reveal-load aspect-16/10 w-full object-cover [--d:560ms] md:aspect-21/10"
+    />
+    <div class="grid gap-x-(--gutter) gap-y-12 px-(--margin) py-(--section) md:grid-cols-12">
+      <aside class="flex flex-col gap-10 md:col-span-3">
+        <dl class="grid grid-cols-2 gap-x-6 gap-y-5 text-small md:grid-cols-1">
+          {facts.map(({ label, value }) => (
+            <div>
+              <dt class="text-muted">{label}</dt>
+              <dd class="font-medium">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        {project.links.length > 0 && (
+          <nav aria-label={t.links}>
+            <ul class="flex flex-col gap-1" role="list">
+              {project.links.map(({ label, href }) => (
+                <li>
+                  <a href={href} class="link inline-flex min-h-11 items-center font-medium">
+                    {label}
+                    <span aria-hidden="true">&nbsp;↗</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
+      </aside>
+      <div class="prose md:col-span-8 md:col-start-5">
+        <slot />
+      </div>
+    </div>
+    {next !== undefined && (
+      <nav aria-label={t.next} class="bg-surface px-(--margin) py-(--section)">
+        <p class="mb-6 text-small text-muted">{t.next}</p>
+        <a
+          href={localePath(locale, `/work/${next.slug}/`)}
+          class="link monument monument-m ml-[-0.04em] block text-balance"
+        >
+          {next.title}
+          <span aria-hidden="true">→</span>
+        </a>
+      </nav>
+    )}
+  </main>
+  <Footer locale={locale} path={path} />
+</Base>

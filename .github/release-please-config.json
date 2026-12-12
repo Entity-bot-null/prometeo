@@ -25,6 +25,7 @@
         { "type": "json", "path": "apps/web/package.json", "jsonpath": "$.version" },
         { "type": "json", "path": "apps/mobile/package.json", "jsonpath": "$.version" },
         { "type": "json", "path": "apps/landing/package.json", "jsonpath": "$.version" },
+        { "type": "json", "path": "apps/site/package.json", "jsonpath": "$.version" },
         { "type": "json", "path": "apps/audit-api/package.json", "jsonpath": "$.version" },
         { "type": "json", "path": "apps/audit-panel/package.json", "jsonpath": "$.version" },
         { "type": "json", "path": "openapi/api.json", "jsonpath": "$.info.version" },

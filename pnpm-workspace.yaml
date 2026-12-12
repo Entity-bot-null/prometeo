@@ -63,15 +63,16 @@ allowBuilds:
   # Telemetry only.
   '@scarf/scarf': false
 
-# prometeo:begin landing
+# prometeo:begin landing,site
 # Optional dependencies that are never installed. sharp is the raster image
-# optimizer Astro offers (apps/landing): the landing uses vector images only,
-# with Astro's no-op image service (apps/landing/astro.config.mjs), and the
+# optimizer Astro offers: the landing and the portfolio site run Astro's no-op
+# image service (their astro.config.mjs), the landing with vector images and
+# the portfolio with pictures committed already compressed, and the
 # libvips binaries sharp brings are LGPL-3.0-or-later, outside the license
 # policy (scripts/dependency-policy.json).
 ignoredOptionalDependencies:
   - sharp
-# prometeo:end landing
+# prometeo:end landing,site
 
 # Security overrides: transitive versions forced past a published advisory
 # until the dependency that pins them ships the fix, or, within the range a

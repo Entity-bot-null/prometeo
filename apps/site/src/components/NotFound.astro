@@ -1,0 +1,42 @@
+---
+// The not-found page of one language: the web server answers with it, and a
+// 404 status, for any address the site does not have (apps/site/nginx; most
+// static hosts use 404.html). Kept out of search results (no path given to
+// Base).
+import { localePath, messages, type Locale } from '../i18n';
+import Base from '../layouts/Base.astro';
+import { OWNER } from '../lib/site';
+import Footer from './Footer.astro';
+import TopBar from './TopBar.astro';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = messages(locale).notFound;
+---
+
+<Base locale={locale} title={`${t.title} · ${OWNER.name}`} description={t.body}>
+  <TopBar locale={locale} path="/" />
+  <main
+    id="content"
+    class="flex min-h-[80svh] flex-col justify-between gap-16 px-(--margin) pt-[12svh] pb-(--section)"
+  >
+    <h1 class="monument monument-l ml-[-0.04em]">
+      <span class="line-mask">
+        <span class="reveal-line text-accent">{t.heading}</span>
+      </span>
+    </h1>
+    <div class="grid gap-8 md:grid-cols-12 md:items-end">
+      <p class="reveal-load max-w-[32ch] text-lead [--d:420ms] md:col-span-6">{t.body}</p>
+      <a
+        href={localePath(locale)}
+        class="button reveal-load w-full [--d:520ms] md:col-span-3 md:col-start-10 md:w-auto md:justify-self-end"
+      >
+        {t.action}
+      </a>
+    </div>
+  </main>
+  <Footer locale={locale} path="/" />
+</Base>

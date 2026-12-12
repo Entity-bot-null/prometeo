@@ -152,8 +152,8 @@ updates:
     commit-message:
       prefix: ci
 
-  # The base images of the server images: the APIs', the public web image's
-  # and the audit panel's Dockerfiles. scripts/tool-image.test.mjs requires
+  # The base images of the server images: the APIs', the public web image's,
+  # the audit panel's and the portfolio site's Dockerfiles. scripts/tool-image.test.mjs requires
   # one Node.js and one nginx build across them: they come in the images
   # group's pull request, which a directory each would split.
   - package-ecosystem: docker
@@ -168,6 +168,9 @@ updates:
       - /apps/audit-api
       - /apps/audit-panel
       # prometeo:end audit
+      # prometeo:begin site
+      - /apps/site
+      # prometeo:end site
     multi-ecosystem-group: images
     patterns: ['*']
     cooldown:

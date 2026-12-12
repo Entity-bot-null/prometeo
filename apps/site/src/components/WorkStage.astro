@@ -1,0 +1,87 @@
+---
+// The home page's selected work: one project per screen. Its picture is
+// split at the middle into two panes, and its title below is set twice and
+// cut at the same seam; while the project crosses the screen the halves
+// drift against each other and meet when it is centred (global.css,
+// .tear-left and .tear-right). On a phone, without scroll timelines or with
+// reduced motion, the projects are a still list, aligned.
+import { localePath, messages, type Locale } from '../i18n';
+import { MONUMENT_CLASS, monumentSize } from '../lib/name';
+import type { ProjectView } from '../lib/work';
+
+interface Props {
+  locale: Locale;
+  projects: readonly ProjectView[];
+}
+
+const { locale, projects } = Astro.props;
+const t = messages(locale);
+---
+
+<section id="work" aria-labelledby="work-heading" class="bg-ground pt-(--section)">
+  <h2 id="work-heading" class="reveal px-(--margin) pb-8 text-head font-medium md:pb-12">
+    {t.work.heading}
+  </h2>
+  {projects.map((project) => {
+    const href = localePath(locale, `/work/${project.slug}/`);
+    // A title is set smaller than the name: one step below it at most.
+    const size = MONUMENT_CLASS[monumentSize(project.title.split(/\s+/)) === 's' ? 's' : 'm'];
+    const title = ['monument col-start-1 row-start-1', size];
+    return (
+      <article class="stage-track" aria-labelledby={`project-${project.slug}`}>
+        <div class="stage">
+          <div class="stage-picture">
+            <div class="stage-pane tear-left left-0">
+              <img
+                src={project.cover.src}
+                width={project.cover.width}
+                height={project.cover.height}
+                alt={project.coverAlt}
+                loading="lazy"
+                decoding="async"
+              />
+            </div>
+            <div class="stage-pane stage-pane-right tear-right right-0">
+              <img
+                src={project.cover.src}
+                width={project.cover.width}
+                height={project.cover.height}
+                alt=""
+                loading="lazy"
+                decoding="async"
+              />
+            </div>
+          </div>
+          <div class="grid gap-x-(--gutter) gap-y-5 px-(--margin) pt-6 pb-10 md:grid-cols-12 md:items-end md:pt-8">
+            <h3 id={`project-${project.slug}`} class="seam md:col-span-12">
+              <span class:list={['seam-left tear-left', title]}>{project.title}</span>
+              <span class:list={['seam-right tear-right', title]} aria-hidden="true">
+                {project.title}
+              </span>
+            </h3>
+            <p class="max-w-[44ch] md:col-span-6">{project.summary}</p>
+            <p class="flex flex-wrap items-center gap-x-6 md:col-span-5 md:col-start-8 md:justify-end">
+              <span class="text-muted">
+                {project.discipline} · {project.year}
+              </span>
+              <a
+                href={href}
+                aria-label={`${t.work.viewProject}: ${project.title}`}
+                class="link inline-flex min-h-11 items-center font-medium"
+              >
+                {t.work.viewProject}
+                <span aria-hidden="true">&nbsp;→</span>
+              </a>
+            </p>
+          </div>
+        </div>
+      </article>
+    );
+  })}
+  <p class="flex justify-end px-(--margin) pt-6 pb-12">
+    <a href={localePath(locale, '/work/')} class="button">
+      {t.work.allWork}
+      <span aria-hidden="true">→</span>
+    </a>
+  </p>
+</section>

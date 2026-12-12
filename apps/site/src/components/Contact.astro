@@ -1,0 +1,55 @@
+---
+// How to reach the owner: the email address and the facts around it as rows
+// of large type on alternating bands, then one word and a round button that
+// writes the email. No form: nothing to send anywhere but the visitor's own
+// mail app.
+import { messages, type Locale } from '../i18n';
+import { EMAIL, mailto } from '../lib/site';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = messages(locale).contact;
+const [user, domain] = EMAIL.split('@');
+const bands = ['bg-ground', 'bg-surface'];
+---
+
+<section
+  id="contact"
+  aria-labelledby="contact-heading"
+  class="scroll-mt-8 bg-ground pt-(--section)"
+>
+  <h2 id="contact-heading" class="reveal mb-10 px-(--margin) text-head font-medium">
+    {t.heading}
+  </h2>
+  <ul class="text-display" role="list">
+    <li class="flex min-h-[1.9em] items-end bg-surface px-(--margin) pb-[0.2em]">
+      <a href={mailto(t.subject)} class="link reveal wrap-break-word">
+        {user}
+        <wbr />@{domain}
+      </a>
+    </li>
+    {t.rows.map((row, index) => (
+      <li
+        class:list={[
+          'flex min-h-[1.9em] items-end px-(--margin) pb-[0.2em] text-balance',
+          bands[index % bands.length],
+        ]}
+      >
+        <span class="reveal">{row}</span>
+      </li>
+    ))}
+    <li class="flex min-h-[1.9em] items-end gap-[0.3em] bg-accent px-(--margin) pb-[0.2em] text-accent-ink">
+      <span class="reveal">{t.greeting}</span>
+      <a
+        href={mailto(t.subject)}
+        class="reveal mb-[0.08em] inline-grid size-[0.9em] min-h-12 min-w-12 place-items-center rounded-full bg-accent-ink text-accent transition-transform [--i:1] active:scale-95"
+        aria-label={t.action}
+      >
+        <span aria-hidden="true">→</span>
+      </a>
+    </li>
+  </ul>
+</section>

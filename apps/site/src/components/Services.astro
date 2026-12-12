@@ -1,0 +1,46 @@
+---
+// What the owner offers: one word set as wide as the page, then a bar per
+// service that opens in place (a details element: no script) to list its
+// parts and how long each takes. The first is open.
+import { messages, type Locale } from '../i18n';
+import { monumentClass } from '../lib/name';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = messages(locale).services;
+// The word fills the page's width, whatever its length in this language.
+const size = monumentClass([t.heading]);
+---
+
+<section
+  aria-labelledby="services-heading"
+  class="bg-field px-(--margin) py-(--section) text-field-ink"
+>
+  <h2
+    id="services-heading"
+    class:list={['monument reveal mb-10 ml-[-0.04em] text-field-ink', size]}
+  >
+    {t.heading}
+  </h2>
+  <div class="grid gap-x-(--gutter) gap-y-10 md:grid-cols-12">
+    <p class="reveal max-w-[34ch] text-lead [--i:1] md:col-span-4">{t.lead}</p>
+    <div class="flex flex-col gap-1.5 md:col-span-8 md:col-start-5">
+      {t.items.map(({ name, parts }, index) => (
+        <details class="bar reveal bg-field-surface [--i:1]" open={index === 0}>
+          <summary class="font-medium transition-colors">{name}</summary>
+          <ul class="flex flex-col gap-3.5 px-4.5 pt-2 pb-5" role="list">
+            {parts.map((part) => (
+              <li class="flex items-baseline justify-between gap-6">
+                <span>{part.name}</span>
+                <span class="shrink-0 text-field-muted tabular-nums">{part.detail}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ))}
+    </div>
+  </div>
+</section>

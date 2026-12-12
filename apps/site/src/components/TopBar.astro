@@ -1,0 +1,65 @@
+---
+// The top of every page: the monogram (home in this language), three links
+// and the page in the other languages. Small text only: no bar around it,
+// the field of the page under it. On the home page it lies over the first
+// screen's light field (`over`).
+import { localePath, messages, otherLocales, type Locale } from '../i18n';
+import { OWNER } from '../lib/site';
+
+interface Props {
+  locale: Locale;
+  /** This page's address in the default language, for the language links. */
+  path: string;
+  /** The link of the page being shown, marked as current. */
+  current?: 'work';
+  /** Over the home page's first screen: its ink, laid on top of it. */
+  over?: boolean;
+}
+
+const { locale, path, current, over = false } = Astro.props;
+const t = messages(locale);
+const links = [
+  { href: localePath(locale, '/work/'), label: t.nav.work, key: 'work' },
+  { href: localePath(locale, '/#about'), label: t.nav.about, key: 'about' },
+  { href: localePath(locale, '/#contact'), label: t.nav.contact, key: 'contact' },
+];
+---
+
+<header
+  class:list={[
+    'flex items-baseline justify-between gap-6 px-(--margin) pt-6 text-body',
+    over && 'absolute inset-x-0 top-2 z-10 text-field-ink',
+  ]}
+>
+  <a
+    href={localePath(locale)}
+    class="link font-display font-extrabold tracking-tight uppercase"
+    aria-label={OWNER.name}
+  >
+    {OWNER.monogram}
+  </a>
+  <nav aria-label={t.nav.label}>
+    <ul class="flex flex-wrap items-baseline justify-end gap-x-5 gap-y-2" role="list">
+      {links.map(({ href, label, key }) => (
+        <li class={key === 'work' ? undefined : 'max-sm:hidden'}>
+          <a href={href} class="link" aria-current={current === key ? 'page' : undefined}>
+            {label}
+          </a>
+        </li>
+      ))}
+      {otherLocales(locale).map((other) => (
+        <li>
+          <a
+            href={localePath(other, path)}
+            hreflang={other}
+            lang={other}
+            aria-label={messages(other).nav.otherLanguage}
+            class="link font-medium uppercase"
+          >
+            {other}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </nav>
+</header>

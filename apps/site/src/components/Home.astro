@@ -1,0 +1,36 @@
+---
+// The home page in one language: the name, the selected work, who the owner
+// is, what they offer, how to reach them, and the close.
+import { messages, type Locale } from '../i18n';
+import Base from '../layouts/Base.astro';
+import { OWNER } from '../lib/site';
+import type { ProjectView } from '../lib/work';
+import About from './About.astro';
+import Contact from './Contact.astro';
+import Footer from './Footer.astro';
+import Hero from './Hero.astro';
+import Services from './Services.astro';
+import TopBar from './TopBar.astro';
+import WorkStage from './WorkStage.astro';
+
+interface Props {
+  locale: Locale;
+  /** The projects to show, in order (pages/index.astro chooses them). */
+  projects: readonly ProjectView[];
+}
+
+const { locale, projects } = Astro.props;
+const t = messages(locale);
+---
+
+<Base locale={locale} title={`${OWNER.name} · ${t.role}`} path="/">
+  <TopBar locale={locale} path="/" over />
+  <main id="content">
+    <Hero locale={locale} />
+    {projects.length > 0 && <WorkStage locale={locale} projects={projects} />}
+    <About locale={locale} />
+    <Services locale={locale} />
+    <Contact locale={locale} />
+  </main>
+  <Footer locale={locale} path="/" />
+</Base>

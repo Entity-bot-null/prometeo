@@ -1,5 +1,5 @@
 // `pnpm smoke --url <public URL> --api <API URL> [--release <commit SHA>]
-// [--require-app-links] [--platform product|audit]`: the smoke test of a
+// [--require-app-links] [--platform product|audit|site]`: the smoke test of a
 // public surface and its API, after a deployment, a restore or a recovery,
 // and against the local stacks (docs/testing.md#smoke-test).
 // Read-only: it signs nobody in and writes nothing, so it is safe against
@@ -66,6 +66,16 @@
 //   GET /api/health/ready        404: the probes stay private
 // prometeo:end audit
 //
+// prometeo:begin site
+// --platform site: the portfolio site's image (apps/site), no API (leave
+// --api out). Through the public URL:
+//   GET /healthz                 200: the web server serves
+//   GET /release.json            200 JSON; its release is --release when given
+//   GET /                        200 HTML in English with the security headers
+//   GET /es/                     200: the site in Spanish
+//   GET /<unknown>/              404 with the site's not-found page
+// prometeo:end site
+//
 // On the API itself (--api, from inside the platform's network: the probes
 // are not public), either platform:
 //   GET /api/health/live         200
@@ -89,9 +99,11 @@ const { values } = parseArgs({
 });
 
 const USAGE =
-  'Usage: pnpm smoke --url <public URL> --api <API URL> [--release <commit SHA>] [--require-app-links] [--platform product|audit]';
-if (values.platform !== 'product' && values.platform !== 'audit') {
-  console.error(`--platform is product or audit (got "${String(values.platform)}")\n${USAGE}`);
+  'Usage: pnpm smoke --url <public URL> --api <API URL> [--release <commit SHA>] [--require-app-links] [--platform product|audit|site]';
+if (!['product', 'audit', 'site'].includes(String(values.platform))) {
+  console.error(
+    `--platform is product, audit or site (got "${String(values.platform)}")\n${USAGE}`,
+  );
   process.exit(2);
 }
 
@@ -398,6 +410,45 @@ if (site !== undefined && values.platform === 'audit') {
   await probesNotPublic(site);
 }
 // prometeo:end audit
+
+// prometeo:begin site
+if (site !== undefined && values.platform === 'site') {
+  await expect('web server health', `${site}/healthz`, (response) => {
+    status(response, 200);
+  });
+
+  await expect('release', `${site}/release.json`, (response, body) => {
+    status(response, 200);
+    const { release } = json(body);
+    if (values.release !== undefined && release !== values.release) {
+      throw new Error(`release ${String(release)}, expected ${values.release}`);
+    }
+    return `release ${String(release)}`;
+  });
+
+  await expect('home page', `${site}/`, (response, body) => {
+    status(response, 200);
+    if (!body.includes('<html lang="en">')) throw new Error('not the site in English');
+    securityHeaders(response);
+    // The pages are built for a placeholder origin the server replaces: one
+    // left means the server's SITE_ORIGIN never reached them.
+    if (body.includes('public-origin.invalid'))
+      throw new Error('the placeholder origin was served');
+  });
+
+  await expect('home page in Spanish', `${site}/es/`, (response, body) => {
+    status(response, 200);
+    if (!body.includes('<html lang="es">')) throw new Error('not the site in Spanish');
+  });
+
+  await expect('not-found page', `${site}/smoke-test-unknown-page/`, (response, body) => {
+    status(response, 404);
+    if (!body.includes('<meta name="robots" content="noindex">')) {
+      throw new Error("not the site's not-found page");
+    }
+  });
+}
+// prometeo:end site
 
 if (api !== undefined) {
   await expect('API liveness', `${api}/api/health/live`, (response) => {

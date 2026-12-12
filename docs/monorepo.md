@@ -132,6 +132,12 @@ listed in `prometeo.json`; `pnpm prometeo status` prints them.
   its signals. Needs nothing: Audit Hub is an independent deployable with its own database.
 
 <!-- prometeo:end audit -->
+<!-- prometeo:begin site -->
+
+- **`site`**: `apps/site` (its image included), `e2e/site`, `docs/site.md` and the
+  `deploy-site.yml` workflow (GitHub Pages). Needs nothing: it is a project of its own.
+
+<!-- prometeo:end site -->
 
 The public web image (`deploy/web-image`) belongs to `landing` and `web` together: it goes only
 when both are dropped. A path shared by several targets goes only when every one of them is.
@@ -150,11 +156,13 @@ project keeps.
 | `app-audit`      | api, mobile, landing, audit      | a mobile product with its own Audit Hub                |
 | `platform-audit` | api, web, mobile, landing, audit | a multiplatform product with its own Audit Hub         |
 | `audit`          | audit                            | an Audit Hub instance, for one or several applications |
+| `site`           | site                             | a static portfolio site, on its own                    |
 | `full`           | every target                     | the template itself                                    |
 
 Only the product's clients combine: the web app, the mobile app or both, always with the product
 API and the public site. Audit Hub runs alone, or embedded in a product, where its connectors can
-audit the product's own apps.
+audit the product's own apps. The portfolio site (`site`) stands alone: a person's or a studio's
+portfolio, unrelated to the product and to Audit Hub.
 
 `--targets` takes any set whose requirements hold (`web` without `api` is refused); a set that
 matches no profile is recorded as `custom`.

@@ -7,7 +7,7 @@ import { buildContexts, ensureImage, pullableImage, toolImage } from './tool-ima
 /**
  * The server images' Dockerfiles this project holds (a project keeps the
  * apps of its profile only): the APIs', the public web image's, the audit
- * panel's.
+ * panel's, the portfolio site's.
  */
 const SERVER_DOCKERFILES = [
   // prometeo:begin api
@@ -18,6 +18,9 @@ const SERVER_DOCKERFILES = [
   'apps/audit-api/Dockerfile',
   'apps/audit-panel/Dockerfile',
   // prometeo:end audit
+  // prometeo:begin site
+  'apps/site/Dockerfile',
+  // prometeo:end site
 ].filter((file) => existsSync(new URL(`../${file}`, import.meta.url)));
 
 const DIGEST = `@sha256:${'a'.repeat(64)}`;

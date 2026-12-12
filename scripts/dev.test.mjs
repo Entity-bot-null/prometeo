@@ -94,7 +94,7 @@ describe('DEV_SERVERS', () => {
 });
 
 describe('devPlan', () => {
-  const EVERY = ['api', 'audit-api', 'web', 'audit-panel', 'landing'];
+  const EVERY = ['api', 'audit-api', 'web', 'audit-panel', 'landing', 'site'];
 
   test('every dev server present, and the services of the APIs among them', () => {
     assert.deepEqual(devPlan({ present: EVERY }), {

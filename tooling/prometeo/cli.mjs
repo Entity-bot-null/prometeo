@@ -13,7 +13,8 @@
 // Options: --name <package name> (init: the root package's new name),
 // --dry-run (print the plan, change nothing), --yes (no confirmation),
 // --force (run on a working tree with uncommitted changes), --no-install
-// (skip the `pnpm install` that updates the lockfile).
+// (skip the `pnpm install` that updates the lockfile, and the `pnpm contract`
+// that regenerates the contracts after it).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
@@ -156,6 +157,15 @@ async function shape(choice, options) {
     process.stdout.write('\nUpdating the lockfile (pnpm install)...\n');
     const install = spawnSync('pnpm', ['install'], { cwd: ROOT, stdio: 'inherit' });
     if (install.status !== 0) fail('pnpm install failed: fix it, then run `pnpm prometeo check`');
+    // The APIs that stay no longer serve what was dropped (the mobile sessions'
+    // routes, for one): their contracts and the clients' types follow, or each
+    // API's drift spec and each client's typecheck fail (docs/api-conventions.md).
+    process.stdout.write('\nRegenerating the contracts (pnpm contract)...\n');
+    const contract = spawnSync('pnpm', ['run', '--if-present', 'contract'], {
+      cwd: ROOT,
+      stdio: 'inherit',
+    });
+    if (contract.status !== 0) fail('pnpm contract failed: fix it, then run `pnpm contract`');
   }
   const findings = checkProject(ROOT);
   if (findings.length > 0) {

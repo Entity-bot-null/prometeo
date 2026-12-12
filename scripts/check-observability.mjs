@@ -9,6 +9,10 @@
 // prometeo:begin web
 //   the Web Vitals the web app reports through it (apps/web);
 // prometeo:end web
+// prometeo:begin mobile
+//   the mobile app's push notifications and minimum version, which it
+//   records (apps/mobile);
+// prometeo:end mobile
 // prometeo:begin audit
 //   Audit Hub's (apps/audit-api, job "audit-api").
 // prometeo:end audit
@@ -46,7 +50,8 @@
 // backend holds for its job (the local one: docker compose --profile
 // observability, with traffic that exercises every metric;
 // docs/observability.md#metric-catalog). Metrics another set of the same job
-// lists (the web app's Web Vitals) are written back to that set's catalog.
+// lists (the web app's Web Vitals, the mobile app's push notifications) are
+// written back to that set's catalog.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -100,6 +105,18 @@ export const SETS = [
     runbooks: 'docs/incident-response.md',
   },
   // prometeo:end web
+  // prometeo:begin mobile
+  {
+    // Recorded by the product API's code for the mobile app (push
+    // notifications, the minimum app version), so its job.
+    name: "the mobile app's signals",
+    app: 'mobile',
+    job: 'api',
+    catalog: 'api-mobile-metrics.json',
+    files: /^mobile-app/,
+    runbooks: 'docs/incident-response.md',
+  },
+  // prometeo:end mobile
   // prometeo:begin audit
   {
     name: 'Audit Hub',
@@ -622,8 +639,9 @@ function catalogSeries(catalog) {
 /**
  * Rewrites the catalog of an app's API from the series a backend holds for
  * its job. Metrics that another present set of the same job lists (the web
- * app's Web Vitals, which the product API records) go back to that set's
- * catalog; every other metric goes to the app's.
+ * app's Web Vitals, the mobile app's push notifications and minimum version,
+ * which the product API records) go back to that set's catalog; every other
+ * metric goes to the app's.
  * @param {string} url Prometheus base URL
  * @param {string} app
  * @param {string | undefined} job the job, when OTEL_SERVICE_NAME is not the set's

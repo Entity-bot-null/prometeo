@@ -29,17 +29,16 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   readlinkSync,
   rmSync,
   symlinkSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { API_WIRING_MARK, KINDS, PRODUCT } from './connector.mjs';
+import { newWorkCopy } from './lib/work-folder.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -137,7 +136,7 @@ function main() {
     );
     return;
   }
-  const work = mkdtempSync(join(tmpdir(), 'connector-check-'));
+  const work = newWorkCopy('connector-check', 'copy-');
   console.log(`Checking ${kinds.join(', ')} in ${work}`);
   /** @type {Step[]} */
   const steps = [];

@@ -455,17 +455,29 @@ belongs to the set its name starts with, a set is checked when its app exists, a
 | `observability/grafana/dashboards.yaml`      | the local backend's dashboard provider (folder "Application")         |
 
 Each set adds its catalog, dashboards, rule files and tests.
+
+**Sets follow the targets** ([monorepo.md](monorepo.md#targets)). A set belongs to the target of
+its app (`app` in `SETS`), and its files are that target's in `OWNERSHIP` of
+`tooling/prometeo/targets.mjs`, so `pnpm prometeo init` deletes them with the target and
+`pnpm observability:check` refuses any it left behind. A client whose signals the product API
+records (the web app's Web Vitals, the mobile app's push notifications and minimum version) has
+a set of its own on the API's job: its own catalog, so the API's catalog lists only what the API
+records in every project, and its own dashboard and rule files, since dashboards (JSON) and rule
+groups cannot be cut in part. The code that records those metrics in the API is the target's too:
+its own files, or the target's marked blocks of `src/observability/metrics.ts` and of
+`metrics-catalog.spec.ts`. A metric goes in the catalog of the target whose code records it, and
+its panels and alerts in that target's files: when the code goes, they go with it.
 <!-- prometeo:begin api -->
 
 The product API's set (job `api`, runbooks in [incident-response.md](incident-response.md)):
 
-| File                                                | What                                                                                                                                                                                 |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `observability/api-metrics.json`                    | the series the product API exports ([Metric catalog](#metric-catalog))                                                                                                               |
-| `observability/grafana/dashboards/api-service.json` | "API service": rate, errors and latency per route, 5xx by origin, readiness, Node.js runtime, database, cache, Redis, external calls, degraded features, email, installed apps, push |
-| `observability/grafana/dashboards/api-slo.json`     | "API SLOs": objective, SLI and error budget over 30 days, burn rate per alert window, the SLO alerts                                                                                 |
-| `observability/prometheus/rules/api-slo.yaml`       | the availability and latency SLOs: recording rules and multiwindow burn-rate alerts ([alerting.md](alerting.md#slis-and-slos))                                                       |
-| `observability/prometheus/rules/api-alerts.yaml`    | symptom alerts ([below](#alerts))                                                                                                                                                    |
+| File                                                | What                                                                                                                                                           |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `observability/api-metrics.json`                    | the series the product API exports ([Metric catalog](#metric-catalog))                                                                                         |
+| `observability/grafana/dashboards/api-service.json` | "API service": rate, errors and latency per route, 5xx by origin, readiness, Node.js runtime, database, cache, Redis, external calls, degraded features, email |
+| `observability/grafana/dashboards/api-slo.json`     | "API SLOs": objective, SLI and error budget over 30 days, burn rate per alert window, the SLO alerts                                                           |
+| `observability/prometheus/rules/api-slo.yaml`       | the availability and latency SLOs: recording rules and multiwindow burn-rate alerts ([alerting.md](alerting.md#slis-and-slos))                                 |
+| `observability/prometheus/rules/api-alerts.yaml`    | symptom alerts ([below](#alerts))                                                                                                                              |
 
 <!-- prometeo:end api -->
 <!-- prometeo:begin web -->
@@ -480,6 +492,19 @@ The web app's Web Vitals set (recorded by the product API, so job `api` too; run
 | `observability/prometheus/rules/web-vitals-alerts.yaml` | a page's LCP, INP or CLS p75 above "good" ([below](#alerts))                            |
 
 <!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
+
+The mobile app's set (recorded by the product API's code for the app, so job `api` too; runbooks
+[15. Installed apps refused as outdated](incident-response.md#15-installed-apps-refused-as-outdated)
+and [19. Push notifications not delivered](incident-response.md#19-push-notifications-not-delivered)):
+
+| File                                                    | What                                                                                                                                               |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `observability/api-mobile-metrics.json`                 | the push notification and outdated-app series, apart from the API's catalog ([Metrics](#metrics))                                                  |
+| `observability/grafana/dashboards/mobile-app.json`      | "Mobile app": installed apps refused as outdated, by platform and as a share of requests; the push outbox, deliveries by outcome, devices disabled |
+| `observability/prometheus/rules/mobile-app-alerts.yaml` | push backlog, push notifications given up on, installed apps refused ([below](#alerts))                                                            |
+
+<!-- prometeo:end mobile -->
 <!-- prometeo:begin audit -->
 
 Audit Hub's set (job `audit-api`): `observability/audit-api-metrics.json` and the `audit-*`
@@ -521,29 +546,25 @@ unit test.
 
 The product API's alerts (`api-slo.yaml`, `api-alerts.yaml`):
 
-| Alert                           | Severity | Fires when                                                                                                 | Runbook                                                                                              |
-| ------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `ApiAvailabilityBudgetFastBurn` | critical | 5xx burn rate above 14.4 over 1 hour and over 5 minutes, at least 100 requests in the hour                 | [5. High 5xx rate](incident-response.md#5-high-5xx-rate)                                             |
-| `ApiAvailabilityBudgetSlowBurn` | warning  | burn rate above 6 over 6 hours and 30 minutes, or above 1 over 3 days and 6 hours                          | [5. High 5xx rate](incident-response.md#5-high-5xx-rate)                                             |
-| `ApiLatencyBudgetFastBurn`      | critical | the same burn rates, counting responses slower than 500 ms (`/api/auth/*` excluded)                        | [6. High latency](incident-response.md#6-high-latency)                                               |
-| `ApiLatencyBudgetSlowBurn`      | warning  | as the availability slow burn, for the latency SLO                                                         | [6. High latency](incident-response.md#6-high-latency)                                               |
-| `ApiReadinessFailing`           | critical | an instance's readiness answered 503 in every 2-minute window for 2 minutes                                | [2. Readiness failing](incident-response.md#2-readiness-failing)                                     |
-| `ApiDatabaseErrors`             | critical | 5xx with origin `database` for 2 minutes                                                                   | [3. Database unavailable](incident-response.md#3-database-unavailable)                               |
-| `ApiRouteErrorRatioHigh`        | warning  | a route's 5xx above 5 % for 10 minutes, with at least 20 requests                                          | [5. High 5xx rate](incident-response.md#5-high-5xx-rate)                                             |
-| `ApiRouteLatencyHigh`           | warning  | a route's p95 above 500 ms for 15 minutes (authentication excluded)                                        | [6. High latency](incident-response.md#6-high-latency)                                               |
-| `ApiDegradedMode`               | warning  | a feature served by its fallback for 5 minutes (Redis or the cache store down)                             | [4. Redis unavailable](incident-response.md#4-redis-unavailable)                                     |
-| `ApiDependencyFailing`          | warning  | over 5 % of a dependency's calls failing for 10 minutes, with at least 20 calls                            | [12. External dependency outage](incident-response.md#12-external-dependency-outage)                 |
-| `ApiDatabasePoolSaturated`      | warning  | requests waiting for a database connection for 5 minutes                                                   | [6. High latency](incident-response.md#6-high-latency)                                               |
-| `ApiEventLoopDelayHigh`         | warning  | event loop p99 above 200 ms for 15 minutes                                                                 | [7. Memory or CPU pressure](incident-response.md#7-memory-or-cpu-pressure)                           |
-| `ApiMetricsAbsent`              | warning  | no metrics from the API for 10 minutes (the dead man's switch: every other alert is blind)                 | [1. API down](incident-response.md#1-api-down)                                                       |
-| `ApiMailBacklog`                | warning  | the oldest message in the outbox has waited more than 15 minutes, for 10 minutes                           | [16. Email not delivered](incident-response.md#16-email-not-delivered)                               |
-| `ApiMailDeliveryFailed`         | warning  | a message given up on (refused for good, or out of attempts) in the last 30 minutes                        | [16. Email not delivered](incident-response.md#16-email-not-delivered)                               |
-| `ApiPushBacklog`                | warning  | the oldest notification in the push outbox has waited more than 15 minutes, for 10 minutes                 | [19. Push notifications not delivered](incident-response.md#19-push-notifications-not-delivered)     |
-| `ApiPushDeliveryFailed`         | warning  | a notification given up on (refused for good, or out of attempts; not a dead token) in the last 30 minutes | [19. Push notifications not delivered](incident-response.md#19-push-notifications-not-delivered)     |
-| `ApiClientsRefusedAsOutdated`   | warning  | over 20 % of the requests refused with 426 for one platform, at least 20 in 15 minutes, for 30 minutes     | [15. Installed apps refused as outdated](incident-response.md#15-installed-apps-refused-as-outdated) |
+| Alert                           | Severity | Fires when                                                                                 | Runbook                                                                              |
+| ------------------------------- | -------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| `ApiAvailabilityBudgetFastBurn` | critical | 5xx burn rate above 14.4 over 1 hour and over 5 minutes, at least 100 requests in the hour | [5. High 5xx rate](incident-response.md#5-high-5xx-rate)                             |
+| `ApiAvailabilityBudgetSlowBurn` | warning  | burn rate above 6 over 6 hours and 30 minutes, or above 1 over 3 days and 6 hours          | [5. High 5xx rate](incident-response.md#5-high-5xx-rate)                             |
+| `ApiLatencyBudgetFastBurn`      | critical | the same burn rates, counting responses slower than 500 ms (`/api/auth/*` excluded)        | [6. High latency](incident-response.md#6-high-latency)                               |
+| `ApiLatencyBudgetSlowBurn`      | warning  | as the availability slow burn, for the latency SLO                                         | [6. High latency](incident-response.md#6-high-latency)                               |
+| `ApiReadinessFailing`           | critical | an instance's readiness answered 503 in every 2-minute window for 2 minutes                | [2. Readiness failing](incident-response.md#2-readiness-failing)                     |
+| `ApiDatabaseErrors`             | critical | 5xx with origin `database` for 2 minutes                                                   | [3. Database unavailable](incident-response.md#3-database-unavailable)               |
+| `ApiRouteErrorRatioHigh`        | warning  | a route's 5xx above 5 % for 10 minutes, with at least 20 requests                          | [5. High 5xx rate](incident-response.md#5-high-5xx-rate)                             |
+| `ApiRouteLatencyHigh`           | warning  | a route's p95 above 500 ms for 15 minutes (authentication excluded)                        | [6. High latency](incident-response.md#6-high-latency)                               |
+| `ApiDegradedMode`               | warning  | a feature served by its fallback for 5 minutes (Redis or the cache store down)             | [4. Redis unavailable](incident-response.md#4-redis-unavailable)                     |
+| `ApiDependencyFailing`          | warning  | over 5 % of a dependency's calls failing for 10 minutes, with at least 20 calls            | [12. External dependency outage](incident-response.md#12-external-dependency-outage) |
+| `ApiDatabasePoolSaturated`      | warning  | requests waiting for a database connection for 5 minutes                                   | [6. High latency](incident-response.md#6-high-latency)                               |
+| `ApiEventLoopDelayHigh`         | warning  | event loop p99 above 200 ms for 15 minutes                                                 | [7. Memory or CPU pressure](incident-response.md#7-memory-or-cpu-pressure)           |
+| `ApiMetricsAbsent`              | warning  | no metrics from the API for 10 minutes (the dead man's switch: every other alert is blind) | [1. API down](incident-response.md#1-api-down)                                       |
+| `ApiMailBacklog`                | warning  | the oldest message in the outbox has waited more than 15 minutes, for 10 minutes           | [16. Email not delivered](incident-response.md#16-email-not-delivered)               |
+| `ApiMailDeliveryFailed`         | warning  | a message given up on (refused for good, or out of attempts) in the last 30 minutes        | [16. Email not delivered](incident-response.md#16-email-not-delivered)               |
 
-The last three watch the mobile app's push notifications and minimum version: in a project without
-it they never fire. Health probes are not in the HTTP metrics: `ApiReadinessFailing` counts the
+Health probes are not in the HTTP metrics: `ApiReadinessFailing` counts the
 503s the error filter records
 (`app_server_errors_total{error_origin="unavailable", http_route="/api/health/ready"}`), so
 something must probe readiness (the orchestrator, or an internal uptime check). On the product's
@@ -555,7 +576,16 @@ alerts and the uptime check. `ApiMetricsAbsent` names the job `api`: edit it if
 <!-- prometeo:end api -->
 <!-- prometeo:begin mobile -->
 
-A refused install stops calling the API once it shows the update screen, so after a minimum is
+The mobile app's alerts (`mobile-app-alerts.yaml`), on the product API's job, dashboard "Mobile
+app":
+
+| Alert                         | Severity | Fires when                                                                                                 | Runbook                                                                                              |
+| ----------------------------- | -------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `ApiPushBacklog`              | warning  | the oldest notification in the push outbox has waited more than 15 minutes, for 10 minutes                 | [19. Push notifications not delivered](incident-response.md#19-push-notifications-not-delivered)     |
+| `ApiPushDeliveryFailed`       | warning  | a notification given up on (refused for good, or out of attempts; not a dead token) in the last 30 minutes | [19. Push notifications not delivered](incident-response.md#19-push-notifications-not-delivered)     |
+| `ApiClientsRefusedAsOutdated` | warning  | over 20 % of the requests refused with 426 for one platform, at least 20 in 15 minutes, for 30 minutes     | [15. Installed apps refused as outdated](incident-response.md#15-installed-apps-refused-as-outdated) |
+
+They keep the `Api` prefix of the product API's alerts, whose job they read. A refused install stops calling the API once it shows the update screen, so after a minimum is
 raised for a version the store offers, the share of 426 stays small: `ApiClientsRefusedAsOutdated`
 fires when most installs of a platform are refused, which is what a minimum above the store's
 version does ([releases.md](releases.md#minimum-supported-version)). The app's own crashes are not
@@ -708,6 +738,12 @@ the series recording rules write, nothing else: `pnpm observability:check` refus
 
 The product API's catalog is `observability/api-metrics.json`.
 <!-- prometeo:end api -->
+<!-- prometeo:begin mobile -->
+
+The push notification and outdated-app series it records for the mobile app are in
+`observability/api-mobile-metrics.json`, apart, so a project without the mobile app drops them with
+it (and the code that records them); the catalog update below writes them back there.
+<!-- prometeo:end mobile -->
 <!-- prometeo:begin web -->
 
 The Web Vitals histograms it records for the web app are in `observability/api-web-metrics.json`,

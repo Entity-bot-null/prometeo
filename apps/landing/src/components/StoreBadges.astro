@@ -12,13 +12,13 @@ const { locale } = Astro.props;
 const t = messages(locale);
 const links = storeLinks();
 const LABELS: Record<StoreId, string> = {
-  appStore: t.download.appStore,
-  googlePlay: t.download.googlePlay,
+  appStore: t.getStarted.mobile.appStore,
+  googlePlay: t.getStarted.mobile.googlePlay,
 };
 ---
 
 {links.length === 0 ? (
-  <p class="text-lead font-semibold">{t.download.soon}</p>
+  <p class="text-lead font-semibold">{t.getStarted.mobile.soon}</p>
 ) : (
   <ul class="flex flex-wrap gap-4" role="list">
     {links.map(({ id, href }) => (

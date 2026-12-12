@@ -109,20 +109,23 @@ listed in `prometeo.json`; `pnpm prometeo status` prints them.
 <!-- prometeo:begin web -->
 
 - **`web`**: `apps/web`, `e2e/web`, the SPA's routes and headers in the public web image, the Web
-  Vitals signals. Needs `api`.
+  Vitals signals, and the landing's way into the web app. Needs `api`.
 
 <!-- prometeo:end web -->
 <!-- prometeo:begin mobile -->
 
 - **`mobile`**: `apps/mobile`, the EAS and Android end-to-end workflows, the app's link files and
-  open-in-app page in the public web image, the agents' Expo tooling and the mobile docs. Needs
-  `api` and `landing` (the stores require a public privacy policy and account deletion page).
+  open-in-app page in the public web image, the landing's store badges and picture of the app, the
+  agents' Expo tooling, the mobile docs, and the product API's code for the app (mobile sessions,
+  devices and push notifications, the minimum app version) with its signals. Needs `api` and
+  `landing` (the stores require a public privacy policy and account deletion page).
 
 <!-- prometeo:end mobile -->
 <!-- prometeo:begin landing -->
 
 - **`landing`**: `apps/landing`, `e2e/landing`, its routes in the public web image. Needs
-  nothing.
+  nothing. It offers the clients the project keeps, `web`, `mobile` or both
+  ([how-to.md](how-to.md#the-clients-on-the-landing)).
 
 <!-- prometeo:end landing -->
 <!-- prometeo:begin audit -->
@@ -141,6 +144,18 @@ listed in `prometeo.json`; `pnpm prometeo status` prints them.
 
 The public web image (`deploy/web-image`) belongs to `landing` and `web` together: it goes only
 when both are dropped. A path shared by several targets goes only when every one of them is.
+
+**Observability follows the targets.** `observability/` holds one set of files per signal source
+(`SETS` in `scripts/check-observability.mjs`): a metric catalog, dashboards, alert rules and their
+tests, named after the set. Each set's files are its target's in `OWNERSHIP`, never split by
+markers (dashboards and catalogs are JSON, and an alert's rule group, test and dashboard go
+together), so a profile keeps exactly the signals of the code it keeps. A client whose signals the
+product API records has its own set on the API's job: its catalog lists the metrics its code in
+the API records (marked in the API's `src/observability/metrics.ts`), and its panels and alerts
+live in its own dashboard and rule files. Docs about them are marked for the target.
+`pnpm observability:check` refuses a set's file whose app is gone, and the registry's tests run
+its checks (without Docker) on every shaped profile
+([observability.md](observability.md#dashboards-and-alerts-as-code)).
 
 ## Profiles
 
@@ -194,7 +209,7 @@ which needs no install):
 Options of `init` and `remove`: `--dry-run` prints the plan and changes nothing; `--yes` applies
 without asking; `--force` runs on a working tree with uncommitted changes (refused otherwise, so
 `git` can undo the result); `--no-install` skips the `pnpm install` that updates the lockfile
-afterwards; `--name <package name>` (`init` only) renames the root package.
+afterwards, and the `pnpm contract` that follows it; `--name <package name>` (`init` only) renames the root package.
 
 What `init` and `remove` do, in order:
 
@@ -210,8 +225,10 @@ What `init` and `remove` do, in order:
    the template guide, `docs/template/`; and every block marked `template`).
 5. Write the profile and the targets kept to `prometeo.json`; with `--name`, rename the root
    package.
-6. Run `pnpm install`, then `pnpm prometeo check`: it fails, listing each finding, when anything
-   still refers to what was dropped.
+6. Run `pnpm install`, then `pnpm contract`: the APIs kept no longer serve what was dropped (the
+   mobile sessions' routes without `mobile`), so their OpenAPI documents and the clients' types are
+   regenerated. Then `pnpm prometeo check`: it fails, listing each finding, when anything still
+   refers to what was dropped.
 
 A dropped target cannot be added back: start again from the template. Run `pnpm verify` after
 shaping, then commit the result.

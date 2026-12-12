@@ -1,0 +1,34 @@
+---
+// A picture of the web app in a browser window: the home page a signed-in
+// member lands on, as the template ships it (apps/web: the name and the way
+// to the account above, a welcome below). Replace it with the product's own
+// first page.
+import { SITE_NAME } from '../../lib/site';
+
+interface Props {
+  label: string;
+}
+
+const { label } = Astro.props;
+---
+
+<div data-ui role="img" aria-label={label} class="browser">
+  <div class="browser-bar">
+    <span class="size-2.5 rounded-full bg-muted"></span>
+    <span class="size-2.5 rounded-full bg-muted"></span>
+    <span class="size-2.5 rounded-full bg-muted"></span>
+    <span class="ml-3 flex-1 truncate rounded-full bg-panel px-3 py-0.5 text-small text-panel-muted">
+      /app/
+    </span>
+  </div>
+  <div class="ui flex min-h-80 flex-col">
+    <div class="flex items-baseline justify-between border-b border-panel-line px-5 py-3">
+      <span class="font-bold">{SITE_NAME}</span>
+      <span class="font-semibold underline decoration-2 underline-offset-[0.35em]">Account</span>
+    </div>
+    <div class="flex flex-col gap-3 px-5 pt-8">
+      <p class="text-[1.375rem] leading-tight font-bold">Welcome, Member</p>
+      <p class="text-panel-muted">Signed in as member@example.com (member).</p>
+    </div>
+  </div>
+</div>

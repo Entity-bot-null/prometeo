@@ -103,7 +103,7 @@ pnpm docs:check          # every link of the docs reaches a file and a heading t
 ```
 
 With Docker running, the rest of what CI runs: `pnpm services:up`, then `pnpm test:integration`;
-`pnpm build`, then `pnpm test:e2e` ([testing.md](../testing.md)).
+`pnpm test:e2e`, which builds the apps its suites serve ([testing.md](../testing.md)).
 
 ## 6. Commit, then set it up
 

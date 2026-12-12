@@ -157,8 +157,9 @@ pnpm prometeo remove <target>                            # drop one more target 
 `init` runs on a clean working tree (commit or stash first, or `--force`). It lists what it deletes
 and asks before it applies anything (`--yes` skips the question). Then it deletes the apps,
 folders, root scripts and marked blocks of every target the profile leaves out, renames the root
-package (`--name`), writes `prometeo.json`, runs `pnpm install` to update the lockfile (unless
-`--no-install`) and ends with `The project is consistent.` Commit the result. `--targets api,web`
+package (`--name`), writes `prometeo.json`, runs `pnpm install` to update the lockfile and
+`pnpm contract` to regenerate the APIs' contracts and the clients' types (unless `--no-install`)
+and ends with `The project is consistent.` Commit the result. `--targets api,web`
 takes an explicit list instead of a profile; a target that needs another (`web` and `mobile` need
 `api`, `mobile` needs `landing`) is refused without it. A dropped target cannot be added back.
 Details: [monorepo.md](monorepo.md#profiles).
@@ -360,7 +361,7 @@ Once now, so you know the machine is set up like CI:
 pnpm verify              # format, lint, types, tests with coverage, build, budgets, security
 pnpm test:integration    # each API against PostgreSQL, Redis and Mailpit (services up)
 pnpm test:scripts        # the repository scripts' own tests
-pnpm test:e2e            # the browser suites, on the built apps (after pnpm build, which verify runs)
+pnpm test:e2e            # the browser suites, on the built apps (it builds them first)
 pnpm sast                # Semgrep (Docker)
 pnpm lint:workflows      # actionlint, zizmor, shellcheck (Docker)
 pnpm observability:check # dashboards and alert rules, promtool tests (Docker)
@@ -460,8 +461,8 @@ The suites, each next to its code ([testing.md](testing.md) says how to write th
   `apps/*/coverage/`.
 - `pnpm test:integration`: each API over HTTP against PostgreSQL, Redis and Mailpit, on its test
   database (`<db>_test`); the services up.
-- `pnpm test:e2e`: the browser suites (Playwright), each with the servers it needs; after
-  `pnpm build`, with the services up for the suites with an API. `E2E_SUITES=<suite>[,<suite>]`
+- `pnpm test:e2e`: the browser suites (Playwright), each with the servers it needs, on the
+  apps it builds first; with the services up for the suites with an API. `E2E_SUITES=<suite>[,<suite>]`
   runs some only.
 - `pnpm test:scripts`: the tests of the repository's scripts (`scripts/`, `tooling/`, the apps'
   and packages' `scripts/`).
@@ -805,11 +806,18 @@ platforms), `bundle:check`, `perf:check`, `test`, `test:e2e`, `test:e2e:stack`, 
 
 The public site in `apps/landing` (Astro): the home page, privacy, account deletion and a not-found
 page, in English (`/`) and Spanish (`/es/`), with no client JavaScript (the CSP has
-`script-src 'none'` and the budget is 0 kB).
+`script-src 'none'` and the budget is 0 kB). It offers the product's clients, and only those: what
+the project drops goes from the site too ([how-to.md](how-to.md#the-clients-on-the-landing)).
 <!-- prometeo:end landing -->
+<!-- prometeo:begin web -->
+
+With the web app its actions open it at `/app/` (the header's "Sign in", the home page's "Start in
+your browser") and the home page shows it in a browser window.
+<!-- prometeo:end web -->
 <!-- prometeo:begin mobile -->
 
-With the mobile app it also says where to download it and serves the page its links show where
+With the mobile app it also says where to download it (the store badges, the phone on the home
+page) and serves the page its links show where
 the app does not open them; the account deletion page is the URL Google Play's Data safety form
 asks for.
 <!-- prometeo:end mobile -->

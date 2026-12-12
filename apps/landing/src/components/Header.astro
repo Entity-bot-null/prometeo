@@ -1,7 +1,11 @@
 ---
 // The top of every page: the name (home in this language), the language
-// links and the way to the app's download. No bar around it: the page's ground.
+// links and the way into each client the project has: the web app, the mobile
+// app's download. No bar around it: the page's ground.
 import { LOCALES, localePath, messages, type Locale } from '../i18n';
+// prometeo:begin web
+import { APP_LINKS_PATH } from '../lib/links';
+// prometeo:end web
 import { SITE_NAME } from '../lib/site';
 
 interface Props {
@@ -33,11 +37,20 @@ const t = messages(locale);
           </a>
         </li>
       ))}
+      {/* prometeo:begin web */}
       <li>
-        <a href={`${localePath(locale)}#download`} class="link font-semibold">
-          {t.header.getApp}
+        <a href={APP_LINKS_PATH} class="link font-semibold">
+          {t.actions.signIn}
         </a>
       </li>
+      {/* prometeo:end web */}
+      {/* prometeo:begin mobile */}
+      <li>
+        <a href={`${localePath(locale)}#get-started`} class="link font-semibold">
+          {t.actions.getApp}
+        </a>
+      </li>
+      {/* prometeo:end mobile */}
     </ul>
   </nav>
 </header>

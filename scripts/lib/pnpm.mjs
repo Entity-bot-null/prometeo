@@ -37,11 +37,12 @@ export function resolvedExecPath(value) {
  * Runs pnpm with `args` from the repository's root, its output passed
  * through; the exit status (1 when it could not start).
  * @param {string[]} args
+ * @param {NodeJS.ProcessEnv} [env] the environment (this process's by default)
  * @returns {number}
  */
-export function runPnpm(args) {
+export function runPnpm(args, env = process.env) {
   const [command, commandArgs] = pnpmCommand(resolvedExecPath(process.env.npm_execpath), args);
-  const run = spawnSync(command, commandArgs, { cwd: ROOT_PATH, stdio: 'inherit' });
+  const run = spawnSync(command, commandArgs, { cwd: ROOT_PATH, stdio: 'inherit', env });
   if (run.error) {
     console.error(`Could not start pnpm (${run.error.message}).`);
     return 1;

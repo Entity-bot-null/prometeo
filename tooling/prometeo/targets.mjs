@@ -136,7 +136,8 @@ export const OWNERSHIP = Object.freeze([
   // public web image, its agent tooling (Expo plugin and MCP), its docs, and
   // the product API's code for the app alone: the session in the body under
   // /api/mobile, push notifications (devices, their outbox and its table
-  // migration), the minimum app version.
+  // migration), the minimum app version, and their signals (catalog,
+  // dashboard, alerts and their tests).
   {
     targets: ['mobile'],
     paths: [
@@ -148,6 +149,10 @@ export const OWNERSHIP = Object.freeze([
       'apps/api/src/infrastructure/push',
       'apps/api/src/common/http/app-version.*',
       'apps/api/prisma/migrations/20261201000050_add_push_notifications',
+      'observability/api-mobile-metrics.json',
+      'observability/grafana/dashboards/mobile-app*.json',
+      'observability/prometheus/rules/mobile-app*.yaml',
+      'observability/prometheus/tests/mobile-app*.test.yaml',
       '.github/workflows/eas-build.yml',
       '.github/workflows/eas-update.yml',
       '.github/workflows/eas-rollback.yml',
@@ -168,6 +173,23 @@ export const OWNERSHIP = Object.freeze([
       'docs/accessibility.md',
       'docs/localization.md',
       'docs/performance.md',
+    ],
+  },
+  // The landing's parts for one client (docs/how-to.md#change-the-landing):
+  // the picture of the web app; the picture of the mobile app, its store
+  // badges and the open-in-app page its links fall back to without a web app.
+  // Their places in shared files are marked web or mobile.
+  { targets: ['web'], paths: ['apps/landing/src/components/fragments/BrowserHome.astro'] },
+  {
+    targets: ['mobile'],
+    paths: [
+      'apps/landing/src/components/fragments/HomeScreen.astro',
+      'apps/landing/src/components/StoreBadges.astro',
+      'apps/landing/src/components/OpenInApp.astro',
+      'apps/landing/src/lib/stores.ts',
+      'apps/landing/src/lib/stores.spec.ts',
+      'apps/landing/src/pages/open-in-app.astro',
+      'apps/landing/src/pages/es/open-in-app.astro',
     ],
   },
   // The public site.

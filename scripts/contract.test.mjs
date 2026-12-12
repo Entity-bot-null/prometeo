@@ -2,8 +2,9 @@
 // order, for the apps a project has. Run: pnpm test:scripts
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { contractSteps } from './contract.mjs';
-import { workspacePackages } from './lib/workspace.mjs';
+import { readFileSync } from 'node:fs';
+import { CONTRACTS, contractSteps, EXPORT_ENV } from './contract.mjs';
+import { hasApp, workspacePackages } from './lib/workspace.mjs';
 
 /** An app's folder (apps/<name>). */
 const app = (/** @type {string} */ name) => `apps/${name}`;
@@ -76,5 +77,26 @@ describe('contractSteps', () => {
       })),
     );
     assert.ok(steps.length > 0);
+  });
+});
+
+describe('EXPORT_ENV', () => {
+  test("is each API's unit-spec environment, so the export is what its drift spec builds", () => {
+    for (const { api } of CONTRACTS) {
+      if (!hasApp(api)) continue;
+      const config = readFileSync(
+        new URL(`../apps/${api}/vitest.config.ts`, import.meta.url),
+        'utf8',
+      );
+      assert.ok(config.includes(`NODE_ENV: '${EXPORT_ENV.NODE_ENV}'`), `${api}: NODE_ENV`);
+      assert.ok(
+        config.includes(`DATABASE_URL: '${EXPORT_ENV.DATABASE_URL}'`),
+        `${api}: DATABASE_URL`,
+      );
+      assert.ok(
+        config.includes("JWT_ACCESS_SECRET: 'unit-only-secret-not-for-real-use-'.padEnd(64, '0')"),
+        `${api}: JWT_ACCESS_SECRET`,
+      );
+    }
   });
 });

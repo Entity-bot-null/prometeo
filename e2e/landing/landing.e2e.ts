@@ -2,22 +2,36 @@ import { expect, test } from '@playwright/test';
 import { LANDING_URL } from '../support/landing.js';
 
 // The public site, as built: both languages, what visitors and search engines
-// follow, and the way to the app's download. The landing is static pages; how
-// the web image serves them next to the app's links and the API is the other
-// spec's (app-links.e2e.ts) and the smoke test's (scripts/smoke-test.mjs).
+// follow, and the way into each client the project has (the web app at /app/,
+// the mobile app's download). The landing is static pages; how the web image
+// serves them next to the apps and the API is the other spec's
+// (app-links.e2e.ts) and the smoke test's (scripts/smoke-test.mjs).
 
-test('the home page says what this is and leads to the download', async ({ page }) => {
+test('the home page says what this is and leads into the product', async ({ page }) => {
   await page.goto('/');
-  await expect(page).toHaveTitle('Template App · Your product, in your pocket');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your product, in your pocket.');
-  const hero = page.getByRole('region', { name: 'Your product, in your pocket.' });
+  await expect(page).toHaveTitle('Template App · Your product, within reach');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your product, within reach.');
+  const hero = page.getByRole('region', { name: 'Your product, within reach.' });
+  await expect(page.getByRole('heading', { name: 'What it does' })).toBeVisible();
+  // prometeo:begin web
+  // The web app: the preview server has no /app/, the web image serves it.
+  await expect(hero.getByRole('img', { name: /The app in a browser/ })).toBeVisible();
+  await expect(hero.getByRole('link', { name: 'Start in your browser' })).toHaveAttribute(
+    'href',
+    '/app/',
+  );
+  await expect(
+    page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Sign in' }),
+  ).toHaveAttribute('href', '/app/');
+  // prometeo:end web
+  // prometeo:begin mobile
   await expect(hero.getByRole('img', { name: /The app on a phone/ })).toBeVisible();
   await hero.getByRole('link', { name: 'Get the app' }).click();
-  await expect(page).toHaveURL(`${LANDING_URL}/#download`);
-  await expect(page.getByRole('heading', { name: 'Get the app', level: 2 })).toBeInViewport();
+  await expect(page).toHaveURL(`${LANDING_URL}/#get-started`);
+  await expect(page.getByRole('heading', { name: 'Start now', level: 2 })).toBeInViewport();
   // No store listing yet: a sentence instead of badges that lead nowhere.
   await expect(page.getByText('Coming soon to the App Store and Google Play.')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'What it does' })).toBeVisible();
+  // prometeo:end mobile
 });
 
 test('a visitor reads the site in Spanish and comes back to English', async ({ page }) => {
@@ -28,7 +42,7 @@ test('a visitor reads the site in Spanish and comes back to English', async ({ p
     .click();
   await expect(page).toHaveURL(`${LANDING_URL}/es/`);
   await expect(page.locator('html')).toHaveAttribute('lang', 'es');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tu producto, en el bolsillo.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tu producto, a tu alcance.');
   await page
     .getByRole('navigation', { name: 'Principal' })
     .getByRole('link', { name: 'English' })

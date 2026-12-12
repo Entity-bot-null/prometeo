@@ -42,6 +42,7 @@ Contents, by the part of the project each recipe changes:
 
 - [The landing](#the-landing)
   - [Change the landing: a text, a section, a page, a language](#change-the-landing)
+  - [The clients on the landing: the web app, the mobile app or both](#the-clients-on-the-landing)
 
 <!-- prometeo:end landing -->
 <!-- prometeo:begin audit -->
@@ -841,6 +842,10 @@ person follows from the message gets a Maestro journey of the stack suite
 5. **Check:** `pnpm observability:check` (Docker): the catalog, the runbook, the dashboard, and
    promtool on the rules and their tests.
 
+A metric that only one client's code in the API records goes with that client's target instead:
+its `record...` function in the target's marked block of `metrics.ts` (and of the spec), its entry
+in the target's catalog, its panels and alerts in the target's files
+([observability.md](observability.md#dashboards-and-alerts-as-code)).
 <!-- prometeo:end api -->
 <!-- prometeo:begin web -->
 
@@ -1303,8 +1308,9 @@ exception for it. Run it with `pnpm dev` (or `pnpm --filter landing dev`) at htt
   `pnpm --filter landing test` fails on an empty text, stray spaces or English left in the Spanish
   dictionary.
 - **The product's name.** `SITE_NAME` in `src/lib/site.ts`. The icon is `public/favicon.svg`, and
-  the picture a shared link shows is `public/og.png`, with the name drawn in it: replace it with the
-  product's, at 1200 × 630 (`SHARE_IMAGE` in the same file; a spec checks the size).
+  the picture a shared link shows is `public/og.png`, with the name drawn in it beside a screen that
+  is no device in particular, so it fits every profile: replace it with the product's, at
+  1200 × 630 (`SHARE_IMAGE` in the same file; a spec checks the size).
 - **The look.** The colours (each with its light and dark value), the five type sizes and the motion
   live in `src/styles/global.css`; components use them through Tailwind classes (`bg-ground`,
   `text-ink`, `text-display`). Keep body text in the full ink and contrast at 4.5:1 or more.
@@ -1331,7 +1337,8 @@ exception for it. Run it with `pnpm dev` (or `pnpm --filter landing dev`) at htt
 - **A picture.** Vector images (SVG) work as they are. Raster images would need an optimizer
   (sharp), which `pnpm-workspace.yaml` keeps out because its binaries are LGPL: put a WebP or AVIF
   in `public/` with its `width`, `height` and `alt`. A picture of the app is drawn in HTML, in
-  `src/components/fragments/`, with `data-ui`, `role="img"` and a label in each language.
+  `src/components/fragments/`, with `data-ui`, `role="img"` and a label in each language (one per
+  client: [below](#the-clients-on-the-landing)).
 - **A script.** There is none: `apps/landing/performance-budget.json` holds JavaScript at 0 kB. A
   script that becomes necessary must reach the page as a file of this origin, never inline (the
   Content-Security-Policy refuses inline scripts; `pnpm perf:check` reads the built pages for
@@ -1342,8 +1349,53 @@ exception for it. Run it with `pnpm dev` (or `pnpm --filter landing dev`) at htt
 
 Check: `pnpm --filter landing test`, `pnpm verify` (its `perf:check` reads the built pages),
 `pnpm test:scripts` (the web server's routes for each language), and
-`pnpm build && E2E_SUITES=landing pnpm test:e2e` (`e2e/landing/landing.e2e.ts` covers both
+`E2E_SUITES=landing pnpm test:e2e` (`e2e/landing/landing.e2e.ts` covers both
 languages, the not-found page and the sitemap).
+
+### The clients on the landing
+
+The landing offers the product's clients and nothing else. The template, with both, shows both;
+the profile a project chooses keeps its own. No setting decides it: the parts of one client are
+[target markers](monorepo.md#target-markers) in the shared files and the registry's `OWNERSHIP`
+for its own files (`tooling/prometeo/targets.mjs`), so `pnpm prometeo init` leaves each profile a
+site with its clients only.
+<!-- prometeo:end landing -->
+<!-- prometeo:begin web -->
+
+The web app (blocks marked `web`):
+
+- **The way in.** "Sign in" in the header and the footer, "Start in your browser" in the hero, the
+  close (`Actions.astro`) and the get-started section (`GetStarted.astro`): all open `/app/`
+  (`APP_LINKS_PATH`, the path the API's `APP_BASE_PATH` and the web image use).
+- **Its picture.** `src/components/fragments/BrowserHome.astro`, a browser window in the hero.
+- **Its texts.** What the browser sends and keeps, on the privacy page; "On the web", on the
+  account deletion page.
+
+<!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
+
+The mobile app (blocks marked `mobile`):
+
+- **The way in.** "Get the app" in the header, the footer, the hero and the close
+  (`Actions.astro`; the second button when the web app's is there too), to the get-started
+  section's store badges (`#get-started`, `StoreBadges.astro`, `src/lib/stores.ts`).
+- **Its picture.** `src/components/fragments/HomeScreen.astro`, a phone in the hero (smaller, in
+  front of the browser window, when the web app is there too).
+- **Its texts and pages.** What the app sends and keeps and its usage analytics, on the privacy
+  page; "From the app", on the account deletion page; the `open-in-app` page, for the app's links
+  without a web app.
+
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin landing -->
+
+A text of one client is marked in `src/i18n/messages.ts`, `en.ts` and `es.ts` alike (the build
+refuses a dictionary that misses a key or has one more). The rest of the site speaks of the product
+as a whole, so the same words hold with one client or two: keep it so when you write a text
+outside a block. A new part of one client follows the same rules: a block around its lines in a
+shared file, its own file in `OWNERSHIP`, its tests in the same blocks of
+`src/components/pages.spec.ts` and `e2e/landing/landing.e2e.ts`. `pnpm test:scripts` shapes a copy
+of the template to every profile with the landing and checks that its landing imports nothing the
+profile dropped and offers each of its clients (`tooling/prometeo/project.test.mjs`).
 
 The landing and the product's apps:
 <!-- prometeo:end landing -->
@@ -1409,7 +1461,7 @@ registers three applications and sends three weeks of their activity.
    in `WEB_VITALS_ROUTES` of `apps/audit-api/src/telemetry/web-vitals.schemas.ts`
    (`webVitalsReporter.spec.ts` fails until it is there). The API authorizes every request anyway.
 4. **Check:** `pnpm verify`, `pnpm --filter audit-api test:integration` (services up), and the
-   browser suite, `pnpm build && E2E_SUITES=audit pnpm test:e2e`.
+   browser suite, `E2E_SUITES=audit pnpm test:e2e`.
 
 ### Add an Audit Hub setting
 
@@ -1680,6 +1732,13 @@ rules `api-alerts.yaml` and `api-slo.yaml`.
 `WEB_VITALS_SAMPLE_RATE`; the dashboard `web-vitals.json`, the rules `web-vitals-alerts.yaml`.
 
 <!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
+
+**The mobile app:** its push notifications and the installed apps refused as outdated reach the
+backend as metrics of the product API; the dashboard `mobile-app.json`, the rules
+`mobile-app-alerts.yaml`.
+
+<!-- prometeo:end mobile -->
 <!-- prometeo:begin audit -->
 
 **Audit Hub:** `apps/audit-api/.env`; the dashboards and rules named `audit-*`, its panel's Web

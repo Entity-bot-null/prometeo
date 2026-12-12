@@ -104,11 +104,13 @@ export function writeManifest(root, manifest) {
 /**
  * The project's text files, relative to its root, with forward slashes:
  * git's tracked and untracked-but-not-ignored files when it is a repository,
- * a filtered walk otherwise.
+ * a filtered walk otherwise. With `binary`, its images, fonts and other
+ * binary files too: every file a copy of the project needs.
  * @param {string} root
+ * @param {{ binary?: boolean }} [options]
  * @returns {string[]}
  */
-export function projectFiles(root) {
+export function projectFiles(root, { binary = false } = {}) {
   /** @type {string[]} */
   let files;
   try {
@@ -126,7 +128,7 @@ export function projectFiles(root) {
   } catch {
     files = walk(root, root);
   }
-  return files.filter((file) => !BINARY_EXTENSIONS.test(file));
+  return binary ? files : files.filter((file) => !BINARY_EXTENSIONS.test(file));
 }
 
 /**

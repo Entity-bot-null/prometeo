@@ -211,7 +211,7 @@ All of it is optional and none of it is in the bundle every visit downloads.
 - **Coverage** (`pnpm test:coverage`): thresholds in `vite.config.ts` (lines 95 %, functions 93 %,
   branches 87 %, statements 93 %), a ratchet: raise them as coverage grows, lower them only in a
   reviewed pull request that says why ([testing.md](testing.md#coverage)).
-- **Browser suite** (`e2e/web`, `E2E_SUITES=web pnpm test:e2e`, after `pnpm build`): Playwright in
+- **Browser suite** (`e2e/web`, `E2E_SUITES=web pnpm test:e2e`, which builds the API and the app first): Playwright in
   Chrome against the built app (`vite preview` on `http://localhost:4173/app/`, `/api` forwarded)
   and the built API on port 3100, on its own database (`<db>_e2e`, reseeded every run), its email
   read from Mailpit ([testing.md](testing.md)).

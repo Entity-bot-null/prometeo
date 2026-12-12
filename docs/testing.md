@@ -109,7 +109,7 @@ From the repository root:
 pnpm test                    # every unit and component suite, once (no services)
 pnpm test:coverage           # the same, with each app's coverage thresholds (CI, pnpm verify)
 pnpm test:integration        # each API on PostgreSQL, Redis and Mailpit (pnpm services:up first)
-pnpm build && pnpm test:e2e  # the browser suites, against the built apps (see Browser end-to-end)
+pnpm test:e2e                # the browser suites, against the built apps (built first; see Browser end-to-end)
 pnpm perf:check              # the bundle budgets, after pnpm build (see Performance budget)
 pnpm test:scripts            # the repository scripts' own tests (node --test)
 pnpm smoke --url <url>       # the smoke test of a deployment or a local stack (see Smoke test)
@@ -506,8 +506,8 @@ its apps. The suites:
 <!-- prometeo:begin landing -->
 
 - **`landing`** (`e2e/landing/landing.e2e.ts`): the built site on its preview server,
-  `http://localhost:4370`, as visitors and search engines see it: the home page and its way to
-  the download, both languages, the privacy and account deletion pages, the skip link, the
+  `http://localhost:4370`, as visitors and search engines see it: the home page and its way into
+  each client the project has, both languages, the privacy and account deletion pages, the skip link, the
   not-found page, `robots.txt` and the sitemap.
 
 <!-- prometeo:end landing -->
@@ -545,13 +545,13 @@ its apps. The suites:
 ```sh
 pnpm exec playwright install chromium   # once: the browser
 pnpm services:up                        # PostgreSQL and Mailpit, for the suites with an API
-pnpm build                              # the suites serve the builds; they never build
-pnpm test:e2e                           # every suite of this project
+pnpm test:e2e                           # every suite of this project, its apps built first
 E2E_SUITES=<suite>,<suite> pnpm test:e2e
 ```
 
-The suites serve what the last `pnpm build` left in each app's `dist/`: after a change, build again
-before running them, or they test the previous build. A name that is not a suite of this project
+The suites serve each app's build (its `dist/`): `pnpm test:e2e` (`scripts/e2e.mjs`) first builds,
+with Turborepo, the apps the selected suites serve and what they import, and replays the cache when
+nothing changed, so a suite never tests a previous build. A name that is not a suite of this project
 fails at once (`E2E_SUITES: no suite <name> in this project (<the suites>)`). Results go to
 `test-results/` and the HTML report to `playwright-report/`, at the repository root; a failure
 keeps its trace and screenshot. In CI, `forbidOnly` refuses a committed `test.only`, and a failed
@@ -900,6 +900,11 @@ has this check.
 pnpm profiles:check                               # every profile but full (minutes each)
 node scripts/ci/profiles.mjs --profile web,audit --keep   # some profiles; keep the copies to inspect
 ```
+
+Both this check and `pnpm connector:check` install copies of the repository, about a gigabyte
+each: they go to `~/.cache/prometeo/` (`$XDG_CACHE_HOME/prometeo/`, or `PROMETEO_WORK_DIR`), on
+disk, and not to the system's temporary folder, which many Linux systems keep in memory. A copy is
+deleted when its check ends, unless `--keep`.
 
 <!-- prometeo:end template -->
 

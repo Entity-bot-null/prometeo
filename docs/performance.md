@@ -1,7 +1,7 @@
 # Performance
 
-What the template does for performance, how it is measured, and the rules for new code. The first
-rule: measure before optimizing. Most "optimizations" without a measurement add complexity and fix
+What the template does for the mobile app's performance (`apps/mobile`), how it is measured, and
+the rules for new code. The first rule: measure before optimizing. Most "optimizations" without a measurement add complexity and fix
 nothing; the ones below are either free (configuration) or address a known cost.
 
 - [Targets](#targets)
@@ -55,7 +55,7 @@ Any list that can grow beyond a screenful is virtualized: `FlatList` (or `Sectio
 - pagination with `onEndReached` and `onEndReachedThreshold`, guarded against duplicate requests
   (`hasNextPage && !isFetchingNextPage`);
 - pull to refresh, empty and error states, a footer spinner while the next page loads; a refresh
-  or a next page that fails keeps the items on screen and says so where it happened (above the
+  or a next page that fails keeps the rows on screen and says so where it happened (above the
   list, at its end), with a retry;
 - `removeClippedSubviews` on Android.
 
@@ -70,7 +70,8 @@ Add when a measurement shows the need:
 
 - The React Compiler memoizes components and hooks; manual `useMemo`, `useCallback` and `memo` are
   not needed for render performance and add noise. Code must follow the Rules of React for the
-  compiler to apply (the `react-compiler` lint rules from `eslint-config-expo` report violations).
+  compiler to apply (the React Compiler rules of `eslint-plugin-react-hooks`, which
+  `eslint-config-expo` enables, report violations).
 - Keep state as local as possible: a text field's value lives in the screen, not in a store, so
   typing re-renders one screen and not the app.
 - Select from stores (`usePreferences((state) => state.theme)`), never the whole store.
@@ -97,7 +98,8 @@ and a short transition. Rules:
 
 What happens before the first screen, in order: native launch → Hermes loads the bundle (bytecode:
 no parsing) → module scope of `apps/mobile/src/app/_layout.tsx` (observability, notifications, query
-client) → session restore (secure storage read) → first render → splash screen hidden.
+client) → first render, under the splash screen → session restore (secure storage read) → splash
+screen hidden.
 
 - Keep module scope cheap: no network calls, no large JSON parsing, no synchronous storage reads
   beyond the few startup keys.
@@ -109,17 +111,18 @@ client) → session restore (secure storage read) → first render → splash sc
 
 ## Bundle budget
 
-`pnpm build` builds the release JavaScript bundles (Hermes bytecode) for Android and iOS into
-`apps/mobile/dist/`; `pnpm perf:check` compares them with `apps/mobile/bundle-budget.json` and fails
-when a bundle or the assets of a platform grow past it. Both run in `pnpm build && pnpm perf:check`,
-`pnpm verify` and CI.
+`pnpm build` (every package; `pnpm --filter mobile build` for the app alone) exports the release
+JavaScript bundles (Hermes bytecode) for Android and iOS into `apps/mobile/dist/`; `pnpm perf:check`
+compares them with `apps/mobile/bundle-budget.json` (`apps/mobile/scripts/check-bundle-size.mjs`)
+and fails when a bundle or the assets of a platform grow past it. Both run in
+`pnpm build && pnpm perf:check`, `pnpm verify` and CI.
 
 Measured with Expo SDK 58:
 
 | Platform | Bundle (Hermes bytecode) | gzip     | Assets | Budget (bundle / assets) |
 | -------- | ------------------------ | -------- | ------ | ------------------------ |
-| Android  | 5 987 kB                 | 2 582 kB | 419 kB | 6 600 / 500 kB           |
-| iOS      | 6 001 kB                 | 2 589 kB | 419 kB | 6 600 / 500 kB           |
+| Android  | 5 948 kB                 | 2 559 kB | 419 kB | 6 600 / 500 kB           |
+| iOS      | 5 958 kB                 | 2 565 kB | 419 kB | 6 600 / 500 kB           |
 
 From SDK 57 (5 778 and 5 448 kB), the bundles grew mostly with the Sentry SDK the Expo SDK pins
 (`@sentry/react-native` 7 to 8: about 515 kB, most of it `@sentry/conventions`) and React Native
@@ -129,7 +132,8 @@ and its icon font, which the app never used.
 The bundle matters three times: it is inside every store binary, Hermes maps it at every start, and
 an OTA update downloads it (compressed) every time it changes. When the check fails:
 
-1. Find what grew with Expo Atlas: `EXPO_ATLAS=true pnpm build`, then
+1. Find what grew with Expo Atlas: `EXPO_ATLAS=true pnpm --filter mobile build` (the app's own
+   script: Turborepo's cache of `pnpm build` does not know `EXPO_ATLAS`), then
    `pnpm dlx expo-atlas apps/mobile/.expo/atlas.jsonl` shows the bundle's modules by size. Expo CLI
    adds `expo-atlas` to the app's development dependencies for that build: leave it out of the
    commit (`git checkout apps/mobile/package.json pnpm-lock.yaml`, then `pnpm install`).
@@ -166,11 +170,8 @@ the dev tools attached, and are several times slower.
 
 Framework costs measured in the template, not worth fighting:
 
-- **Expo Router's dependencies** (`react-native-reanimated`, `react-native-worklets`, `@expo/ui`,
-  `expo-symbols`) are compiled into every build, used or not.
-- **Material Symbols font (967 kB, Android assets)**: `expo-symbols`, used by Expo Router's native
-  tabs on Android, ships it. It is most of the Android assets budget. EAS Update stores assets by
-  content hash, so an update downloads it only when it changes, which in practice means after an
-  SDK upgrade.
+- **Expo Router's optional peers** (`react-native-reanimated`, `react-native-worklets`,
+  `react-native-gesture-handler`): pnpm installs them with Expo Router, and autolinking compiles
+  their native code into every build, used or not.
 - **`expo-dev-client`** is a dependency so development builds have the launcher and dev menu. Its
   tools exist only in debug builds; a release build changes by little more than a few header files.

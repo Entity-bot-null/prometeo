@@ -1,9 +1,9 @@
 # Localization
 
-**OPTIONAL / PROJECT-SPECIFIC.** The template ships in one language (English) and installs no
-internationalization library: many products launch in one language, and the choice of library and
-translation workflow belongs to the product. This page says what is already locale-correct, and how
-to localize when the product needs it, without rewriting the app.
+**OPTIONAL / PROJECT-SPECIFIC.** The mobile app (`apps/mobile`) ships in one language (English)
+and installs no internationalization library: many products launch in one language, and the choice
+of library and translation workflow belongs to the product. This page says what is already
+locale-correct, and how to localize when the product needs it, without rewriting the app.
 
 ## What is already locale-correct
 
@@ -17,7 +17,7 @@ to localize when the product needs it, without rewriting the app.
 ## When to localize
 
 When the product will be used in more than one language, or in one language other than English
-(then translate the template's strings too). Decide it before most screens exist: retrofitting
+(then translate the app's existing strings too). Decide it before most screens exist: retrofitting
 translations into many screens costs more than writing them translatable from the start.
 
 ## How (when the decision is made)

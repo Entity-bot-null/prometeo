@@ -222,6 +222,8 @@ export const OWNERSHIP = Object.freeze([
       'docs/adr/0013-real-api-only.md',
     ],
   },
+  // Docs of one target (technical docs): the web app's architecture.
+  { targets: ['web'], paths: ['docs/web-architecture.md'] },
 ]);
 
 /**

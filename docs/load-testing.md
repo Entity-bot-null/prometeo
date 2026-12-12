@@ -1,16 +1,27 @@
 # Load testing
 
-**OPTIONAL / PROJECT-SPECIFIC.** The template installs no load testing tool and runs no load test in
-CI: the numbers only mean something against an environment sized like production, with the
-product's own traffic shape. This page says when to do it, what to run against the API the app
-calls, what to watch with the signals the template already exports, and what "passed" means. The
-app itself is not load tested: its performance on the device has its own checks
+**OPTIONAL / PROJECT-SPECIFIC.** Prometeo installs no load testing tool and runs no load test in CI:
+the numbers only mean something against an environment sized like production, with the product's
+own traffic shape. This page says when to do it, what to run against each platform's API, what to
+watch with the signals the APIs already export, and what "passed" means. `pnpm perf:check` is not a
+load test: it holds the size of what the clients download to their budgets
+([testing.md](testing.md#performance-budget)).
+<!-- prometeo:begin web -->
+
+The web app itself is not load tested: what its visitors get is measured in their browsers, by its
+Web Vitals ([observability.md](observability.md#web-vitals)).
+<!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
+
+The mobile app itself is not load tested: its performance on the device has its own checks
 ([performance.md](performance.md)).
+<!-- prometeo:end mobile -->
 
 ## When a project needs it
 
 - Before a launch, a campaign or a contract that brings traffic well above today's.
-- When the product commits to latency (an SLA, a latency SLO, docs/alerting.md#slis-and-slos).
+- When the product commits to latency (an SLA, a latency SLO,
+  [alerting.md](alerting.md#slis-and-slos)).
 - After changes to hot paths: authentication, queries over large tables, a new cache, a new
   instance size, a different `DB_POOL_MAX`.
 - To size capacity: how many instances for the expected peak, where autoscaling should trigger,
@@ -27,37 +38,89 @@ An internal tool with a few dozen users does not need it; watching the productio
   fills the rate limiters.
 - **The generator outside the platform**, where users come from, on a machine that is not the
   bottleneck itself (watch its CPU).
-- `docker compose --profile stack` on a laptop is for debugging the scripts, never for numbers.
+- The production-like stacks of `docker compose` on a laptop are for debugging the scripts, never
+  for numbers.
 
-## What skews results in this template
+## What skews results
 
-- **Rate limits.** Every route allows `RATE_LIMIT_MAX` requests per `RATE_LIMIT_WINDOW_SEC`
-  (100 per minute by default), counted per signed-in person, or per client IP without a valid
-  access token; sign-in allows 10 a minute per address tried and refresh 10 per refresh token, each
-  with a ceiling per client IP (300 and 600 a minute), sized for phones behind one carrier address
-  ([security.md](security.md#rate-limiting)). A generator with one account measures the limiter
-  (429): give each virtual user its own account, and in the test environment only, raise
-  `RATE_LIMIT_MAX`; spread sign-ins over many addresses, with `TRUST_PROXY` set so the API sees
-  them.
-- **Refresh tokens are single-use.** Each renewal rotates the refresh token the app keeps;
-  presenting an old one more than 30 seconds later revokes the whole session family and logs
-  `Refresh token reuse` (theft detection,
-  [ADR 0007](adr/0007-mobile-sessions-with-refresh-tokens-in-the-body.md)). Never share a refresh
-  token between virtual users or replay one. Each virtual user signs in with its own account and
-  renews with its own refresh token, only when its 15-minute access token expires, as the app
-  does.
+These apply to every API:
+
+- **Rate limits.** Every route allows `RATE_LIMIT_MAX` requests per `RATE_LIMIT_WINDOW_SEC` (100
+  per minute by default), and some routes a tighter limit of their own on top
+  ([security.md](security.md#rate-limiting)). A generator on one address measures the limiter
+  (429): in the test environment only, raise `RATE_LIMIT_MAX`, or spread the load over many
+  addresses, with `TRUST_PROXY` set so the API sees them.
+- **Refresh tokens are single-use.** Each renewal rotates the refresh token; presenting one again
+  more than 30 seconds after its rotation revokes the whole session family and logs
+  `Refresh token reuse` (theft detection). Never share a refresh token between virtual users or
+  replay one. Each virtual user signs in with its own account and renews with its own token, only
+  when its 15-minute access token expires, as the clients do.
+- **Sign-in is slow on purpose** (argon2id): its throughput is CPU-bound by design. Test it as its
+  own scenario with many accounts and addresses, not mixed with reads.
+- **Accounts:** create test accounts in the test environment. The development seed (public
+  passwords) refuses `NODE_ENV=production` and any database outside the machine it runs on.
+- **Health probes** are not measured (no metrics, no traces): do not use them as load.
+- **Caches:** say whether a run is cold or warm; with Redis down the cache falls back to the
+  database, which is a scenario of its own ([architecture.md](architecture.md#degradation)).
+- **External services:** never load real providers (quotas, costs, terms): stub them or use their
+  sandbox. Point `MAIL_SMTP_URL` at a sink, never at real addresses: sign-ups, password resets and
+  invitations send messages. What to measure is our side: timeouts, retries,
+  `app.dependency.duration`.
+
+What each API and client adds:
+<!-- prometeo:begin api -->
+
+The product API's:
+
+- **Its limits count per person.** The global limit counts per signed-in person (a valid access
+  token), or per client IP without one. Sign-in allows 10 attempts a minute per address tried and
+  renewal 10 per refresh token, each with a ceiling per client IP (300 and 600 a minute), sized for
+  many people behind one address (carrier NAT). Give each virtual user its own account.
+
+<!-- prometeo:end api -->
+<!-- prometeo:begin web -->
+
+The web app's routes (`/api/auth/*`):
+
+- **The refresh token lives in a cookie.** Keep one cookie jar per virtual user; the cookie is
+  `__Host-refresh_token`, sent over HTTPS only, in production.
+- **Fetch Metadata.** A request with neither `Sec-Fetch-Site` nor `Origin` passes, as a generator's
+  does; one that says it comes from another site is refused before any work
+  ([security.md](security.md#csrf-cors-xss)).
+- **The Web Vitals beacons** (`POST /api/telemetry/web-vitals`, one per sampled page load,
+  `WEB_VITALS_SAMPLE_RATE`) are part of the traffic; the SLOs leave them out
+  ([alerting.md](alerting.md#slis-and-slos)).
+
+<!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
+
+The mobile app's routes (`/api/mobile/*`):
+
+- **They refuse anything a browser sends:** a request with `Origin` or a `Sec-Fetch-*` header, or a
+  browser's refresh cookie, gets 403. The refresh token travels in the body.
 - **The app's headers.** The app sends `X-App-Platform` and `X-App-Version` on every request; with
   a minimum version set (`MOBILE_MIN_VERSION_*`), a generator that sends them must send a version
   at or above it, or it measures 426 answers.
-- **Sign-in is slow on purpose** (argon2id): its throughput is CPU-bound by design. Test it as its
-  own scenario with many accounts and addresses, not mixed with reads.
-- **Accounts:** create test accounts in the test environment; the development seed (public
-  passwords) refuses any database that is not local.
-- **Health probes** are not measured (no metrics, no traces): do not use them as load.
-- **Caches:** say whether a run is cold or warm; with Redis down the cache falls back to the
-  database, which is a scenario of its own (docs/architecture.md#degradation).
-- **External services:** never load real providers (quotas, costs, terms): stub them or use their
-  sandbox. What to measure is our side: timeouts, retries, `app.dependency.duration`.
+- **Push notifications:** leave `PUSH_ENABLED` off in the test environment, or the run sends real
+  requests to Expo's push service.
+
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin audit -->
+
+Audit Hub's:
+
+- **Its limits count per client IP**, the connected applications' ingestion included (one
+  application's API sends from few addresses); sign-in allows 10 a minute and renewal 30.
+- **Ingestion is signed.** Each batch (`POST /api/ingest/events`: at most 100 events and 100 kB)
+  carries the application's key id, a timestamp within 300 seconds, a single-use nonce and an
+  HMAC-SHA256 signature; its events are numbered in sequence. A generator signs like the connector
+  (`packages/audit-nestjs`), with an application and key of the test environment, or it measures
+  refusals (`replayed`, `timestamp_skew`, `sequence_conflict`) and opens sequence gaps that raise
+  an alert.
+- **Its accounts sign in with a second factor** (a TOTP code that works once): a scenario through
+  the panel's routes needs one account and one authenticator secret per virtual user.
+
+<!-- prometeo:end audit -->
 
 ## Scenarios
 
@@ -69,21 +132,65 @@ An internal tool with a few dozen users does not need it; watching the productio
 | Soak             | normal load                                                                                       | 2 to 8 hours    | leaks, connection exhaustion, slow degradation, log and storage growth                   |
 | Spike (optional) | from normal to 5 to 10 times in seconds                                                           | 10 min          | recovery once the spike ends                                                             |
 
-**Critical endpoints of the template** (add the product's own, weighted by real usage):
+The critical endpoints, to weight by real usage and complete with the project's own:
+<!-- prometeo:begin api -->
 
-| Endpoint                        | Why                                                       | Notes                                                           |
-| ------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------- |
-| `GET /api/users/me`             | the typical authenticated read: token check and one query | every app start                                                 |
-| `POST /api/mobile/auth/sign-in` | CPU-heavy, rate limited                                   | its own scenario, many accounts and addresses                   |
-| `POST /api/mobile/auth/refresh` | a write with a per-user row lock                          | one refresh token per virtual user, only when the token expires |
-| `GET /api/users?limit=&offset=` | a paginated list query (`limit` at most its maximum)      | admin token                                                     |
-| `GET /` and `/_astro/*`         | the public site (the web image: static files and nginx)   | usually served by a CDN in front of the server                  |
+The product API's:
+
+| Endpoint                        | Why                                                       | Notes                    |
+| ------------------------------- | --------------------------------------------------------- | ------------------------ |
+| `GET /api/users/me`             | the typical authenticated read: token check and one query | every start of a client  |
+| `GET /api/users?limit=&offset=` | a paginated list query (`limit` at most its maximum)      | an administrator's token |
+
+<!-- prometeo:end api -->
+<!-- prometeo:begin web -->
+
+The web app's:
+
+| Endpoint                         | Why                                       | Notes                                                    |
+| -------------------------------- | ----------------------------------------- | -------------------------------------------------------- |
+| `POST /api/auth/sign-in`         | CPU-heavy, rate limited                   | its own scenario, many accounts and addresses            |
+| `POST /api/auth/refresh`         | a write with a per-user row lock          | one cookie per virtual user, only when the token expires |
+| `POST /api/telemetry/web-vitals` | one beacon per sampled page load          | small; at the share `WEB_VITALS_SAMPLE_RATE` sets        |
+| `GET /app/` and `/app/assets/*`  | the web app (the public web image, nginx) | usually served by a CDN in front of the server           |
+
+<!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
+
+The mobile app's:
+
+| Endpoint                                   | Why                                                        | Notes                                                           |
+| ------------------------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------- |
+| `POST /api/mobile/auth/sign-in`            | CPU-heavy, rate limited                                    | its own scenario, many accounts and addresses                   |
+| `POST /api/mobile/auth/refresh`            | a write with a per-user row lock                           | one refresh token per virtual user, only when the token expires |
+| `PUT /api/mobile/devices/{installationId}` | a write at every start of an app that allows notifications | one installation id per virtual user                            |
+
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin landing -->
+
+The public site's:
+
+| Endpoint                | Why                                                     | Notes                                          |
+| ----------------------- | ------------------------------------------------------- | ---------------------------------------------- |
+| `GET /` and `/_astro/*` | the public site (the web image: static files and nginx) | usually served by a CDN in front of the server |
+
+<!-- prometeo:end landing -->
+<!-- prometeo:begin audit -->
+
+Audit Hub's:
+
+| Endpoint                     | Why                                                                 | Notes                                                |
+| ---------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------- |
+| `POST /api/ingest/events`    | the bulk of Audit Hub's traffic: signed batches, written and sealed | signed per batch; events in sequence per application |
+| `POST /api/ingest/heartbeat` | every minute per connector instance                                 | signed like the batches                              |
+
+<!-- prometeo:end audit -->
 
 ## Success criteria
 
-Write the targets before the run (REQUIERE CONFIGURACIÓN: they come from the SLOs and the
-expected traffic); read the results from the server side as well as from the generator, whose
-numbers include the network.
+Write the targets before the run (REQUIERE CONFIGURACIÓN: they come from the SLOs and the expected
+traffic); read the results from the server side as well as from the generator, whose numbers
+include the network.
 
 | Measure               | Passes when                                                                                                    | Read from                                                             |
 | --------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
@@ -99,12 +206,24 @@ numbers include the network.
 Turn telemetry on (`OTEL_EXPORTER_OTLP_ENDPOINT`) with the production sampler settings during the
 run: the traces of the slowest requests show where the time goes. Record each run: release,
 environment sizes, data volume, scenario, results, the bottleneck found and what changes.
+<!-- prometeo:begin audit -->
+
+Audit Hub's, besides: ingestion keeps up, and sealing with it.
+
+| Measure          | Passes when                                                  | Read from                                                                    |
+| ---------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| Ingestion        | no refusal the test did not mean (`outcome="rejected"`)      | `app_ingest_events_total` by `outcome` and `reason`                          |
+| Connector queues | the applications' queues drain: size and oldest age flat     | `app_connected_app_queue_size`, `app_connected_app_queue_oldest_age_seconds` |
+| Sealing          | the oldest unsealed event stays within the sealing's minutes | `app_integrity_unsealed_age_seconds`                                         |
+
+<!-- prometeo:end audit -->
+<!-- prometeo:begin api -->
 
 ## Example (reference only)
 
-k6 is one common choice; it is not part of the template. If a project adopts it, its image goes in
-`scripts/tool-images/Dockerfile` pinned by digest like the other tools. A read scenario at a
-constant rate, with the token obtained once per run:
+k6 is one common choice; it is not part of Prometeo. If a project adopts it, its image goes in
+`scripts/tool-images/Dockerfile`, pinned by digest like the other tools. A read scenario against
+the product API at a constant rate, with the token obtained once per run:
 
 ```js
 // load/read.js
@@ -129,10 +248,10 @@ export const options = {
 
 // One sign-in before the load: sign-in is rate limited and slow on purpose. The access token
 // lasts 15 minutes; a longer run signs in again (one account per virtual user) or renews with
-// its own refresh token (data.refreshToken), as the app does.
+// its own refresh token, as the clients do.
 export function setup() {
   const res = http.post(
-    `${__ENV.BASE_URL}/api/mobile/auth/sign-in`,
+    `${__ENV.BASE_URL}${__ENV.SIGN_IN_PATH}`,
     JSON.stringify({ email: __ENV.EMAIL, password: __ENV.PASSWORD }),
     { headers: { 'Content-Type': 'application/json' } },
   );
@@ -141,22 +260,31 @@ export function setup() {
 
 export default function ({ token }) {
   const res = http.get(`${__ENV.BASE_URL}/api/users/me`, {
-    // The headers the app sends (above the minimum version, if one is set).
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'X-App-Platform': 'android',
-      'X-App-Version': '1.0.0',
-    },
+    headers: { Authorization: `Bearer ${token}` },
     tags: { route: 'me' },
   });
   check(res, { 'status 200': (r) => r.status === 200 });
 }
 ```
 
+`SIGN_IN_PATH` is the sign-in route of one of the project's clients.
+<!-- prometeo:end api -->
+<!-- prometeo:begin web -->
+
+The web app's is `/api/auth/sign-in`: the refresh token stays in k6's cookie jar.
+<!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
+
+The mobile app's is `/api/mobile/auth/sign-in`: the refresh token comes in the body, as
+`data.refreshToken`.
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin api -->
+
 ```
-docker run --rm -i -e BASE_URL=<staging URL> -e EMAIL=<test account> -e PASSWORD=<its password> \
-  grafana/k6 run - < load/read.js
+docker run --rm -i -e BASE_URL=<staging URL> -e SIGN_IN_PATH=<sign-in route> \
+  -e EMAIL=<test account> -e PASSWORD=<its password> grafana/k6 run - < load/read.js
 ```
 
 From one address this run needs `RATE_LIMIT_MAX` raised in the test environment (50 requests per
-second is 3000 per minute on one route).
+second is 3000 per minute, and the product API counts this run's token as one person).
+<!-- prometeo:end api -->

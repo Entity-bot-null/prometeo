@@ -115,6 +115,9 @@ pnpm connector add --target ../my-project
   - `audit.wiring.ts`: el store (Prisma), el transporte (`createExternalHttpClient`), el lock
     (`LockService`), y lo que hace el proyecto cuando Audit Hub se lo pide;
   - `app-catalog.ts`: las acciones propias del proyecto;
+  - `audit.push.ts`: "¿Fuiste tú?" en los teléfonos del usuario, por el outbox de push del
+    proyecto, con su spec ([Notificaciones push](#notificaciones-push)); en una API sin él (un
+    proyecto sin la app móvil), el push apagado;
   - `audit.int.spec.ts`: el spec de integración de todo ello, contra la base de datos del proyecto
     y un Audit Hub propio en un puerto local;
 - agrega los modelos del conector a `apps/api/prisma/schema.prisma` entre
@@ -130,8 +133,9 @@ Imprime los pasos que faltan. Después, en el proyecto: `pnpm db:migrate`.
 
 ## Conectarlo
 
-En un proyecto creado desde Prometeo, `add` hace las ediciones 1 a 3 por sí mismo y lista los
-archivos que editó: la API queda conectada, y `pnpm contract` lleva al contrato las rutas del
+En un proyecto creado desde Prometeo, `add` hace las ediciones 1 a 3 por sí mismo (y registra la
+plantilla del push, [Notificaciones push](#notificaciones-push)) y lista los archivos que editó: la
+API queda conectada, y `pnpm contract` lleva al contrato las rutas del
 conector (`--no-wire` te las deja a ti). Las hace todas o ninguna: en un proyecto cuyos archivos no
 están donde Prometeo los tiene (uno de las antiguas plantillas, o uno que los movió), lo dice e
 imprime los pasos, y haces estas cuatro ediciones a mano:
@@ -402,8 +406,10 @@ app la próxima vez que se abre.
   `handlers.onSecurityPrompt` se ejecuta después del commit.
 
 En un proyecto creado desde Prometeo, `add` registra la plantilla y el tipo de push; en otro,
-implementa `AUDIT_PUSH` en `audit.wiring.ts` con el push propio del proyecto (`AuditPromptPush`), o
-déjalo en `null`.
+implementa `AUDIT_PUSH` en `audit.push.ts` con el push propio del proyecto (`AuditPromptPush`), o
+déjalo en `null`. Una API sin notificaciones push (un proyecto creado sin la app móvil) recibe un
+`audit.push.ts` que lo deja en `null`: las preguntas esperan en las pantallas de seguridad de la
+cuenta.
 
 ## Observabilidad
 
@@ -522,45 +528,43 @@ que no recibe ningún módulo que no importe. Los specs usan solo `describe`, `i
 inyectados: los mismos archivos corren con Vitest en Audit Hub y con Jest en la app; ahí el SQL de
 la cola corre sobre el SQLite propio de Node. Crea los adaptadores una sola vez:
 
-| Adaptador                         | Qué es                                                                                                                            |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `src/api/audit.ts`                | las rutas de la API a través del cliente `api` de la app: el token de la sesión, el timeout, el id de la solicitud                |
-| `src/lib/storage/auditQueue.ts`   | el archivo SQLite propio de la cola, `audit-queue.db`, y el id de la instalación en `persistentStorage`                           |
-| `src/lib/audit/audit.wiring.ts`   | el cliente sobre los módulos de Expo, los hooks, `signOut()`, `pushTokenRegistrar`, `registerPushToken()`, `recordRejectedLink()` |
-| `src/lib/audit/audit.int.spec.ts` | el spec de integración de todo ello, contra la API simulada de la app                                                             |
+| Adaptador                         | Qué es                                                                                                                             |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `src/api/audit.ts`                | las rutas de la API a través del cliente `api` de la app: el token de la sesión, el timeout, el id de la solicitud                 |
+| `src/lib/storage/auditQueue.ts`   | el archivo SQLite propio de la cola, `audit-queue.db`, y el id de la instalación en `persistentStorage`                            |
+| `src/lib/audit/audit.wiring.ts`   | el cliente sobre los módulos de Expo, los hooks, `signOut()`, `recordRejectedLink()`, las cabeceras del conector en cada solicitud |
+| `src/lib/audit/audit.int.spec.ts` | el spec de integración de todo ello, contra la API simulada de la app                                                              |
 
 ### Conectarlo
 
-Las ediciones, las mismas en todas las apps de la plantilla:
+En un proyecto creado desde Prometeo, `add` hace las ediciones 1 a 3 por sí mismo, todas o
+ninguna, y lista los archivos que editó (`--no-wire` te las deja a ti); en una app cuyos archivos no
+están donde Prometeo los tiene, las imprime. Las demás son código propio de la app, a mano:
 
-1. `pnpm expo install expo-crypto` (`pnpm --filter mobile exec expo install expo-crypto` en un
-   proyecto creado desde Prometeo): un módulo nativo, así que el siguiente build para las tiendas
-   lo incluye.
-2. `openapi/api.json` (`openapi/openapi.json` en un proyecto de las antiguas plantillas): el
+1. `package.json`: `expo-crypto` en el SDK de la app (a mano, `pnpm expo install expo-crypto`),
+   después `pnpm install`: un módulo nativo, así que el siguiente build para las tiendas lo incluye.
+2. `src/lib/storage/index.ts`: `auditInstallation: 'audit.installation'` en `STORAGE_KEYS`.
+   `src/api/http.ts`: una opción `extraHeaders` de `createHttp`, que se agrega a cada solicitud
+   (las cabeceras propias del cliente ganan). `src/api/client.ts`: `setRequestHeaders()`, con la
+   que el wiring da a cada solicitud las cabeceras del conector, también a la de inicio de sesión
+   (es donde aparece un dispositivo nuevo).
+3. `src/test/setup.ts`: `expo-crypto` y `expo-sqlite` (el SQLite de Node, en memoria), y el
+   transporte falso del conector para `@/api/audit`, así los specs propios de la app no necesitan
+   rutas de auditoría.
+4. `openapi/api.json` (`openapi/openapi.json` en un proyecto de las antiguas plantillas): el
    contrato propio de la API, con las rutas que agrega su conector; después `pnpm contract`.
-3. `src/lib/storage/index.ts`: `auditInstallation: 'audit.installation'` en `STORAGE_KEYS`.
-4. `src/api/http.ts` y `src/api/client.ts`: una opción `headers` en `createHttp`, que se lee antes de
-   la verificación de cancelación, y `setRequestHeaders()` para los dos clientes (el inicio de sesión
-   es público, y es donde aparece un dispositivo nuevo). Ids de solicitud con `getRandomValues` de
-   `expo-crypto`.
 5. `src/app/_layout.tsx`: `useEffect(() => audit.start(), [])`; `audit.bindUser(user.id)` en
    `session.onSignIn`; `audit.sessionEnded(useSessionStore.getState().endedBy)` en
    `session.onSignOut`.
-6. `src/app/(app)/_layout.tsx`: `audit.bindUser(id)` y `registerPushToken()` en cuanto `useMe`
-   conoce al usuario (una sesión restaurada); `useNotificationNavigation(recordRejectedLink)`;
-   `usePushTokenChanges(...)` para registrar de nuevo un token reemplazado.
-7. Cierra sesión con `signOut()` del wiring: la cola y el token de push se van mientras la sesión
-   sigue siendo válida (`session.signOut()` borra el token antes de llamar a sus listeners).
-8. `src/app/+native-intent.tsx`: `recordRejectedLink()` para un enlace que la lista de permitidos
-   rechaza.
+6. `src/app/(app)/_layout.tsx`: `audit.bindUser(id)` en cuanto `useMe` conoce al usuario (una
+   sesión restaurada).
+7. Cierra sesión con `signOut()` del wiring: la cola se va mientras la sesión sigue siendo válida
+   (`session.signOut()` borra el token antes de llamar a sus listeners).
+8. `src/app/+native-intent.tsx`, y donde `src/lib/notifications` abre una notificación tocada:
+   `recordRejectedLink()` para un enlace que la lista de permitidos rechaza.
 9. `src/lib/links.ts`: `/security/prompts/<uuid>` en la lista de permitidos, con su prefijo de App
    Links; la pantalla pregunta, el enlace nunca responde.
-10. `src/lib/notifications`: el canal de Android `security` en `configureNotifications()`, con
-    importancia alta: la API envía los push por él.
-11. `src/test/setup.ts`: `expo-crypto` y `expo-sqlite` (el SQLite de Node, en memoria), y el
-    transporte falso del conector para `@/api/audit`, para que los specs propios de la app no
-    necesiten rutas de auditoría.
-12. Las pantallas: la pregunta (`/security/prompts/[id]`) y la actividad de la cuenta, cada una en
+10. Las pantallas: la pregunta (`/security/prompts/[id]`) y la actividad de la cuenta, cada una en
     `src/a11y.spec.tsx`; el inventario de datos de `SECURITY.md` y los formularios de las tiendas.
 
 ### Ubicación (opcional)

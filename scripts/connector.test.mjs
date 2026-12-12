@@ -22,6 +22,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { stripMarkers } from '../tooling/prometeo/markers.mjs';
+import { TARGET_NAMES } from '../tooling/prometeo/targets.mjs';
 import {
   add,
   adaptersOf,
@@ -173,7 +175,7 @@ function hub(version = '1.0.0') {
   for (const path of [
     `${PACKAGE}/package.json`,
     `${PACKAGE}/src/audit`,
-    `${PACKAGE}/install/api`,
+    `${PACKAGE}/install`,
     'packages/audit-contract/src',
   ]) {
     cpSync(join(REPO, path), join(dir, path), { recursive: true });
@@ -291,6 +293,29 @@ describe('payloadOf and adaptersOf', () => {
       assert.equal(payload.has(file), false, `${file} is both installed and an adapter`);
     }
     for (const double of API.doubles) assert.ok(adapters.has(`${CORE}/${double}`), double);
+  });
+
+  test("an API without the product's push outbox: the adapter that turns the prompts' push off", () => {
+    const [part] = API.optional ?? [];
+    assert.ok(part !== undefined);
+    const withPush = project();
+    write(withPush, part.needs, "// the product API's push templates\n");
+    assert.deepEqual(adaptersOf(API, REPO, withPush), adapters);
+
+    const without = adaptersOf(API, REPO, project());
+    const otherwise = join(REPO, PACKAGE, part.otherwise, 'src/audit');
+    assert.deepEqual(
+      [...without.keys()].sort(),
+      [...adapters.keys()]
+        .filter((file) => !part.adapters.includes(file))
+        .concat(walk(otherwise).map((file) => `${CORE}/${file}`))
+        .sort(),
+    );
+    assert.equal(
+      without.get(`${CORE}/audit.push.ts`),
+      readFileSync(join(otherwise, 'audit.push.ts'), 'utf8'),
+    );
+    assert.equal(without.has(`${CORE}/audit.push.spec.ts`), false);
   });
 });
 
@@ -565,8 +590,11 @@ describe('add', () => {
       assert.equal(read(target, file), content, file);
       assert.equal(read(target, pristine(file)), content, pristine(file));
     }
-    const adapters = adaptersOf(API, source);
+    const adapters = adaptersOf(API, source, target);
     for (const [file, content] of adapters) assert.equal(read(target, file), content, file);
+    // Its API has no push outbox: "Was it you?" goes without a push.
+    assert.match(read(target, `${CORE}/audit.push.ts`), /useValue: null/);
+    assert.equal(existsSync(join(target, `${CORE}/audit.push.spec.ts`)), false);
 
     const contract = read(source, 'packages/audit-contract/src/version.ts');
     assert.deepEqual(manifestOf(target), {
@@ -1017,14 +1045,21 @@ describe('insertAt', () => {
   });
 });
 
+/** The product API's push templates: a project without the mobile app has none. */
+const PUSH_TEMPLATES = `${PRODUCT.api}/src/infrastructure/push/push.templates.ts`;
+
 describe('wireApi', () => {
   const hasApi = existsSync(join(REPO, `${PRODUCT.api}/package.json`));
+  const hasPush = existsSync(join(REPO, PUSH_TEMPLATES));
 
   test(
     "this repository's API: the connector's variables, module and webhook route",
     { skip: !hasApi },
     () => {
-      const files = wireApi((path) => readFileSync(join(REPO, path), 'utf8'));
+      const files = wireApi(
+        (path) => readFileSync(join(REPO, path), 'utf8'),
+        (path) => existsSync(join(REPO, path)),
+      );
       const schema = files.get(`${PRODUCT.api}/src/env/env.schema.ts`) ?? '';
       assert.match(
         schema,
@@ -1047,6 +1082,23 @@ describe('wireApi', () => {
     },
   );
 
+  test(
+    "this repository's push outbox: the template of the prompts' push kind",
+    { skip: !hasPush },
+    () => {
+      const templates =
+        wireApi((path) => readFileSync(join(REPO, path), 'utf8')).get(PUSH_TEMPLATES) ?? '';
+      assert.match(
+        templates,
+        /^import \{ securityPromptPush \} from '\.\.\/\.\.\/audit\/audit\.push\.js';$/m,
+      );
+      assert.match(
+        templates,
+        /^export const PUSH_TEMPLATE_REGISTRY: PushTemplates = \{\n(?: {2}\/\/.*\n)* {2}security_prompt: securityPromptPush,$/m,
+      );
+    },
+  );
+
   test('an API without an anchor is refused', () => {
     assert.throws(
       () => wireApi(() => 'export const nothing = 1;\n'),
@@ -1057,12 +1109,14 @@ describe('wireApi', () => {
 
 describe('wireProject, as add runs it', () => {
   const hasApi = existsSync(join(REPO, `${PRODUCT.api}/package.json`));
-  const WIRED = [
+  const WITHOUT_PUSH = [
     `${PRODUCT.api}/src/env/env.schema.ts`,
     `${PRODUCT.api}/src/app.module.ts`,
     `${PRODUCT.api}/src/openapi/openapi.spec.ts`,
-    `${PRODUCT.api}/src/infrastructure/push/push.templates.ts`,
   ];
+  const WIRED = existsSync(join(REPO, PUSH_TEMPLATES))
+    ? [...WITHOUT_PUSH, PUSH_TEMPLATES]
+    : WITHOUT_PUSH;
 
   /** A project with this repository's API files where the wiring goes. */
   function prometeoApi() {
@@ -1101,6 +1155,23 @@ describe('wireProject, as add runs it', () => {
       /^2\. apps\/api\/src\/env\/env\.schema\.ts: spread AUDIT_ENV_SHAPE/m,
     );
   });
+
+  test(
+    'a project created without the mobile app: its API wired, "Was it you?" without a push',
+    { skip: !hasApi },
+    () => {
+      // This repository's API as a project without the mobile app has it:
+      // its mobile blocks gone (pnpm prometeo), and with them its push outbox.
+      const target = project();
+      const kept = new Set(TARGET_NAMES.filter((name) => name !== 'mobile'));
+      for (const file of WITHOUT_PUSH)
+        write(target, file, stripMarkers(read(REPO, file), kept).text);
+      const result = add(target, 'api', { migration: false });
+      assert.deepEqual(result.wiring, { wired: WITHOUT_PUSH });
+      assert.match(read(target, `${CORE}/audit.push.ts`), /useValue: null/);
+      assert.equal(existsSync(join(target, `${CORE}/audit.push.spec.ts`)), false);
+    },
+  );
 
   test('add --no-wire leaves the integration points to do by hand', { skip: !hasApi }, () => {
     const target = prometeoApi();

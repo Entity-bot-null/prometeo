@@ -114,6 +114,9 @@ pnpm connector add --target ../my-project
   - `audit.wiring.ts`: the store (Prisma), the transport (`createExternalHttpClient`), the lock
     (`LockService`), and what the project does when Audit Hub asks;
   - `app-catalog.ts`: the project's own actions;
+  - `audit.push.ts`: "Was it you?" on the user's phones, through the project's push outbox, with
+    its spec ([Push notifications](#push-notifications)); in an API without one (a project
+    without the mobile app), the push turned off;
   - `audit.int.spec.ts`: the integration spec of all of it, against the project's database and an
     Audit Hub of its own on a local port;
 - adds the connector's models to `apps/api/prisma/schema.prisma` between
@@ -129,8 +132,9 @@ It prints the remaining steps. Then, in the project: `pnpm db:migrate`.
 
 ## Wire it
 
-In a project created from Prometeo, `add` makes edits 1 to 3 itself and lists the files it
-edited: the API is wired, and `pnpm contract` gives the contract the connector's routes (`--no-wire`
+In a project created from Prometeo, `add` makes edits 1 to 3 itself (and registers the push
+template, [Push notifications](#push-notifications)) and lists the files it edited: the API is
+wired, and `pnpm contract` gives the contract the connector's routes (`--no-wire`
 leaves them to you). It makes all of them or none: in a project whose files are not where
 Prometeo has them (one from the former templates, or one that moved them), it says so and prints
 the steps, and you make these four edits by hand:
@@ -393,8 +397,9 @@ time it is opened.
   commit.
 
 In a project created from Prometeo, `add` registers the template and the push kind; elsewhere,
-implement `AUDIT_PUSH` in `audit.wiring.ts` with the project's own push (`AuditPromptPush`), or
-leave it `null`.
+implement `AUDIT_PUSH` in `audit.push.ts` with the project's own push (`AuditPromptPush`), or
+leave it `null`. An API without push notifications (a project created without the mobile app)
+gets an `audit.push.ts` that leaves it `null`: the prompts wait on the account's security screens.
 
 ## Observability
 
@@ -510,41 +515,42 @@ gets no module it does not import. The specs use only `describe`, `it`, `expect`
 fakes: the same files run under Vitest in Audit Hub and under Jest in the app; the queue's SQL runs
 on Node's own SQLite there. It creates the adapters once:
 
-| Adapter                           | What it is                                                                                                                    |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `src/api/audit.ts`                | the API's routes through the app's `api` client: the session's token, the timeout, the request id                             |
-| `src/lib/storage/auditQueue.ts`   | the queue's own SQLite file, `audit-queue.db`, and the installation id in `persistentStorage`                                 |
-| `src/lib/audit/audit.wiring.ts`   | the client over the Expo modules, the hooks, `signOut()`, `pushTokenRegistrar`, `registerPushToken()`, `recordRejectedLink()` |
-| `src/lib/audit/audit.int.spec.ts` | the integration spec of all of it, against the app's stubbed API                                                              |
+| Adapter                           | What it is                                                                                                                 |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `src/api/audit.ts`                | the API's routes through the app's `api` client: the session's token, the timeout, the request id                          |
+| `src/lib/storage/auditQueue.ts`   | the queue's own SQLite file, `audit-queue.db`, and the installation id in `persistentStorage`                              |
+| `src/lib/audit/audit.wiring.ts`   | the client over the Expo modules, the hooks, `signOut()`, `recordRejectedLink()`, the connector's headers on every request |
+| `src/lib/audit/audit.int.spec.ts` | the integration spec of all of it, against the app's stubbed API                                                           |
 
 ### Wire it
 
-The edits, the same in every app from the template:
+In a project created from Prometeo, `add` makes edits 1 to 3 itself, all or none, and lists the
+files it edited (`--no-wire` leaves them to you); in an app whose files are not where Prometeo has
+them, it prints them instead. The others are the app's own code, by hand:
 
-1. `pnpm expo install expo-crypto` (`pnpm --filter mobile exec expo install expo-crypto` in a
-   project created from Prometeo): a native module, so the next store build carries it.
-2. `openapi/api.json` (`openapi/openapi.json` in a project from the former templates): the API's
+1. `package.json`: `expo-crypto` at the app's SDK (by hand, `pnpm expo install expo-crypto`), then
+   `pnpm install`: a native module, so the next store build carries it.
+2. `src/lib/storage/index.ts`: `auditInstallation: 'audit.installation'` in `STORAGE_KEYS`.
+   `src/api/http.ts`: an `extraHeaders` option of `createHttp`, added to every request (the
+   client's own headers win). `src/api/client.ts`: `setRequestHeaders()`, through which the wiring
+   gives every request the connector's headers, the sign-in's included (it is where a new device
+   shows).
+3. `src/test/setup.ts`: `expo-crypto` and `expo-sqlite` (Node's SQLite, in memory), and the
+   connector's fake transport for `@/api/audit`, so the app's own specs need no audit routes.
+4. `openapi/api.json` (`openapi/openapi.json` in a project from the former templates): the API's
    own contract, with the routes its connector adds; then `pnpm contract`.
-3. `src/lib/storage/index.ts`: `auditInstallation: 'audit.installation'` in `STORAGE_KEYS`.
-4. `src/api/http.ts` and `src/api/client.ts`: a `headers` option on `createHttp`, read before the
-   cancellation check, and `setRequestHeaders()` for both clients (the sign-in is public, and it is
-   where a new device shows). Request ids from `expo-crypto`'s `getRandomValues`.
 5. `src/app/_layout.tsx`: `useEffect(() => audit.start(), [])`; `audit.bindUser(user.id)` in
    `session.onSignIn`; `audit.sessionEnded(useSessionStore.getState().endedBy)` in
    `session.onSignOut`.
-6. `src/app/(app)/_layout.tsx`: `audit.bindUser(id)` and `registerPushToken()` once `useMe` knows
-   the user (a restored session); `useNotificationNavigation(recordRejectedLink)`;
-   `usePushTokenChanges(...)` to register a replaced token again.
-7. Sign out through `signOut()` from the wiring: the queue and the push token go while the session
-   is still valid (`session.signOut()` clears the token before its listeners).
-8. `src/app/+native-intent.tsx`: `recordRejectedLink()` for a link the allowlist refuses.
+6. `src/app/(app)/_layout.tsx`: `audit.bindUser(id)` once `useMe` knows the user (a restored
+   session).
+7. Sign out through `signOut()` from the wiring: the queue goes while the session is still valid
+   (`session.signOut()` clears the token before its listeners).
+8. `src/app/+native-intent.tsx`, and where `src/lib/notifications` opens a tapped notification:
+   `recordRejectedLink()` for a link the allowlist refuses.
 9. `src/lib/links.ts`: `/security/prompts/<uuid>` in the allowlist, with its App Links prefix; the
    screen asks, the link never answers.
-10. `src/lib/notifications`: the Android channel `security` in `configureNotifications()`, high
-    importance: the API pushes on it.
-11. `src/test/setup.ts`: `expo-crypto` and `expo-sqlite` (Node's SQLite, in memory), and the
-    connector's fake transport for `@/api/audit`, so the app's own specs need no audit routes.
-12. The screens: the question (`/security/prompts/[id]`) and the account's activity, each in
+10. The screens: the question (`/security/prompts/[id]`) and the account's activity, each in
     `src/a11y.spec.tsx`; the data inventory of `SECURITY.md` and the store forms.
 
 ### Location (optional)

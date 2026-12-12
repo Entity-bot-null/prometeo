@@ -14,8 +14,12 @@ What each version changes in what `pnpm connector add` and `pnpm connector updat
   `AUDIT_HUB_PUSH`, `AUDIT_HUB_EXPO_ACCESS_TOKEN`, `handlers.promptPush` and the table
   `audit_push_tokens`, which an update from 0.3.x drops (its migration carries the contract
   reason; an enum value is added `IF NOT EXISTS`).
-- The adapters' integration spec signs out and refreshes through the product's mobile session
-  routes.
+- `AUDIT_PUSH` is provided by a new adapter, `src/audit/audit.push.ts`, with the push's template
+  and its spec. In an API without push notifications (a project created without the mobile app)
+  `add` creates one that leaves it off, registers no template and adds no push kind.
+- The adapters' integration spec signs in, renews and signs out through the routes of the client
+  the project keeps first (`anyClient()` of the product's `test/auth.ts`): a project with the web
+  app only, the mobile app only, or both.
 
 ## 0.3.2 (2026-12-01)
 

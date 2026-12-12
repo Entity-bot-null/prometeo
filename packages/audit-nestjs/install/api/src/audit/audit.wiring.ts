@@ -3,7 +3,6 @@ import { AuthModule } from '../auth/auth.module.js';
 import { lockUser } from '../auth/sessions.service.js';
 import { createExternalHttpClient, ExternalServiceError } from '../common/http/external-http.js';
 import { LockService } from '../infrastructure/coordination/coordination.service.js';
-import { PushOutboxService } from '../infrastructure/push/push-outbox.service.js';
 import type { Prisma, PrismaClient } from '../prisma/generated/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { AuditConfig } from './audit-env.js';
@@ -11,14 +10,12 @@ import {
   AUDIT_CONFIG,
   AUDIT_HANDLERS,
   AUDIT_LOCK,
-  AUDIT_PUSH,
   AUDIT_STORE,
   AUDIT_TRANSPORT,
 } from './audit.constants.js';
 import {
   type AuditHandlers,
   type AuditLock,
-  type AuditPromptPush,
   type AuditStore,
   type AuditTransport,
   AuditTransportError,
@@ -31,6 +28,7 @@ import {
   type SecurityPrompt,
   type SequenceState,
 } from './audit.ports.js';
+import { auditPush } from './audit.push.js';
 import type { AuditEventDraft } from './contract/index.js';
 import type { AuditTx } from './host.js';
 
@@ -347,23 +345,8 @@ export const auditWiring: {
     { provide: AUDIT_TRANSPORT, useFactory: hubTransport, inject: [AUDIT_CONFIG] },
     { provide: AUDIT_LOCK, useFactory: lockOf, inject: [LockService] },
     { provide: AUDIT_HANDLERS, useValue: handlers },
-    // "Was it you?" on the user's phones: the project's devices and push
-    // outbox (src/infrastructure/push, kind security_prompt, its template in
-    // audit.push.ts), queued with the prompt; off while the project's push is.
-    {
-      provide: AUDIT_PUSH,
-      useFactory: (outbox: PushOutboxService): AuditPromptPush | null =>
-        outbox.enabled
-          ? {
-              enqueue: (tx, prompt) =>
-                outbox.enqueue(tx, {
-                  kind: 'security_prompt',
-                  userId: prompt.userId,
-                  payload: { promptId: prompt.id },
-                }),
-            }
-          : null,
-      inject: [PushOutboxService],
-    },
+    // "Was it you?" on the user's phones (audit.push.ts): through the
+    // project's push outbox when it has one.
+    auditPush,
   ],
 };

@@ -113,6 +113,17 @@ export const SPA_CONTRACT_FILES = EXPO_CONTRACT_FILES.filter(
  * @property {string} [schema]   The project's Prisma schema, from its root.
  * @property {string} [app]      Where the app is in a project created from Prometeo, when the
  *   connector installs into the app's directory rather than the project's root.
+ * @property {OptionalPart[]} [optional] Parts of the product some adapters need.
+ */
+
+/**
+ * A part of the product that a project may not have (it dropped the app
+ * that brings it): without it, the adapters that need it are not created,
+ * and the package's alternatives for such a project are.
+ * @typedef {object} OptionalPart
+ * @property {string} needs      A file of the part, from the project's root.
+ * @property {string[]} adapters The adapters that need it, from the project's root.
+ * @property {string} otherwise  The alternatives, from the package: their src/ maps as the adapters' does.
  */
 
 /** @type {Record<string, Kind>} */
@@ -127,6 +138,18 @@ export const KINDS = {
     adaptersRoot: PRODUCT.api,
     contractTarget: `${PRODUCT.api}/src/audit/contract`,
     schema: `${PRODUCT.api}/prisma/schema.prisma`,
+    // "Was it you?" goes through the product's push outbox, which an API
+    // without the mobile app has not: there, the adapter that turns it off.
+    optional: [
+      {
+        needs: `${PRODUCT.api}/src/infrastructure/push/push.templates.ts`,
+        adapters: [
+          `${PRODUCT.api}/src/audit/audit.push.ts`,
+          `${PRODUCT.api}/src/audit/audit.push.spec.ts`,
+        ],
+        otherwise: 'install/api-without-push',
+      },
+    ],
   },
   expo: {
     connector: '@prometeo/audit-expo',
@@ -275,11 +298,33 @@ export function payloadOf(/** @type {Kind} */ kind, /** @type {string} */ hub = 
   return files;
 }
 
-/** The adapters' templates: project path → content. */
-export function adaptersOf(/** @type {Kind} */ kind, /** @type {string} */ hub = ROOT) {
+/**
+ * The adapters' templates: project path → content. For a project (`target`),
+ * those its parts allow (KINDS' optional parts); without one, every template.
+ */
+export function adaptersOf(
+  /** @type {Kind} */ kind,
+  /** @type {string} */ hub = ROOT,
+  /** @type {string | undefined} */ target = undefined,
+) {
+  const files = templatesIn(kind, join(hub, kind.packageDir, kind.adapters, 'src'));
+  for (const part of kind.optional ?? []) {
+    if (target === undefined || existsSync(join(target, part.needs))) continue;
+    for (const file of part.adapters) files.delete(file);
+    for (const [file, content] of templatesIn(
+      kind,
+      join(hub, kind.packageDir, part.otherwise, 'src'),
+    )) {
+      files.set(file, content);
+    }
+  }
+  return files;
+}
+
+/** The templates under `dir` (an adapters' src/), by the project path each is created at. */
+function templatesIn(/** @type {Kind} */ kind, /** @type {string} */ dir) {
   /** @type {Map<string, string>} */
   const files = new Map();
-  const dir = join(hub, kind.packageDir, kind.adapters, 'src');
   for (const file of walk(dir)) {
     const path = [kind.adaptersRoot, 'src', file].filter((part) => part !== '').join('/');
     files.set(path, readFileSync(join(dir, file), 'utf8'));
@@ -560,9 +605,11 @@ export function insertAt({ text, file, anchor, insertion, before = false, from }
  * and the push template of its "Was it you?" in the product's push outbox.
  * Answers the edited files: path → content.
  * @param {(path: string) => string} read  A file of the repository, by its path.
+ * @param {(path: string) => boolean} has  Whether the repository has a file: an API
+ *   without push notifications (no mobile app) has no push templates to register.
  * @returns {Map<string, string>}
  */
-export function wireApi(read) {
+export function wireApi(read, has = () => true) {
   /** @type {Map<string, string>} */
   const files = new Map();
   const schemaPath = `${PRODUCT.api}/src/env/env.schema.ts`;
@@ -629,6 +676,7 @@ export function wireApi(read) {
   // "Was it you?" through the product's push outbox: its template for the
   // connector's push kind (security_prompt, added to PushKind with the models).
   const templatesPath = `${PRODUCT.api}/src/infrastructure/push/push.templates.ts`;
+  if (!has(templatesPath)) return files;
   let templates = insertAt({
     text: read(templatesPath),
     file: templatesPath,
@@ -895,7 +943,7 @@ export function wireProject(
       if (read(`${PRODUCT.api}/src/env/env.schema.ts`).includes(API_WIRING_MARK)) {
         return { wired: [] };
       }
-      files = wireApi(read);
+      files = wireApi(read, (path) => existsSync(join(target, path)));
     } else if (kindName === 'spa') {
       if (read('src/main.tsx').includes(WEB_WIRING_MARK)) return { wired: [] };
       files = wireWeb(read, hub);
@@ -944,7 +992,7 @@ export function add(
   }
   /** @type {string[]} */
   const kept = [];
-  for (const [file, content] of adaptersOf(kind, hub)) {
+  for (const [file, content] of adaptersOf(kind, hub, target)) {
     manifest.adapters[file] = sha256(content);
     if (existsSync(join(target, file))) kept.push(file);
     else write(join(target, file), content);
@@ -997,7 +1045,7 @@ export function status(/** @type {string} */ target, /** @type {string} */ hub =
   for (const file of payload.keys()) {
     if (!(file in manifest.files)) result.outdated.push(file);
   }
-  for (const [file, content] of adaptersOf(kind, hub)) {
+  for (const [file, content] of adaptersOf(kind, hub, target)) {
     const hash = manifest.adapters[file];
     if (hash !== undefined && sha256(content) !== hash) result.adapterTemplatesChanged.push(file);
   }
@@ -1122,7 +1170,7 @@ export function update(
     files,
     // Reported once, by this update: the templates the adapters now compare to.
     adapters: Object.fromEntries(
-      [...adaptersOf(kind, hub)].map(([file, content]) => [file, sha256(content)]),
+      [...adaptersOf(kind, hub, target)].map(([file, content]) => [file, sha256(content)]),
     ),
   });
   return result;

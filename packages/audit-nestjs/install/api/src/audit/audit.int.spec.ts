@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestApp, resetDatabase, type TestApp } from '../../test/app.js';
-import { asUser, bearer, seedUser, signIn } from '../../test/auth.js';
+import { anyClient, asUser, bearer, seedUser, signIn, TEST_PASSWORD } from '../../test/auth.js';
 import { envelopeOf } from '../../test/http.js';
 import type { AuditConfig } from './audit-env.js';
 import { AUDIT_CLOCK, AUDIT_CONFIG, AUDIT_PUSH, WEBHOOK_PATH } from './audit.constants.js';
@@ -42,6 +42,25 @@ const WRONG_PASSWORD = 'not-the-password-123';
 
 const pseudonym = (email: string) => emailHmac(secretKey(PSEUDONYM_KEY), email);
 const iso = (at: number) => new Date(at).toISOString();
+
+/**
+ * Ends the session a sign-in response started, through its client's own
+ * logout route (test/auth.ts: the client the project keeps first): the
+ * mobile app sends its refresh token in the body, a browser its cookie.
+ */
+function signOut(server: TestApp['server'], signInPath: string, res: request.Response) {
+  const logout = request(server).post(signInPath.replace(/sign-in$/, 'logout'));
+  const { refreshToken } = envelopeOf<{ refreshToken?: string }>(res).data;
+  if (refreshToken !== undefined) return logout.send({ refreshToken });
+  const header: unknown = res.headers['set-cookie'];
+  const cookies = (Array.isArray(header) ? header : [header]).filter(
+    (cookie): cookie is string => typeof cookie === 'string',
+  );
+  return logout.set(
+    'Cookie',
+    cookies.map((cookie) => cookie.split(';', 1)[0] ?? cookie),
+  );
+}
 
 function answer(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
@@ -289,16 +308,15 @@ describe('Audit Hub connector (integration)', () => {
 
   it("records the template's flows with the request they came with", async () => {
     await seedUser(t.prisma, { email: 'ana@example.com' });
-    const failSignIn = (email: string) =>
-      request(t.server).post('/api/auth/sign-in').send({ email, password: WRONG_PASSWORD });
+    // Through the routes of the client the project keeps first (test/auth.ts).
+    const { signIn: signInPath } = anyClient().paths;
+    const signInWith = (email: string, password: string) =>
+      request(t.server).post(signInPath).send({ email, password });
 
-    await failSignIn('nobody@example.com').expect(401);
-    await failSignIn('ana@example.com').expect(401);
-    const session = await signIn(t.server, 'ana@example.com');
-    await request(t.server)
-      .post('/api/mobile/auth/logout')
-      .send({ refreshToken: session.refreshToken })
-      .expect(204);
+    await signInWith('nobody@example.com', WRONG_PASSWORD).expect(401);
+    await signInWith('ana@example.com', WRONG_PASSWORD).expect(401);
+    const signedIn = await signInWith('ana@example.com', TEST_PASSWORD).expect(200);
+    await signOut(t.server, signInPath, signedIn).expect(204);
     await forwarder.tick();
 
     const events = hub.received();
@@ -317,17 +335,17 @@ describe('Audit Hub connector (integration)', () => {
       expect(event.request?.method).toBe('POST');
     }
     expect(events.map((event) => event.request?.route)).toEqual([
-      '/api/auth/sign-in',
-      '/api/auth/sign-in',
-      '/api/auth/sign-in',
-      '/api/auth/logout',
+      signInPath,
+      signInPath,
+      signInPath,
+      signInPath.replace(/sign-in$/, 'logout'),
     ]);
   });
 
   it('takes the address through TRUST_PROXY: a forged X-Forwarded-For changes nothing', async () => {
     const failSignIn = (forwardedFor: string) =>
       request(t.server)
-        .post('/api/auth/sign-in')
+        .post(anyClient().paths.signIn)
         .set('X-Forwarded-For', forwardedFor)
         .send({ email: 'nobody@example.com', password: WRONG_PASSWORD })
         .expect(401);
@@ -413,10 +431,7 @@ describe('Audit Hub connector (integration)', () => {
       .send({ answer: 'not_me' })
       .expect(200);
 
-    await request(t.server)
-      .post('/api/mobile/auth/refresh')
-      .send({ refreshToken: session.refreshToken })
-      .expect(401);
+    await session.refresh().expect(401);
     await forwarder.tick();
     expect(
       hub.received().find((event) => event.action === 'account.security_prompt.answered'),
@@ -440,10 +455,7 @@ describe('Audit Hub connector (integration)', () => {
       status: 'accepted',
     });
 
-    await request(t.server)
-      .post('/api/mobile/auth/refresh')
-      .send({ refreshToken: session.refreshToken })
-      .expect(401);
+    await session.refresh().expect(401);
     const account = await t.prisma.user.findUniqueOrThrow({ where: { id: user.id } });
     expect(account.securityVersion).toBe(1);
     await forwarder.tick();
@@ -537,7 +549,7 @@ describe('Audit Hub connector, off (integration)', () => {
       .set(asUser(t.app, user.id))
       .expect(404);
     await request(t.server)
-      .post('/api/auth/sign-in')
+      .post(anyClient().paths.signIn)
       .send({ email: 'ana@example.com', password: WRONG_PASSWORD })
       .expect(401);
     await signIn(t.server, 'ana@example.com');

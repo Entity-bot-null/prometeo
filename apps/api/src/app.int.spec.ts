@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestApp, type TestApp } from '../test/app.js';
+import { anyClient } from '../test/auth.js';
 
 // The cross-cutting behavior every route shares: envelope, errors, security
 // headers, request ids, CORS.
@@ -23,7 +24,7 @@ describe('HTTP pipeline (integration)', () => {
   it("answers a malformed JSON body with one plain message, never the parser's text", async () => {
     for (const body of ['{"email":', '{"email": "a@example.com", "password": hunter2}']) {
       const res = await request(t.server)
-        .post('/api/auth/sign-in')
+        .post(anyClient().paths.signIn)
         .set('Content-Type', 'application/json')
         .send(body)
         .expect(400);
@@ -33,7 +34,7 @@ describe('HTTP pipeline (integration)', () => {
 
   it('refuses a body over the size limit', async () => {
     const res = await request(t.server)
-      .post('/api/auth/sign-in')
+      .post(anyClient().paths.signIn)
       .send({ email: 'a@example.com', password: 'x'.repeat(200 * 1024) })
       .expect(413);
     expect(res.body).toMatchObject({ data: null });
@@ -41,13 +42,13 @@ describe('HTTP pipeline (integration)', () => {
 
   it('refuses bodies that are not JSON, before parsing them', async () => {
     const form = await request(t.server)
-      .post('/api/auth/sign-in')
+      .post(anyClient().paths.signIn)
       .type('form')
       .send('email=a%40example.com&password=x')
       .expect(415);
     expect(form.body).toEqual({ data: null, message: 'Request bodies must be application/json' });
     await request(t.server)
-      .post('/api/auth/sign-in')
+      .post(anyClient().paths.signIn)
       .set('Content-Type', 'text/plain')
       .send('{"email":"a@example.com","password":"x"}')
       .expect(415);

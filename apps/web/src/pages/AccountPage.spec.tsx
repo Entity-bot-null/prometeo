@@ -3,13 +3,15 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { resetCapabilitiesForTests, useCapabilities } from '../auth/capabilities';
 import { getAccessToken, resetForTests, setSession } from '../auth/session';
-import { member } from '../test/fixtures';
+import { admin, member } from '../test/fixtures';
 import { failure, json, ok, session, SESSION_ID, stubFetch } from '../test/http';
 import { renderRoute } from '../test/render';
 
 const CHANGE = 'POST /api/account/password';
 const CHANGE_EMAIL = 'POST /api/account/email';
 const CAPABILITIES = 'GET /api/auth/capabilities';
+const DELETION = 'POST /api/account/deletion';
+const LOGOUT = 'POST /api/auth/logout';
 const routeOf = (request: Request) => `${request.method} ${new URL(request.url).pathname}`;
 const offers = (emailChange: boolean) => () =>
   ok({ passwordReset: emailChange, signUp: false, emailChange });
@@ -185,5 +187,85 @@ describe('changing the email', () => {
     const scope = await ask('new@example.com', CURRENT);
     expect(await scope.findByText(shown, { exact: false })).toBeInTheDocument();
     expect(scope.getByRole('button', { name: 'Change email' })).toBeEnabled();
+  });
+});
+
+describe('AccountPage: deleting the account', () => {
+  async function remove(password: string, { confirm = true } = {}) {
+    await screen.findByRole('heading', { name: 'Delete your account' });
+    const user = userEvent.setup();
+    if (password) await user.type(screen.getByLabelText('Password'), password);
+    if (confirm) {
+      await user.click(
+        screen.getByRole('checkbox', { name: 'I understand that my account is deleted for good.' }),
+      );
+    }
+    await user.click(screen.getByRole('button', { name: 'Delete account' }));
+  }
+
+  it('asks for the password and the confirmation before calling the API', async () => {
+    const { calls } = stubFetch({ [CAPABILITIES]: offers(false) });
+    renderRoute('/account');
+    await remove('', { confirm: false });
+    expect(screen.getByText('Enter your password.')).toBeInTheDocument();
+    expect(screen.getByText('Confirm that you want to delete your account.')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox')).toHaveAttribute('aria-invalid', 'true');
+    expect(calls.map(routeOf)).toEqual([CAPABILITIES]);
+  });
+
+  it('deletes the account, ends the session here and says so on the sign-in page', async () => {
+    const { calls } = stubFetch({
+      [CAPABILITIES]: offers(false),
+      [DELETION]: () => new Response(null, { status: 204 }),
+      [LOGOUT]: () => new Response(null, { status: 204 }),
+    });
+    renderRoute('/account');
+    await remove(CURRENT);
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Your account was deleted.');
+    const sent = calls.find((call) => routeOf(call) === DELETION);
+    await expect(sent?.json()).resolves.toEqual({ password: CURRENT });
+    expect(sent?.headers.get('Authorization')).toBe('Bearer token-1');
+    expect(getAccessToken()).toBeNull();
+    // The logout only clears this browser's cookies: the session is gone already.
+    await waitFor(() => {
+      expect(calls.map(routeOf)).toContain(LOGOUT);
+    });
+  });
+
+  it('says when the password is wrong, and keeps the session', async () => {
+    stubFetch({ [DELETION]: () => failure(403, 'The password is wrong') });
+    renderRoute('/account');
+    await remove('not-the-password');
+    expect(await screen.findByText('Your password is not correct.')).toBeInTheDocument();
+    expect(getAccessToken()).toBe('token-1');
+    expect(screen.getByRole('button', { name: 'Delete account' })).toBeEnabled();
+  });
+
+  it('tells the only administrator to name another one first', async () => {
+    act(() => {
+      setSession({ accessToken: 'token-1', expiresIn: 900, sessionId: SESSION_ID, user: admin });
+    });
+    stubFetch({
+      [DELETION]: () => failure(409, 'The only administrator cannot delete their account'),
+    });
+    renderRoute('/account');
+    await remove(CURRENT);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'You are the only administrator. Make another account an administrator before deleting yours.',
+    );
+    expect(getAccessToken()).toBe('token-1');
+  });
+
+  it.each([
+    [409, 'The password changed meanwhile', 'changed in another session meanwhile'],
+    [503, 'Database unreachable', 'The service is unavailable'],
+  ])('explains a %i', async (status, message, shown) => {
+    stubFetch({ [DELETION]: () => failure(status, message) });
+    renderRoute('/account');
+    await remove(CURRENT);
+    expect(await screen.findByRole('alert')).toHaveTextContent(shown);
+    expect(screen.getByRole('button', { name: 'Delete account' })).toBeEnabled();
   });
 });

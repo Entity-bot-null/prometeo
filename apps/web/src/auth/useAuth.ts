@@ -3,6 +3,7 @@ import {
   acceptInvitation,
   changePassword,
   confirmSignUp,
+  deleteAccount,
   getState,
   retrySignOut,
   signIn,
@@ -18,6 +19,7 @@ export type Auth = AuthState & {
   changePassword: typeof changePassword;
   confirmSignUp: typeof confirmSignUp;
   acceptInvitation: typeof acceptInvitation;
+  deleteAccount: typeof deleteAccount;
 };
 
 /** Reactive view of the session store: status, user and the actions. */
@@ -31,5 +33,6 @@ export function useAuth(): Auth {
     changePassword,
     confirmSignUp,
     acceptInvitation,
+    deleteAccount,
   };
 }

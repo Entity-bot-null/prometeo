@@ -141,13 +141,20 @@ when both are dropped. A path shared by several targets goes only when every one
 A profile is a named set of targets. `pnpm prometeo profiles` prints them all, whatever this
 project keeps.
 
-| Profile    | Targets                   | For                                              |
-| ---------- | ------------------------- | ------------------------------------------------ |
-| `web`      | api, web, landing         | a web product: the API, the SPA, the public site |
-| `app`      | api, mobile, landing      | a mobile product (Android and iOS)               |
-| `platform` | api, web, mobile, landing | a multiplatform product: one API, both apps      |
-| `audit`    | audit                     | an Audit Hub instance                            |
-| `full`     | every target              | the template itself; a product with its own hub  |
+| Profile          | Targets                          | For                                                    |
+| ---------------- | -------------------------------- | ------------------------------------------------------ |
+| `web`            | api, web, landing                | a web product: the API, the SPA, the public site       |
+| `app`            | api, mobile, landing             | a mobile product (Android and iOS)                     |
+| `platform`       | api, web, mobile, landing        | a multiplatform product: one API, both apps            |
+| `web-audit`      | api, web, landing, audit         | a web product with its own Audit Hub                   |
+| `app-audit`      | api, mobile, landing, audit      | a mobile product with its own Audit Hub                |
+| `platform-audit` | api, web, mobile, landing, audit | a multiplatform product with its own Audit Hub         |
+| `audit`          | audit                            | an Audit Hub instance, for one or several applications |
+| `full`           | every target                     | the template itself                                    |
+
+Only the product's clients combine: the web app, the mobile app or both, always with the product
+API and the public site. Audit Hub runs alone, or embedded in a product, where its connectors can
+audit the product's own apps.
 
 `--targets` takes any set whose requirements hold (`web` without `api` is refused); a set that
 matches no profile is recorded as `custom`. Choosing one, and what to do after: the template guide,

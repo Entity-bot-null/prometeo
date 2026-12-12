@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestApp, resetDatabase, type TestApp } from '../../test/app.js';
-import { bearer, seedUser, signIn, TEST_PASSWORD } from '../../test/auth.js';
+import { anyClient, bearer, seedUser, signIn, TEST_PASSWORD } from '../../test/auth.js';
 import { envelopeOf } from '../../test/http.js';
 import { clientWithDefaultIsolation } from '../../test/isolation.js';
 import {
@@ -20,7 +20,9 @@ import { MailWorker } from '../infrastructure/mail/mail-worker.service.js';
 import { MailStore } from '../infrastructure/mail/mail.store.js';
 import { MAIL_OPTIONS } from '../infrastructure/mail/mail.constants.js';
 import type { MailOptions } from '../infrastructure/mail/mail.types.js';
+// prometeo:begin mobile
 import { PushOutboxService } from '../infrastructure/push/push-outbox.service.js';
+// prometeo:end mobile
 import { EmailChangeService } from './email-change.service.js';
 
 // Changing the address of an account against PostgreSQL and Mailpit: links
@@ -105,12 +107,9 @@ describe.skipIf(skipWithoutMailpit)('change of email (PostgreSQL + Mailpit)', ()
 
     await confirm(token).expect(204);
     await request(t.server).get('/api/users/me').set(bearer(session.accessToken)).expect(401);
+    await session.refresh().expect(401);
     await request(t.server)
-      .post('/api/mobile/auth/refresh')
-      .send({ refreshToken: session.refreshToken })
-      .expect(401);
-    await request(t.server)
-      .post('/api/mobile/auth/sign-in')
+      .post(anyClient().paths.signIn)
       .send({ email: grace.email, password: TEST_PASSWORD })
       .expect(401);
     await signIn(t.server, target, TEST_PASSWORD);
@@ -164,7 +163,7 @@ describe.skipIf(skipWithoutMailpit)('change of email (PostgreSQL + Mailpit)', ()
     // They move on: a new password, then another address.
     const again = await signIn(t.server, first, TEST_PASSWORD);
     const changed = await request(t.server)
-      .post('/api/mobile/account/password')
+      .post(anyClient().paths.password)
       .set(bearer(again.accessToken))
       .send({ currentPassword: TEST_PASSWORD, newPassword: 'quiet orchard compass 42' })
       .expect(200);
@@ -186,10 +185,7 @@ describe.skipIf(skipWithoutMailpit)('change of email (PostgreSQL + Mailpit)', ()
       [grace.email, 'quiet orchard compass 42'],
       [grace.email, TEST_PASSWORD],
     ] as const) {
-      await request(t.server)
-        .post('/api/mobile/auth/sign-in')
-        .send({ email, password })
-        .expect(401);
+      await request(t.server).post(anyClient().paths.signIn).send({ email, password }).expect(401);
     }
     await request(t.server).get('/api/users/me').set(bearer(thiefToken)).expect(401);
     // Every other link of the account died with it.
@@ -228,7 +224,7 @@ describe.skipIf(skipWithoutMailpit)('change of email (PostgreSQL + Mailpit)', ()
     expect(restored.email).toBe(grace.email);
     await signIn(t.server, grace.email, NEW_PASSWORD);
     await request(t.server)
-      .post('/api/mobile/auth/sign-in')
+      .post(anyClient().paths.signIn)
       .send({ email: first, password: 'quiet orchard compass 42' })
       .expect(401);
   });
@@ -448,8 +444,11 @@ describe.skipIf(skipWithoutMailpit)('change of email (PostgreSQL + Mailpit)', ()
     try {
       const changes = new EmailChangeService(
         strict,
+        // The outboxes of the application's own service.
         t.app.get(MailOutboxService),
+        // prometeo:begin mobile
         t.app.get(PushOutboxService),
+        // prometeo:end mobile
       );
       const grace = await account();
       const counts: number[] = [];
@@ -490,7 +489,7 @@ describe.skipIf(skipWithoutMailpit)('change of email (PostgreSQL + Mailpit)', ()
     await ask(session.accessToken, target).expect(202);
     const token = await linkIn(target, 'Confirm your new Integration address', CONFIRM_LINK);
     await request(t.server)
-      .post('/api/mobile/account/password')
+      .post(anyClient().paths.password)
       .set(bearer(session.accessToken))
       .send({ currentPassword: TEST_PASSWORD, newPassword: NEW_PASSWORD })
       .expect(200);
@@ -507,7 +506,7 @@ describe.skipIf(skipWithoutMailpit)('change of email (PostgreSQL + Mailpit)', ()
     await t.changes.settled();
     const owner = await signIn(t.server, grace.email);
     await request(t.server)
-      .post('/api/mobile/account/password')
+      .post(anyClient().paths.password)
       .set(bearer(owner.accessToken))
       .send({ currentPassword: TEST_PASSWORD, newPassword: NEW_PASSWORD })
       .expect(200);

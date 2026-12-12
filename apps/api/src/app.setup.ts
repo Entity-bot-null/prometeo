@@ -2,7 +2,9 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
+// prometeo:begin mobile
 import { appVersionGate } from './common/http/app-version.middleware.js';
+// prometeo:end mobile
 import { jsonOnly } from './common/http/json-only.middleware.js';
 import { malformedJson } from './common/http/malformed-json.middleware.js';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor.js';
@@ -30,15 +32,22 @@ export function configureApp(app: NestExpressApplication): void {
     res.setHeader('Cache-Control', 'no-store');
     next();
   });
+  // prometeo:begin mobile
   // App versions older than MOBILE_MIN_VERSION_<PLATFORM> get 426 before any
   // other check (docs/adr/0010-minimum-supported-app-version.md).
   app.use(
     appVersionGate({ ios: env.MOBILE_MIN_VERSION_IOS, android: env.MOBILE_MIN_VERSION_ANDROID }),
   );
-  // Browsers only: the mobile app is not subject to CORS. A web app served
-  // from another origin needs credentials mode for its refresh cookie.
+  // prometeo:end mobile
+  // Browsers only: a native app is not subject to CORS.
   if (env.CORS_ORIGINS.length > 0) {
-    app.enableCors({ origin: env.CORS_ORIGINS, credentials: true });
+    const cors: { origin: string[]; credentials?: boolean } = { origin: env.CORS_ORIGINS };
+    // prometeo:begin web
+    // A web app served from another origin sends its refresh cookie in
+    // credentials mode.
+    cors.credentials = true;
+    // prometeo:end web
+    app.enableCors(cors);
   }
   // JSON bodies only: form posts are refused before parsing (CSRF defense in depth).
   app.use(jsonOnly);

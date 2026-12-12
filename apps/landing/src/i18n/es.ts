@@ -4,7 +4,7 @@ import type { Messages } from './messages';
 export const es = {
   languageName: 'Español',
   skipToContent: 'Saltar al contenido',
-  shareImageAlt: `${SITE_NAME}, junto a un teléfono que muestra la lista de elementos de la aplicación.`,
+  shareImageAlt: `${SITE_NAME}, junto a un teléfono que muestra la pantalla de inicio de la aplicación.`,
   header: {
     navigation: 'Principal',
     getApp: 'Descargar la aplicación',
@@ -17,7 +17,7 @@ export const es = {
     lead: 'Una aplicación móvil con cuentas, sesiones seguras y su propia API, lista para el App Store y Google Play desde la primera versión.',
     action: 'Descargar la aplicación',
     phone:
-      'La aplicación en un teléfono: la lista de elementos, con un campo de búsqueda, un botón para añadir uno y los primeros elementos.',
+      'La aplicación en un teléfono: su pantalla de inicio saluda a quien inició sesión, con un botón a la cuenta y sus ajustes.',
   },
   capabilities: {
     heading: 'Qué hace',
@@ -177,9 +177,10 @@ export const es = {
   },
   deleteAccount: {
     title: 'Borrar tu cuenta',
-    description: `Cómo borrar tu cuenta de ${SITE_NAME} y todo lo que contiene, desde la aplicación o por correo.`,
+    description: `Cómo borrar tu cuenta de ${SITE_NAME} y todo lo que contiene, por tu cuenta o por correo.`,
     heading: 'Borrar tu cuenta',
     lead: 'Puedes borrar tu cuenta cuando quieras. Se borra para siempre, con todo lo que creaste en ella.',
+    // prometeo:begin mobile
     inApp: {
       heading: 'Desde la aplicación',
       steps: [
@@ -188,9 +189,20 @@ export const es = {
         'Escribe tu contraseña y confirma. La cuenta se borra al momento, y se cierra la sesión en todos los dispositivos.',
       ],
     },
+    // prometeo:end mobile
+    // prometeo:begin web
+    onWeb: {
+      heading: 'En la web',
+      steps: [
+        `Abre ${SITE_NAME} en la web e inicia sesión.`,
+        'Ve a Cuenta y después a Borrar tu cuenta.',
+        'Escribe tu contraseña y confirma. La cuenta se borra al momento, y se cierra la sesión en todos los dispositivos.',
+      ],
+    },
+    // prometeo:end web
     byEmail: {
-      heading: 'Sin la aplicación',
-      body: `Si no puedes usar la aplicación, escribe a ${PRIVACY_EMAIL} desde la dirección de tu cuenta. Te respondemos para confirmar que la petición es tuya y después borramos la cuenta.`,
+      heading: 'Por correo',
+      body: `Si no puedes iniciar sesión, escribe a ${PRIVACY_EMAIL} desde la dirección de tu cuenta. Te respondemos para confirmar que la petición es tuya y después borramos la cuenta.`,
       subject: 'Borrar mi cuenta',
     },
     deleted: {

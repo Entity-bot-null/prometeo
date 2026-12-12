@@ -10,7 +10,7 @@ import { DEFAULT_LOCALE, LOCALES } from './src/i18n/locales.ts';
 // image builds with a placeholder its web server replaces with APP_ORIGIN as
 // it answers (apps/landing/Dockerfile, apps/landing/nginx): one image, every
 // environment.
-const site = process.env.PUBLIC_URL ?? 'http://localhost:4331';
+const site = process.env.PUBLIC_URL ?? 'http://localhost:4370';
 if (!URL.canParse(site) || new URL(site).origin !== site) {
   throw new Error(
     `PUBLIC_URL must be an origin such as https://example.com, without a path or a trailing slash: "${site}"`,
@@ -53,7 +53,7 @@ export default defineConfig({
     // server's Content-Security-Policy can allow styles from this origin only.
     inlineStylesheets: 'never',
   },
-  server: { port: 4331 },
+  server: { port: 4370 },
   vite: {
     plugins: [tailwindcss()],
     // Astro writes a small script straight into the page (below Vite's inline

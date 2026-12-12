@@ -1,7 +1,9 @@
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { withDeadline } from '../common/utils/deadline.js';
 import { MailWorker } from '../infrastructure/mail/mail-worker.service.js';
+// prometeo:begin mobile
 import { PushWorker } from '../infrastructure/push/push-worker.service.js';
+// prometeo:end mobile
 import { type RedisHealth, RedisService } from '../infrastructure/redis/redis.service.js';
 import { ShutdownState } from '../lifecycle/shutdown.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -23,7 +25,9 @@ export class HealthService {
     private readonly redis: RedisService,
     private readonly shutdown: ShutdownState,
     private readonly mail: MailWorker,
+    // prometeo:begin mobile
     private readonly push: PushWorker,
+    // prometeo:end mobile
   ) {}
 
   /** The process is up and serving requests. Checks nothing else on purpose. */
@@ -52,13 +56,16 @@ export class HealthService {
       this.logger.warn('Readiness: Redis unreachable (REDIS_REQUIRED=true)');
       throw new ServiceUnavailableException('Redis unreachable');
     }
-    const mail = this.mail.health();
-    const push = this.push.health();
-    const degraded = redis === 'unavailable' || mail === 'degraded' || push === 'degraded';
-    return {
-      status: degraded ? ('degraded' as const) : ('ok' as const),
-      checks: { database: 'ok' as const, redis, mail, push },
+    const checks = {
+      database: 'ok' as const,
+      redis,
+      mail: this.mail.health(),
+      // prometeo:begin mobile
+      push: this.push.health(),
+      // prometeo:end mobile
     };
+    const degraded = redis === 'unavailable' || Object.values<string>(checks).includes('degraded');
+    return { status: degraded ? ('degraded' as const) : ('ok' as const), checks };
   }
 
   /** Why the database failed the check; undefined when it answered. */

@@ -24,6 +24,28 @@ export async function seedUser(
   });
 }
 
+export const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
+
+/**
+ * A signed-in session, whichever client started it: what the specs of the
+ * flows every client shares need (docs/adr/0014-one-api-for-browser-and-mobile-sessions.md).
+ */
+export interface TestSession {
+  accessToken: string;
+  /** Renews it through its client's own route: 200 while it lives, 401 once it ended. */
+  refresh(): request.Test;
+}
+
+/** A client of the API, by its own session routes. */
+export interface TestClient {
+  name: SessionClient;
+  /** Its routes that start a session. */
+  paths: { signIn: string; signUpConfirm: string; invitationAccept: string; password: string };
+  /** The session a response of one of them started. */
+  sessionOf(server: Server, res: request.Response): TestSession;
+}
+
+// prometeo:begin mobile
 // The mobile app's session (docs/adr/0007-mobile-sessions-with-refresh-tokens-in-the-body.md),
 // under /api/mobile: the tokens in the bodies.
 
@@ -35,7 +57,7 @@ export interface SignedIn {
 }
 
 /** Signs in through the mobile app's route and returns the session the app would keep. */
-export async function signIn(
+export async function signInMobile(
   server: Server,
   email: string,
   password = TEST_PASSWORD,
@@ -47,11 +69,30 @@ export async function signIn(
   return sessionOf(res);
 }
 
-/** The session a response carries (sign-in, refresh, sign-up confirmation...). */
+/** The mobile session a response carries (sign-in, refresh, sign-up confirmation...). */
 export function sessionOf(res: request.Response): SignedIn {
   return envelopeOf<SignedIn>(res).data;
 }
 
+export const MOBILE: TestClient = {
+  name: 'mobile',
+  paths: {
+    signIn: '/api/mobile/auth/sign-in',
+    signUpConfirm: '/api/mobile/auth/sign-ups/confirm',
+    invitationAccept: '/api/mobile/auth/invitations/accept',
+    password: '/api/mobile/account/password',
+  },
+  sessionOf: (server, res) => {
+    const { accessToken, refreshToken } = sessionOf(res);
+    return {
+      accessToken,
+      refresh: () => request(server).post('/api/mobile/auth/refresh').send({ refreshToken }),
+    };
+  },
+};
+
+// prometeo:end mobile
+// prometeo:begin web
 // A browser's session (docs/adr/0014-one-api-for-browser-and-mobile-sessions.md):
 // the access token in the body, the refresh token in an httpOnly cookie.
 
@@ -99,20 +140,64 @@ export function cookiesOf(res: request.Response): string[] {
   return typeof header === 'string' ? [header] : [];
 }
 
-export const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
+export const BROWSER: TestClient = {
+  name: 'browser',
+  paths: {
+    signIn: '/api/auth/sign-in',
+    signUpConfirm: '/api/auth/sign-ups/confirm',
+    invitationAccept: '/api/auth/invitations/accept',
+    password: '/api/account/password',
+  },
+  sessionOf: (server, res) => {
+    const { accessToken, refreshCookie } = browserSessionOf(res);
+    return {
+      accessToken,
+      refresh: () => request(server).post('/api/auth/refresh').set('Cookie', refreshCookie),
+    };
+  },
+};
+// prometeo:end web
+
+/** The clients the project keeps: the shared specs run their flows for each. */
+export const TEST_CLIENTS: readonly TestClient[] = [
+  // prometeo:begin mobile
+  MOBILE,
+  // prometeo:end mobile
+  // prometeo:begin web
+  BROWSER,
+  // prometeo:end web
+];
+
+/** The client a spec signs in with when any will do: the first one the project keeps. */
+export function anyClient(): TestClient {
+  const [client] = TEST_CLIENTS;
+  if (client === undefined) throw new Error('the project keeps no client of the API');
+  return client;
+}
+
+/** Signs in through a client's own route (any client the project keeps by default). */
+export async function signIn(
+  server: Server,
+  email: string,
+  password = TEST_PASSWORD,
+  client: TestClient = anyClient(),
+): Promise<TestSession> {
+  const res = await request(server).post(client.paths.signIn).send({ email, password }).expect(200);
+  return client.sessionOf(server, res);
+}
 
 /**
  * A bearer header minted with the app's own signer, for a user the suite
  * created (seedUser): the guard checks the token's securityVersion (sv)
  * against the account's, 0 for a new one. The client (cl) defaults to the
- * mobile app's, whose tokens every route but the web app's own takes.
+ * first one the project keeps, whose tokens every shared route takes.
  */
 export function asUser(
   app: INestApplication,
   id: string,
   role: Role = 'member',
   sv = 0,
-  client: SessionClient = 'mobile',
+  client: SessionClient = anyClient().name,
 ) {
   return bearer(app.get(JwtService).sign({ sub: id, role, sv, cl: client }));
 }

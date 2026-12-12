@@ -77,12 +77,10 @@ export class BrowserSessionsController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<ApiEnvelope<BrowserSession>> {
-    const result = await this.auth.signIn(
-      body.email,
-      body.password,
-      'browser',
-      refreshTokenOf(req),
-    );
+    const result = await this.auth.signIn(body.email, body.password, {
+      client: 'browser',
+      previousToken: refreshTokenOf(req),
+    });
     return respondWithSession(res, result, 'Signed in');
   }
 
@@ -166,7 +164,7 @@ export class BrowserSessionsController {
     let retired = false;
     let liveUntil: Date | undefined;
     for (const token of tokens) {
-      const outcome = await this.auth.logout(token, 'browser', only);
+      const outcome = await this.auth.logoutNamed(token, only);
       if (outcome.retired) retired = true;
       else if (outcome.liveUntil !== undefined) liveUntil = outcome.liveUntil;
     }
@@ -195,12 +193,10 @@ export class BrowserSessionsController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<ApiEnvelope<BrowserSession>> {
-    const result = await this.signUp.confirm(
-      body.token,
-      body.password,
-      'browser',
-      refreshTokenOf(req),
-    );
+    const result = await this.signUp.confirm(body.token, body.password, {
+      client: 'browser',
+      previousToken: refreshTokenOf(req),
+    });
     return respondWithSession(res, result, 'Account created');
   }
 
@@ -224,13 +220,10 @@ export class BrowserSessionsController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<ApiEnvelope<BrowserSession>> {
-    const result = await this.invitations.accept(
-      body.token,
-      body.name,
-      body.password,
-      'browser',
-      refreshTokenOf(req),
-    );
+    const result = await this.invitations.accept(body.token, body.name, body.password, {
+      client: 'browser',
+      previousToken: refreshTokenOf(req),
+    });
     return respondWithSession(res, result, 'Invitation accepted');
   }
 

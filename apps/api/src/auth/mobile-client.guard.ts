@@ -10,7 +10,7 @@ import { ApiResponse } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { errorResponse } from '../common/openapi/api.decorators.js';
 import { SessionClientOnly } from './jwt-auth.guard.js';
-import { carriesRefreshCookie } from './session-cookies.js';
+import { carriesRefreshCookie } from './refresh-cookie.js';
 
 /** The answer to a browser on the app's routes. */
 export const BROWSER_REFUSED = 'This route is for the mobile app, not for browsers';

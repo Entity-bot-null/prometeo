@@ -76,7 +76,15 @@ describe('contractSteps', () => {
         scripts: Object.keys(manifest.scripts ?? {}),
       })),
     );
-    assert.ok(steps.length > 0);
+    // One export at least per API this project has; none without an API (the site).
+    const apis = CONTRACTS.filter(({ api }) => hasApp(api));
+    assert.equal(steps.length > 0, apis.length > 0);
+    for (const { api } of apis) {
+      assert.ok(
+        steps.some((step) => step.dir === `apps/${api}` && step.script === 'openapi:export'),
+        api,
+      );
+    }
   });
 });
 

@@ -5,7 +5,9 @@ import { PRIVACY_EMAIL } from '../lib/site';
 import DeleteAccount from './DeleteAccount.astro';
 import Home from './Home.astro';
 import NotFound from './NotFound.astro';
+// prometeo:begin mobile
 import OpenInApp from './OpenInApp.astro';
+// prometeo:end mobile
 import Privacy from './Privacy.astro';
 
 // The pages as the build renders them, for a site at https://example.com.
@@ -47,14 +49,34 @@ describe.each(LOCALES)('the home page in %s', (locale) => {
     expect(html).not.toContain('noindex');
   });
 
-  it('marks its language as the current one and leads to the download', async () => {
+  it('marks its language as the current one', async () => {
     const html = await render(Home, locale);
     expect(html).toContain(`hreflang="${locale}" lang="${locale}" aria-current="true"`);
-    expect(html).toContain('id="download"');
-    expect(html.split(`href="${home}#download"`).length - 1).toBeGreaterThanOrEqual(3);
+  });
+
+  it('offers a way into each client, with a place to start from', async () => {
+    const html = await render(Home, locale);
+    expect(html).toContain('id="get-started"');
+    expect(html).toContain(t.getStarted.heading);
+    // prometeo:begin web
+    // The web app: the header, the hero, the get-started section, the close
+    // and the footer open it.
+    expect(count(html, /href="\/app\/"/g)).toBe(5);
+    expect(html).toContain(t.actions.openWeb);
+    expect(html).toContain(t.actions.signIn);
+    expect(html).toContain(t.getStarted.web.heading);
+    // prometeo:end web
+    // prometeo:begin mobile
+    // The mobile app: the hero and the close lead to the store badges, as the
+    // header and the footer do from any page.
+    expect(count(html, /href="#get-started"/g)).toBe(2);
+    expect(count(html, new RegExp(`href="${home}#get-started"`, 'g'))).toBe(2);
+    expect(html).toContain(t.actions.getApp);
+    expect(html).toContain(t.getStarted.mobile.heading);
     // No store listing yet (lib/stores.ts): no badge leads anywhere.
-    expect(html).toContain(t.download.soon);
+    expect(html).toContain(t.getStarted.mobile.soon);
     expect(html).not.toContain('data-store=');
+    // prometeo:end mobile
   });
 
   it('links to its privacy and account deletion pages in its language', async () => {
@@ -72,10 +94,17 @@ describe.each(LOCALES)('the home page in %s', (locale) => {
     expect(html).toContain('<meta name="twitter:card" content="summary_large_image">');
   });
 
-  it('describes the picture of the app in its language', async () => {
+  it('pictures the product on each client, described in its language', async () => {
     const html = await render(Home, locale);
-    expect(count(html, /data-ui role="img"/g)).toBe(1);
+    const pictures = count(html, /data-ui role="img"/g);
+    // prometeo:begin web
+    expect(html).toContain(`aria-label="${t.home.browser}"`);
+    // prometeo:end web
+    // prometeo:begin mobile
     expect(html).toContain(`aria-label="${t.home.phone}"`);
+    // prometeo:end mobile
+    expect(pictures).toBe(count(html, /aria-label="[^"]+" class="(?:browser|phone)"/g));
+    expect(pictures).toBeGreaterThanOrEqual(1);
   });
 
   it('ships no script: the pages are HTML and CSS', async () => {
@@ -95,6 +124,7 @@ describe.each(LOCALES)('the not-found page in %s', (locale) => {
   });
 });
 
+// prometeo:begin mobile
 describe.each(LOCALES)('the open-in-app page in %s', (locale) => {
   const t = messages(locale);
 
@@ -104,7 +134,7 @@ describe.each(LOCALES)('the open-in-app page in %s', (locale) => {
     expect(html).toContain('<meta name="robots" content="noindex">');
     expect(count(html, /<h1\b/g)).toBe(1);
     for (const step of t.openInApp.steps) expect(html).toContain(step);
-    expect(html).toContain(t.download.soon);
+    expect(html).toContain(t.getStarted.mobile.soon);
   });
 
   it('offers the page in the other language', async () => {
@@ -113,6 +143,7 @@ describe.each(LOCALES)('the open-in-app page in %s', (locale) => {
     expect(html).toContain('href="/open-in-app/"');
   });
 });
+// prometeo:end mobile
 
 describe.each(LOCALES)('the privacy page in %s', (locale) => {
   const t = messages(locale).privacy;

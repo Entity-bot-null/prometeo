@@ -20,7 +20,8 @@ if (!URL.canParse(site) || new URL(site).origin !== site) {
 // In development this server is the site's single entry, as the web image is
 // in production: /api reaches the API, with the Host the browser sent. An IP,
 // since the API listens on IPv4 loopback. The app's links (/app/*) are the web
-// image's (its open-in-app page): the dev server has no route for them.
+// image's (the web app, or the open-in-app page of the mobile app): the dev
+// server has no route for them.
 const apiTarget = process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:3070';
 
 export default defineConfig({
@@ -41,7 +42,8 @@ export default defineConfig({
         locales: Object.fromEntries(LOCALES.map((locale) => [locale, locale])),
       },
       // The not-found pages are for people who mistype an address, and the
-      // open-in-app page for the app's links: neither is for search engines.
+      // open-in-app page (with the mobile app) for the app's links: neither is
+      // for search engines.
       filter: (page) => !/\/(404|open-in-app)\/?$/.test(new URL(page).pathname),
     }),
   ],

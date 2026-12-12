@@ -1,0 +1,49 @@
+---
+// Where to start, on each client the project has: the web app in the
+// browser, the mobile app from its stores. The target of every "Get the app"
+// link (#get-started).
+// prometeo:begin web
+import { APP_LINKS_PATH } from '../lib/links';
+// prometeo:end web
+// prometeo:begin mobile
+import StoreBadges from './StoreBadges.astro';
+// prometeo:end mobile
+import { messages, type Locale } from '../i18n';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = messages(locale);
+---
+
+<section
+  id="get-started"
+  aria-labelledby="get-started-heading"
+  class="scroll-mt-8 px-(--margin) py-[clamp(7.5rem,16vh,12rem)] md:grid md:grid-cols-12 md:gap-x-(--gutter)"
+>
+  <h2 id="get-started-heading" class="reveal text-head font-bold md:col-span-5">
+    {t.getStarted.heading}
+  </h2>
+  <div class="mt-12 grid gap-14 md:col-span-6 md:col-start-7 md:mt-0 md:self-end">
+    {/* prometeo:begin web */}
+    <div class="reveal [--i:1]">
+      <h3 class="text-lead font-bold">{t.getStarted.web.heading}</h3>
+      <p class="mt-2">{t.getStarted.web.body}</p>
+      <a href={APP_LINKS_PATH} class="button mt-6">
+        {t.actions.openWeb}
+      </a>
+    </div>
+    {/* prometeo:end web */}
+    {/* prometeo:begin mobile */}
+    <div class="reveal [--i:2]">
+      <h3 class="text-lead font-bold">{t.getStarted.mobile.heading}</h3>
+      <p class="mt-2">{t.getStarted.mobile.body}</p>
+      <div class="mt-6">
+        <StoreBadges locale={locale} />
+      </div>
+    </div>
+    {/* prometeo:end mobile */}
+  </div>
+</section>

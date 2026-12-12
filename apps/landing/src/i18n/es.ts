@@ -4,37 +4,49 @@ import type { Messages } from './messages';
 export const es = {
   languageName: 'Español',
   skipToContent: 'Saltar al contenido',
-  shareImageAlt: `${SITE_NAME}, junto a un teléfono que muestra la pantalla de inicio de la aplicación.`,
+  shareImageAlt: `${SITE_NAME}, junto a un esbozo de su primera pantalla.`,
   header: {
     navigation: 'Principal',
+  },
+  actions: {
+    // prometeo:begin web
+    openWeb: 'Empieza en el navegador',
+    signIn: 'Iniciar sesión',
+    // prometeo:end web
+    // prometeo:begin mobile
     getApp: 'Descargar la aplicación',
+    // prometeo:end mobile
   },
   home: {
-    title: 'Tu producto, en el bolsillo',
+    title: 'Tu producto, a tu alcance',
     description:
-      'Una aplicación móvil con cuentas, sesiones seguras y su propia API, lista para el App Store y Google Play desde la primera versión.',
-    heading: ['Tu producto,', 'en el bolsillo.'],
-    lead: 'Una aplicación móvil con cuentas, sesiones seguras y su propia API, lista para el App Store y Google Play desde la primera versión.',
-    action: 'Descargar la aplicación',
+      'Un producto con cuentas, sesiones seguras y su propia API, listo para sus primeros usuarios desde la primera versión.',
+    heading: ['Tu producto,', 'a tu alcance.'],
+    lead: 'Un producto con cuentas, sesiones seguras y su propia API, listo para sus primeros usuarios desde la primera versión.',
+    // prometeo:begin web
+    browser:
+      'La aplicación en un navegador: su página de inicio da la bienvenida a quien inició sesión, con un enlace a la cuenta.',
+    // prometeo:end web
+    // prometeo:begin mobile
     phone:
       'La aplicación en un teléfono: su pantalla de inicio saluda a quien inició sesión, con un botón a la cuenta y sus ajustes.',
+    // prometeo:end mobile
   },
   capabilities: {
     heading: 'Qué hace',
     items: [
       {
         name: 'Una cuenta en un minuto',
-        description: 'Regístrate con tu correo y confírmalo con un enlace que abre la aplicación.',
+        description: 'Regístrate con tu correo y confírmalo con el enlace que te enviamos.',
       },
       {
         name: 'Con la sesión segura',
         description:
-          'Tu sesión vive en el almacenamiento seguro del teléfono, y todos los dispositivos se cierran cuando cambias la contraseña.',
+          'Tu sesión se renueva sola mientras la usas, y se cierra en todos los dispositivos cuando cambias la contraseña.',
       },
       {
         name: 'Tus datos, tu decisión',
-        description:
-          'Borra tu cuenta desde la aplicación cuando quieras, con todo lo que creaste en ella.',
+        description: 'Borra tu cuenta cuando quieras, con todo lo que creaste en ella.',
       },
       {
         name: 'Para todas las manos',
@@ -43,8 +55,7 @@ export const es = {
       },
       {
         name: 'Siempre al día',
-        description:
-          'Las correcciones llegan sin pasar por la tienda; cuando una versión se retira, la aplicación explica cómo actualizar.',
+        description: 'Las correcciones te llegan en cuanto salen, sin reinstalar nada.',
       },
       {
         name: 'Lista para equipos',
@@ -56,31 +67,40 @@ export const es = {
     heading: 'Cómo funciona',
     steps: [
       {
-        name: 'Descarga la aplicación',
-        description: 'Desde el App Store o Google Play.',
+        name: 'Crea tu cuenta',
+        description: 'Regístrate con tu correo o acepta la invitación de tu equipo.',
       },
       {
-        name: 'Crea tu cuenta',
-        description:
-          'Regístrate con tu correo o acepta una invitación: el enlace del correo abre la aplicación.',
+        name: 'Confirma tu dirección',
+        description: 'Abre el enlace del correo que te enviamos, y ya estás dentro.',
       },
       {
         name: 'Sigue donde estés',
-        description: 'Tu sesión sigue abierta en el teléfono hasta que la cierres.',
+        description: 'Tu sesión sigue abierta hasta que la cierres.',
       },
     ],
   },
-  download: {
-    heading: 'Descarga la aplicación',
-    body: 'Para iPhone y teléfonos Android.',
-    soon: 'Pronto en el App Store y Google Play.',
-    appStore: 'Descárgala en el App Store',
-    googlePlay: 'Disponible en Google Play',
+  getStarted: {
+    heading: 'Empieza ya',
+    // prometeo:begin web
+    web: {
+      heading: 'En el navegador',
+      body: 'Nada que instalar: regístrate desde cualquier ordenador, tableta o teléfono.',
+    },
+    // prometeo:end web
+    // prometeo:begin mobile
+    mobile: {
+      heading: 'En tu teléfono',
+      body: 'Para iPhone y teléfonos Android.',
+      soon: 'Pronto en el App Store y Google Play.',
+      appStore: 'Descárgala en el App Store',
+      googlePlay: 'Disponible en Google Play',
+    },
+    // prometeo:end mobile
   },
   callToAction: {
-    heading: ['Llévala', 'contigo.'],
-    body: 'Descarga la aplicación, crea tu cuenta y la tendrás lista donde estés.',
-    action: 'Descargar la aplicación',
+    heading: ['Llévalo', 'contigo.'],
+    body: 'Crea tu cuenta y tendrás todo listo donde estés.',
   },
   footer: {
     product: 'Producto',
@@ -96,6 +116,7 @@ export const es = {
     body: 'Puede que la dirección esté mal escrita o que la página se haya movido.',
     action: 'Ir a la página de inicio',
   },
+  // prometeo:begin mobile
   openInApp: {
     title: 'Abre este enlace en la aplicación',
     heading: ['Ábrelo en', 'la aplicación.'],
@@ -107,6 +128,7 @@ export const es = {
     ],
     action: 'Ir a la página de inicio',
   },
+  // prometeo:end mobile
   privacy: {
     title: 'Privacidad',
     description: `Qué recoge ${SITE_NAME}, para qué, dónde se guarda y cómo borrarlo.`,
@@ -127,6 +149,21 @@ export const es = {
           'Lo que creas en la aplicación, y una dirección de correo nueva cuando pides cambiar la tuya.',
         ],
       },
+      // prometeo:begin web
+      {
+        heading: 'Lo que envía tu navegador',
+        paragraphs: [
+          'Lo rápido que carga cada página (Web Vitals), con el tipo de página pero nunca su dirección ni nada sobre ti; y un identificador de petición aleatorio, para encontrar un fallo en los registros.',
+        ],
+      },
+      {
+        heading: 'Lo que se queda en tu navegador',
+        paragraphs: [
+          'Dos cookies mientras tienes la sesión abierta: una mantiene tu sesión, y ningún script de la página puede leerla; la otra solo indica que puede haber una sesión. Las dos se borran al cerrar sesión. Nada más se guarda en tu navegador.',
+        ],
+      },
+      // prometeo:end web
+      // prometeo:begin mobile
       {
         heading: 'Lo que la aplicación envía con cada petición',
         paragraphs: [
@@ -140,13 +177,21 @@ export const es = {
           'Tus ajustes: el tema, si ya viste la introducción y tu decisión sobre la analítica de uso.',
         ],
       },
+      // prometeo:end mobile
       {
-        heading: 'Informes de errores y analítica de uso',
+        heading: 'Informes de errores',
         paragraphs: [
-          'Cuando los informes de errores están activados, llevan un identificador anónimo, el modelo y el sistema del dispositivo y lo que llevó al error: nunca tu correo, tu nombre ni lo que escribiste.',
-          'La analítica de uso solo se envía después de que la aceptes en Ajustes, y puedes retirarla cuando quieras.',
+          'Cuando los informes de errores están activados, llevan un identificador anónimo, tu dispositivo o navegador y su sistema, y lo que llevó al error: nunca tu correo, tu nombre ni lo que escribiste.',
         ],
       },
+      // prometeo:begin mobile
+      {
+        heading: 'Analítica de uso',
+        paragraphs: [
+          'La aplicación solo envía analítica de uso después de que la aceptes en Ajustes, y puedes retirarla cuando quieras.',
+        ],
+      },
+      // prometeo:end mobile
       {
         heading: 'Correos',
         paragraphs: [
@@ -169,7 +214,7 @@ export const es = {
       {
         heading: 'Tus opciones',
         paragraphs: [
-          'En la aplicación puedes cambiar tu correo y tu contraseña y retirar la analítica de uso. Puedes borrar tu cuenta y todo lo que contiene, desde la aplicación o por correo.',
+          'Puedes cambiar tu correo y tu contraseña cuando quieras, y borrar tu cuenta y todo lo que contiene, por tu cuenta o por correo.',
           `Preguntas sobre tus datos: ${PRIVACY_EMAIL}.`,
         ],
       },

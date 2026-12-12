@@ -844,11 +844,20 @@ bundles de producción de las dos plataformas), `bundle:check`, `perf:check`, `t
 
 El sitio público en `apps/landing` (Astro): la página de inicio, la de privacidad, la de borrado de
 cuenta y una página de no encontrado, en inglés (`/`) y en español (`/es/`), sin JavaScript en el
-cliente (la CSP tiene `script-src 'none'` y el presupuesto es de 0 kB).
+cliente (la CSP tiene `script-src 'none'` y el presupuesto es de 0 kB). Ofrece los clientes del
+producto, y solo esos: lo que el proyecto quita desaparece también del sitio
+([how-to.md](how-to.md#the-clients-on-the-landing)).
 <!-- prometeo:end landing -->
+<!-- prometeo:begin web -->
+
+Con la app web, sus acciones la abren en `/app/` (el "Iniciar sesión" de la cabecera, el "Empieza
+en el navegador" de la página de inicio) y la página de inicio la muestra en una ventana de
+navegador.
+<!-- prometeo:end web -->
 <!-- prometeo:begin mobile -->
 
-Con la app móvil dice además dónde descargarla y sirve la página que muestran sus enlaces donde la
+Con la app móvil dice además dónde descargarla (las insignias de las tiendas, el teléfono de la
+página de inicio) y sirve la página que muestran sus enlaces donde la
 app no los abre; la página de borrado de cuenta es la URL que pide el formulario de Seguridad de los
 datos de Google Play.
 <!-- prometeo:end mobile -->

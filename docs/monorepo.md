@@ -109,22 +109,23 @@ listed in `prometeo.json`; `pnpm prometeo status` prints them.
 <!-- prometeo:begin web -->
 
 - **`web`**: `apps/web`, `e2e/web`, the SPA's routes and headers in the public web image, the Web
-  Vitals signals. Needs `api`.
+  Vitals signals, and the landing's way into the web app. Needs `api`.
 
 <!-- prometeo:end web -->
 <!-- prometeo:begin mobile -->
 
 - **`mobile`**: `apps/mobile`, the EAS and Android end-to-end workflows, the app's link files and
-  open-in-app page in the public web image, the agents' Expo tooling, the mobile docs, and the
-  product API's code for the app (mobile sessions, devices and push notifications, the minimum app
-  version) with its signals. Needs `api` and `landing` (the stores require a public privacy policy
-  and account deletion page).
+  open-in-app page in the public web image, the landing's store badges and picture of the app, the
+  agents' Expo tooling, the mobile docs, and the product API's code for the app (mobile sessions,
+  devices and push notifications, the minimum app version) with its signals. Needs `api` and
+  `landing` (the stores require a public privacy policy and account deletion page).
 
 <!-- prometeo:end mobile -->
 <!-- prometeo:begin landing -->
 
 - **`landing`**: `apps/landing`, `e2e/landing`, its routes in the public web image. Needs
-  nothing.
+  nothing. It offers the clients the project keeps, `web`, `mobile` or both
+  ([how-to.md](how-to.md#the-clients-on-the-landing)).
 
 <!-- prometeo:end landing -->
 <!-- prometeo:begin audit -->

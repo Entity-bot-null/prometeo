@@ -24,7 +24,22 @@ export interface Messages {
   readonly header: {
     /** Accessible name of the navigation landmark. */
     readonly navigation: string;
+  };
+  /**
+   * The ways into the product, one per client the project has: the header,
+   * the hero, the closing section and the footer offer each of them.
+   */
+  readonly actions: {
+    // prometeo:begin web
+    /** The main action towards the web app (/app/). */
+    readonly openWeb: string;
+    /** The header's and footer's link to the web app. */
+    readonly signIn: string;
+    // prometeo:end web
+    // prometeo:begin mobile
+    /** Towards the store badges (the get-started section). */
     readonly getApp: string;
+    // prometeo:end mobile
   };
   readonly home: {
     /** The page title (browser tab, search results), after the site's name. */
@@ -32,9 +47,14 @@ export interface Messages {
     readonly description: string;
     readonly heading: TwoLines;
     readonly lead: string;
-    readonly action: string;
+    // prometeo:begin web
+    /** What the picture of the web app in a browser shows, for screen readers. */
+    readonly browser: string;
+    // prometeo:end web
+    // prometeo:begin mobile
     /** What the picture of the app in the phone shows, for screen readers. */
     readonly phone: string;
+    // prometeo:end mobile
   };
   readonly capabilities: {
     readonly heading: string;
@@ -51,18 +71,26 @@ export interface Messages {
     readonly heading: string;
     readonly steps: readonly [Capability, Capability, Capability];
   };
-  readonly download: {
+  /** Where to start: one part per client the project has. */
+  readonly getStarted: {
     readonly heading: string;
-    readonly body: string;
-    /** Shown while no store listing exists (lib/stores.ts). */
-    readonly soon: string;
-    readonly appStore: string;
-    readonly googlePlay: string;
+    // prometeo:begin web
+    readonly web: { readonly heading: string; readonly body: string };
+    // prometeo:end web
+    // prometeo:begin mobile
+    readonly mobile: {
+      readonly heading: string;
+      readonly body: string;
+      /** Shown while no store listing exists (lib/stores.ts). */
+      readonly soon: string;
+      readonly appStore: string;
+      readonly googlePlay: string;
+    };
+    // prometeo:end mobile
   };
   readonly callToAction: {
     readonly heading: TwoLines;
     readonly body: string;
-    readonly action: string;
   };
   readonly footer: {
     readonly product: string;
@@ -78,6 +106,7 @@ export interface Messages {
     readonly body: string;
     readonly action: string;
   };
+  // prometeo:begin mobile
   readonly openInApp: {
     readonly title: string;
     readonly heading: TwoLines;
@@ -85,6 +114,7 @@ export interface Messages {
     readonly steps: readonly [string, string, string];
     readonly action: string;
   };
+  // prometeo:end mobile
   readonly privacy: {
     readonly title: string;
     readonly description: string;

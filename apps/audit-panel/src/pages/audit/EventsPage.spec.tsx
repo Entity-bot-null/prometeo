@@ -103,6 +103,12 @@ function withApi(handlers: Parameters<typeof stubFetch>[0] = {}) {
 }
 
 /** The page once its events and the application picker are there. */
+/** Pastes a value into the field with that label, as one input event. */
+async function fill(user: ReturnType<typeof userEvent.setup>, label: string, value: string) {
+  await user.click(screen.getByLabelText(label));
+  await user.paste(value);
+}
+
 async function opened(path: string) {
   const router = renderRoute(path);
   await screen.findByRole('form', { name: 'Filters' });
@@ -186,11 +192,12 @@ describe('EventsPage, filters', () => {
   it('writes the search to the URL, leaving out the empty filters', async () => {
     const { sent } = withApi();
     const router = await opened('/events?outcome=failure');
-    // A hundred characters typed: no timer between keystrokes, the same events.
+    // Each text pasted at once: typed, a hundred keystrokes rendered the form a
+    // hundred times, past the timeout under coverage. The search sent is the same.
     const user = userEvent.setup({ delay: null });
 
     await user.selectOptions(screen.getByLabelText('Application'), SHOP);
-    await user.type(screen.getByLabelText('Action'), 'order.create');
+    await fill(user, 'Action', 'order.create');
     await user.selectOptions(screen.getByLabelText('Outcome'), '');
     await user.selectOptions(screen.getByLabelText('Severity'), 'critical');
     await user.selectOptions(screen.getByLabelText('Risk'), '80 or more (critical)');
@@ -199,14 +206,14 @@ describe('EventsPage, filters', () => {
     fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-10-14T18:45' } });
     fireEvent.change(screen.getByLabelText('To'), { target: { value: '' } });
     await user.click(screen.getByText('More filters'));
-    await user.type(screen.getByLabelText('Actor id'), 'user-1');
-    await user.type(screen.getByLabelText('Email'), 'someone@example.com');
-    await user.type(screen.getByLabelText('IP address'), '203.0.113.5');
-    await user.type(screen.getByLabelText('Country'), 'ESP');
+    await fill(user, 'Actor id', 'user-1');
+    await fill(user, 'Email', 'someone@example.com');
+    await fill(user, 'IP address', '203.0.113.5');
+    await fill(user, 'Country', 'ESP');
     await user.selectOptions(screen.getByLabelText('Client'), 'android');
-    await user.type(screen.getByLabelText('Resource type'), 'order');
-    await user.type(screen.getByLabelText('Resource id'), 'ord-1');
-    await user.type(screen.getByLabelText('Request id'), 'req-1');
+    await fill(user, 'Resource type', 'order');
+    await fill(user, 'Resource id', 'ord-1');
+    await fill(user, 'Request id', 'req-1');
     await user.click(screen.getByRole('button', { name: 'Search' }));
 
     const expected = {

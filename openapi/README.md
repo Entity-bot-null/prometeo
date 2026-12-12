@@ -140,13 +140,15 @@ How the clients share one API:
 ## One implementation: the API
 
 The clients have one backend, this API: nothing else implements the contract, so nothing else has
-to be kept in step with it ([docs/adr/0013-real-api-only.md](../docs/adr/0013-real-api-only.md)).
-In development they talk to `pnpm dev` (`http://localhost:3070`), with the seed's accounts
+to be kept in step with it. In development they talk to `pnpm dev` (`http://localhost:3070`), with the seed's accounts
 (`pnpm db:seed`: `member@example.com` / `member-password` and `admin@example.com` /
 `admin-password`; the template ships identity only, no example data); the email it sends lands in
 Mailpit.
 <!-- prometeo:end api -->
 <!-- prometeo:begin mobile -->
+
+Why the mobile app has no mock server of its own:
+[docs/adr/0013-real-api-only.md](../docs/adr/0013-real-api-only.md).
 
 The mobile app's end-to-end flows reach the API through the e2e proxy
 (`apps/mobile/scripts/e2e-proxy.mjs`): it passes every request and every answer through unchanged,

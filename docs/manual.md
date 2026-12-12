@@ -1277,7 +1277,7 @@ end-to-end specifics: [testing.md](testing.md#end-to-end); when production misbe
 - `Cannot reach PostgreSQL` in `pnpm test:integration`: `pnpm services:up` (or `DATABASE_URL`
   pointing at a server).
 - `prometeo: the project still refers to what was dropped`: the lines it lists name a dropped
-  app; mark them for their target or remove them, then `pnpm prometeo check`.
+  app, or (in a doc) a file of a dropped target; mark them for their target or remove them, then `pnpm prometeo check`.
   <!-- prometeo:begin mobile -->
 - "You seem to be offline" on the Android emulator: `pnpm dev` running, and
   `adb reverse tcp:3070 tcp:3070` (`tcp:4010 tcp:4010` for the `e2e` build).

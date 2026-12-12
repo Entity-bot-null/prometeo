@@ -274,6 +274,8 @@ The stack's API has fixed values besides: `NODE_ENV=production`, the compose dat
 `http://audit-api:3000` and runs with `APP_ENVIRONMENT=stack`.
 <!-- prometeo:end audit -->
 
+<!-- prometeo:begin landing,web,audit -->
+
 ## Web variables
 
 The web images serve their apps behind nginx and take their settings from the container's
@@ -281,6 +283,8 @@ environment when it starts, so one image runs in every environment. A script che
 nginx starts (`nginx/18-validate-runtime-config.sh` in each image's folder): a missing or malformed
 value stops the container and names the variable, never its value
 (`scripts/validate-runtime-config.test.mjs`). They end up in public files: never a secret.
+
+<!-- prometeo:end landing,web,audit -->
 <!-- prometeo:begin landing,web -->
 
 ### The public web image

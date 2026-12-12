@@ -412,6 +412,24 @@ export function checkProject(root) {
   const references = dropped.flatMap((name) =>
     TARGETS[name].apps.flatMap((app) => [`apps/${app}`, `--filter ${app}`, `--filter=${app}`]),
   );
+  // In the docs, also every file or folder the registry gives a dropped target
+  // alone, by its path (a wildcard names no one file): a reader would look for
+  // what the project no longer has. Code that names one either breaks its own
+  // gates (pnpm profiles:check) or asks hasApp() first.
+  const droppedFiles = droppedPaths(kept).filter(
+    (path) =>
+      !path.includes('*') &&
+      !references.some((token) => path === token || path.startsWith(`${token}/`)),
+  );
+  // Docs that name files without sending the reader to this project's: the
+  // guide to the registry (every target's files), the changelogs (what a
+  // package once was), and Audit Hub's connection guide and design records
+  // (the files of the project a connector goes into, often another one).
+  const NAMES_FILES_FREELY = (/** @type {string} */ file) =>
+    file === 'docs/monorepo.md' ||
+    file.endsWith('CHANGELOG.md') ||
+    file.startsWith('docs/audit/connection-guide') ||
+    file.startsWith('docs/audit/design/');
   const known = new Set([...TARGET_NAMES, TEMPLATE_ONLY.marker]);
   const keptBlocks = keptMarkers(kept);
   for (const file of projectFiles(root)) {
@@ -435,10 +453,12 @@ export function checkProject(root) {
         }
       }
     }
-    if (references.length === 0 || REFERENCE_EXEMPT.some((path) => file.startsWith(path))) continue;
+    const tokens =
+      isMarkdown(file) && !NAMES_FILES_FREELY(file) ? [...references, ...droppedFiles] : references;
+    if (tokens.length === 0 || REFERENCE_EXEMPT.some((path) => file.startsWith(path))) continue;
     const lines = text.split('\n');
     lines.forEach((content, index) => {
-      for (const token of references) {
+      for (const token of tokens) {
         if (mentions(content, token)) {
           findings.push({
             file,

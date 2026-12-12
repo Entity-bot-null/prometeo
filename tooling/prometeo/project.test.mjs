@@ -251,6 +251,22 @@ describe('previewProfile', () => {
     assert.equal(existsSync(join(root, 'apps/mobile/package.json')), true);
     assert.equal(readManifest(root).profile, 'full');
   });
+
+  it("reports a doc naming a dropped target's file, but not code or the registry's guide", () => {
+    const root = fixture();
+    writeFileSync(join(root, 'notes.md'), 'The workflow is .github/workflows/eas-build.yml.\n');
+    writeFileSync(join(root, 'notes.mjs'), '// .github/workflows/eas-build.yml\nexport {};\n');
+    mkdirSync(join(root, 'docs'), { recursive: true });
+    writeFileSync(join(root, 'docs/monorepo.md'), 'Mobile owns .github/workflows/eas-build.yml.\n');
+    const messages = previewProfile(root, ['api', 'web', 'landing'], 'web').map(
+      ({ file, message }) => `${file}: ${message}`,
+    );
+    assert.ok(
+      messages.includes('notes.md: refers to .github/workflows/eas-build.yml, which was dropped'),
+    );
+    assert.ok(!messages.some((line) => line.startsWith('notes.mjs:')));
+    assert.ok(!messages.some((line) => line.startsWith('docs/monorepo.md:')));
+  });
 });
 
 describe('checkProject', () => {

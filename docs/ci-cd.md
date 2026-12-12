@@ -40,7 +40,6 @@ What a release of the mobile app is (profiles, versions, updates, rollbacks) is 
 | `dependabot-auto-merge.yml` | approval of a Dependabot pull request                                     | none                                          | merges a patch or minor update once **CI passed** (checks the approval and CI itself)                                                                                                |
 | `deploy-server.yml`         | called by the deploy workflows                                            | `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` (env.) | one platform's deployment: the commit, its gates, then the server target or the platform's release job ([Deployment](#deployment))                                                   |
 | `dast.yml`                  | weekly, manual                                                            | none                                          | OWASP ZAP on each public surface the project holds: its production stack started on the runner, or a passive scan of staging; ADVISORY ([security.md](security.md#dynamic-analysis)) |
-| `profiles.yml`              | pull request, push to `main`, weekly, manual                              | none                                          | Prometeo itself only: each profile a project can be created with keeps working ([below](#profiles))                                                                                  |
 
 The workflows of the project's apps:
 <!-- prometeo:begin api -->
@@ -68,6 +67,12 @@ The workflows of the project's apps:
 
 <!-- prometeo:end mobile -->
 
+<!-- prometeo:begin template -->
+
+| Workflow       | Trigger                                      | Secrets | Does                                                                                                |
+| -------------- | -------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------- |
+| `profiles.yml` | pull request, push to `main`, weekly, manual | none    | Prometeo itself only: each profile a project can be created with keeps working ([below](#profiles)) |
+
 <a id="profiles"></a>**Profiles** (`profiles.yml`, `pnpm profiles:check`, Prometeo itself only). For
 each profile a project can be created with, `full` aside (`web`, `app`, `platform`, `web-audit`,
 `app-audit`, `platform-audit` and `audit`; `pnpm prometeo profiles` lists them), one job of a
@@ -78,6 +83,8 @@ wrong place, an import of a dropped app or a test that assumed every app was the
 in the first project that hits it. The `full` profile is the template itself, which CI checks.
 `pnpm prometeo init` deletes this workflow and its script from a project created from the template,
 which has chosen its profile ([monorepo.md](monorepo.md)).
+
+<!-- prometeo:end template -->
 
 ## Quality gates
 

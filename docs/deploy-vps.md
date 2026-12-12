@@ -4,9 +4,13 @@ One ready-made deployment target for a platform's server side: a Linux server (a
 dedicated machine) running Docker, with Redis and PostgreSQL on the same server, or a managed
 PostgreSQL instead. It is the simplest setup that keeps every rule of
 [ci-cd.md](ci-cd.md#deployment): images built once per commit and deployed by digest, migrations
-before the rollout, the smoke test after it, and an automatic rollback. For a container platform
-(Kubernetes, ECS, Cloud Run, Render, Fly.io…), implement the generic `release` job of
-`.github/workflows/deploy-server.yml` instead, following the same steps.
+before the rollout, the smoke test after it, and an automatic rollback.
+<!-- prometeo:begin api,audit -->
+
+For a container platform (Kubernetes, ECS, Cloud Run, Render, Fly.io…), implement the generic
+`release` job of `.github/workflows/deploy-server.yml` instead, following the same steps.
+
+<!-- prometeo:end api,audit -->
 
 A platform deploys to a server of its own: its folder of server files, its workflow, its GitHub
 environments, its images, its database.

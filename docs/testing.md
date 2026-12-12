@@ -425,8 +425,8 @@ Audit Hub (V8, each package's `vitest.config.ts` or `vite.config.ts`):
 | `apps/audit-panel`        | 95 %  | 93 %       | 93 %      | 87 %     |
 | `packages/audit-contract` | 97 %  | 96 %       | 94 %      | 90 %     |
 | `packages/audit-nestjs`   | 99 %  | 99 %       | 99 %      | 98 %     |
-| `packages/audit-web`      | 100 % | 100 %      | 100 %     | 100 %    |
-| `packages/audit-expo`     | 100 % | 100 %      | 100 %     | 100 %    |
+
+The connectors of the clients (the web app's, the mobile app's) hold 100 % on every measure.
 
 The API's measures the logic (services, guards, pipes, filters, utilities); its controllers,
 modules and entry points are left to the integration and browser suites.
@@ -849,9 +849,13 @@ and the probes kept private. Against the local stack (Compose's `audit-stack` pr
 `pnpm test:scripts` runs the tests of the repository's tooling with `node --test`:
 `scripts/**/*.test.mjs`, `tooling/**/*.test.mjs` (the `pnpm prometeo` CLI and its markers), and
 the `*.test.mjs` next to an app's or a package's scripts. They run the real scripts on real files:
-the hooks, the gates, the dependency policy, the deployments (`scripts/deploy-vps.test.mjs`), the
-images' configuration checks (`scripts/validate-runtime-config.test.mjs`) and the development
-servers. A script without its test is not done.
+the hooks, the gates, the dependency policy, the deployments (`scripts/deploy-vps.test.mjs`) and the
+development servers. A script without its test is not done.
+<!-- prometeo:begin landing,web,audit -->
+
+The nginx images' configuration checks: `scripts/validate-runtime-config.test.mjs`.
+
+<!-- prometeo:end landing,web,audit -->
 <!-- prometeo:begin landing,web -->
 
 The public web image's routes against the apps it serves: `scripts/web-server-routes.test.mjs`.

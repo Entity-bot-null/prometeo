@@ -1342,7 +1342,7 @@ mal: [incident-response.md](incident-response.md). Los más comunes:
 - `Cannot reach PostgreSQL` en `pnpm test:integration`: `pnpm services:up` (o `DATABASE_URL`
   apuntando a un servidor).
 - `prometeo: the project still refers to what was dropped`: las líneas que lista nombran una app
-  eliminada; márcalas para su target o elimínalas, y después `pnpm prometeo check`.
+  eliminada o, en un documento, un archivo de un target eliminado; márcalas para su target o elimínalas, y después `pnpm prometeo check`.
   <!-- prometeo:begin mobile -->
 - "You seem to be offline" en el emulador de Android: `pnpm dev` en marcha, y
   `adb reverse tcp:3070 tcp:3070` (`tcp:4010 tcp:4010` para la build `e2e`).

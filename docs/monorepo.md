@@ -236,8 +236,12 @@ shaping, then commit the result.
 `pnpm prometeo check` reports, per file and line: a malformed marker (unclosed, nested, an `end`
 that does not repeat its `begin`, an unknown target), a block of a dropped target, a path the
 registry gives a dropped target, an app folder whose target is not kept (or a kept target without
-its app), and any line outside the registry's exemptions that names a dropped app
-(`apps/<app>`, `--filter <app>`, `--filter=<app>`).
+its app), any line outside the registry's exemptions that names a dropped app
+(`apps/<app>`, `--filter <app>`, `--filter=<app>`), and any line of a Markdown file that names a
+file or folder the registry gives a dropped target (a reader would look for it). This guide, the
+changelogs, and Audit Hub's connection guide and design records (`docs/audit/connection-guide*`,
+`docs/audit/design/`, which describe the files of the project a connector goes into) may name
+them.
 
 ## Target markers
 

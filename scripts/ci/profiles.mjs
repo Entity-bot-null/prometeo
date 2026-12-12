@@ -130,10 +130,11 @@ function main() {
     checkProfile(profile, { keep: values.keep }),
   );
   process.stdout.write('\nProfiles:\n');
+  const width = Math.max(...results.map(({ profile }) => profile.length));
   for (const { profile, failed, dir } of results) {
     const where = values.keep ? ` (${dir})` : '';
     process.stdout.write(
-      `  ${profile.padEnd(9)} ${failed ? `FAILED at ${failed}` : 'ok'}${where}\n`,
+      `  ${profile.padEnd(width)} ${failed ? `FAILED at ${failed}` : 'ok'}${where}\n`,
     );
   }
   if (results.some(({ failed }) => failed !== undefined)) process.exit(1);

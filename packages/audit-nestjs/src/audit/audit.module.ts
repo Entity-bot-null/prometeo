@@ -10,6 +10,7 @@ import {
 } from './audit.controller.js';
 import { AuditService } from './audit.service.js';
 import { auditWiring } from './audit.wiring.js';
+import { AuditAuthEvents } from './auth-events.service.js';
 import { ClientEventsService } from './client-events.service.js';
 import { AuditErasureService } from './erasure.service.js';
 import { ForwarderService } from './forwarder.service.js';
@@ -25,7 +26,8 @@ import { WebhooksService } from './webhooks.service.js';
  *
  * With `null` (no AUDIT_HUB_* variables) it is off: AuditService validates
  * and drops, no worker starts, its routes answer 404. Global: every module
- * can inject AuditService, and AuditErasureService (a user's right to erasure).
+ * can inject AuditService, AuditErasureService (a user's right to erasure)
+ * and AuditAuthEvents (the product API's AUTH_EVENTS: sign-ins and sign-outs).
  */
 @Module({})
 export class AuditModule {
@@ -47,9 +49,10 @@ export class AuditModule {
         AuditErasureService,
         WebhooksService,
         SecurityPromptsService,
+        AuditAuthEvents,
         { provide: APP_INTERCEPTOR, useClass: AuditScopeInterceptor },
       ],
-      exports: [AuditService, AuditErasureService],
+      exports: [AuditService, AuditErasureService, AuditAuthEvents],
     };
   }
 }

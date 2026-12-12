@@ -279,7 +279,12 @@ describe('InvitationsService.accept', () => {
       client: 'browser',
       previousToken: 'previous-token',
     });
-    expect(sessions.create).toHaveBeenCalledWith(expect.any(String), expect.any(String), 'browser');
+    expect(sessions.create).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.any(String),
+      'browser',
+      'invitation',
+    );
   });
 
   // prometeo:end web

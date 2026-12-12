@@ -1,8 +1,9 @@
-import { Injectable, type OnModuleInit, UnauthorizedException } from '@nestjs/common';
+import { Inject, Injectable, type OnModuleInit, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { SessionClient } from '../common/types/request-user.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ACCESS_TOKEN_TTL_SEC, normalizeEmail } from './auth.constants.js';
+import { AUTH_EVENTS, type AuthEvents, noAuthEvents } from './auth-events.js';
 import type { AccessTokenPayload, AuthUser } from './dto/auth.schemas.js';
 import { checkPassword, dummyPasswordHash } from './password.js';
 import { type IssuedSession, SessionsService, type StartedSession } from './sessions.service.js';
@@ -43,6 +44,8 @@ export class AuthService implements OnModuleInit {
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly sessions: SessionsService,
+    // Refused sign-ins; the sessions report the ones that start (SessionsService.create).
+    @Inject(AUTH_EVENTS) private readonly events: AuthEvents = noAuthEvents,
   ) {}
 
   // The dummy hash is built at boot: built on first use, the first sign-in with
@@ -57,22 +60,39 @@ export class AuthService implements OnModuleInit {
   // (an unknown email is checked against a dummy hash): the response never
   // reveals whether an account exists. Every sign-in starts its own family; a
   // device that had a session ends it with a logout first, a browser here
-  // (retirePrevious).
+  // (retirePrevious). A refusal is reported (AuthEvents.signInFailed) before
+  // it is answered; a sign-in, in the transaction that starts its session.
   async signIn(email: string, password: string, start: SessionStart): Promise<SignInResult> {
+    const address = normalizeEmail(email);
     const user = await this.prisma.user.findUnique({
-      where: { email: normalizeEmail(email) },
+      where: { email: address },
       select: { id: true, email: true, name: true, role: true, passwordHash: true },
     });
     const valid = await checkPassword(user?.passwordHash ?? (await dummyPasswordHash()), password);
-    if (!user || !valid) throw new UnauthorizedException('Invalid email or password');
+    const { client } = start;
+    if (!user) {
+      await this.events.signInFailed({ reason: 'unknown_account', client, email: address });
+      throw new UnauthorizedException('Invalid email or password');
+    }
+    if (!valid) {
+      await this.events.signInFailed({ reason: 'wrong_password', client, userId: user.id });
+      throw new UnauthorizedException('Invalid email or password');
+    }
     const { passwordHash, ...authUser } = user;
     // prometeo:begin web
     await this.retirePrevious(start);
     // prometeo:end web
-    return this.sessionFor(
-      authUser,
-      await this.sessions.create(authUser.id, passwordHash, start.client),
-    );
+    let session: StartedSession;
+    try {
+      session = await this.sessions.create(authUser.id, passwordHash, client, 'password');
+    } catch (error) {
+      // The password changed since it was checked: no session (SessionsService.create).
+      if (error instanceof UnauthorizedException) {
+        await this.events.signInFailed({ reason: 'password_changed', client, userId: user.id });
+      }
+      throw error;
+    }
+    return this.sessionFor(authUser, session);
   }
 
   async refresh(token: string, client: SessionClient): Promise<SignInResult> {

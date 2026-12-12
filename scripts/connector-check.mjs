@@ -17,11 +17,11 @@
 //
 // Only the kinds whose app this repository has are checked (a project keeps
 // the apps of its profile). What is left to a project by hand (the flows it
-// records, the device apps' screens and links: docs/audit/connection-guide.md)
-// is not wired here: the connector's own integration spec in the API
-// (src/audit/audit.int.spec.ts) needs the flows, so --integration fails until
-// the product API records them. Exits 1 when a step fails, after running the
-// others, with a summary of every step.
+// records beyond sign-ins and sign-outs, the device apps' screens and links:
+// docs/audit/connection-guide.md) is not wired here. The connector's own
+// integration spec in the API (src/audit/audit.int.spec.ts) needs the
+// sign-ins and sign-outs, which `add` wires (the API's AUTH_EVENTS). Exits 1
+// when a step fails, after running the others, with a summary of every step.
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import {

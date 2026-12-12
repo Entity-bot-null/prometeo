@@ -3,6 +3,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { env } from '../env/env.js';
 import { ACCESS_TOKEN_ALGORITHM, ACCESS_TOKEN_TTL_SEC, SIGN_UP_ENABLED } from './auth.constants.js';
 import { AccountTokenSweep } from './account-tokens.js';
+import { AUTH_EVENTS, noAuthEvents } from './auth-events.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { PasswordResetService } from './password-reset.service.js';
@@ -26,6 +27,9 @@ import { SignUpService } from './sign-up.service.js';
     SignUpService,
     AccountTokenSweep,
     { provide: SIGN_UP_ENABLED, useFactory: () => env.SIGN_UP_ENABLED },
+    // Sign-ins and sign-outs reported to whoever records them (auth-events.ts):
+    // nobody by default; a recorder is provided here instead.
+    { provide: AUTH_EVENTS, useValue: noAuthEvents },
   ],
   // @Auth() instantiates JwtAuthGuard in the importing module, so what must
   // be exported is the JwtModule (the one JwtService with the pinned options).

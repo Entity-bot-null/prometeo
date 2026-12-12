@@ -625,14 +625,34 @@ export function insertAt({ text, file, anchor, insertion, before = false, from }
 }
 
 /**
+ * `text` with its first `anchor` replaced by `replacement`; an anchor that is
+ * not there is an integration point that moved, as for insertAt.
+ * @param {{ text: string; file: string; anchor: string; replacement: string }} edit
+ */
+export function replaceAt({ text, file, anchor, replacement }) {
+  const at = text.indexOf(anchor);
+  if (at === -1) {
+    throw new Error(
+      `${file}: no ${JSON.stringify(anchor)}. The integration point moved: update scripts/connector-check.mjs and docs/audit/connection-guide.md.`,
+    );
+  }
+  return `${text.slice(0, at)}${replacement}${text.slice(at + anchor.length)}`;
+}
+
+/** The product API's authentication events port: an API from before it has none. */
+export const AUTH_EVENTS_PORT = `${PRODUCT.api}/src/auth/auth-events.ts`;
+
+/**
  * The API connector's mechanical integration points (`pnpm connector add`
  * prints them): its variables in the environment schema, its module after
  * MailModule, its webhook route among the public ones of the contract spec,
- * and the push template of its "Was it you?" in the product's push outbox.
+ * the push template of its "Was it you?" in the product's push outbox, and
+ * its recorder of sign-ins and sign-outs as the API's AUTH_EVENTS.
  * Answers the edited files: path → content.
  * @param {(path: string) => string} read  A file of the repository, by its path.
  * @param {(path: string) => boolean} has  Whether the repository has a file: an API
- *   without push notifications (no mobile app) has no push templates to register.
+ *   without push notifications (no mobile app) has no push templates to register,
+ *   and one from before the authentication events port has no AUTH_EVENTS.
  * @returns {Map<string, string>}
  */
 export function wireApi(read, has = () => true) {
@@ -699,6 +719,27 @@ export function wireApi(read, has = () => true) {
         "    // Audit Hub's webhooks: signed with Audit Hub's key instead (src/audit).\n    'POST /api/audit/webhooks',\n",
     }),
   );
+  // Sign-ins and sign-outs (src/auth/auth-events.ts): the connector's
+  // recorder instead of the default that records nothing. The factory's type
+  // holds the connector's shapes to the port's.
+  if (has(AUTH_EVENTS_PORT)) {
+    const authModulePath = `${PRODUCT.api}/src/auth/auth.module.ts`;
+    let authModule = replaceAt({
+      text: read(authModulePath),
+      file: authModulePath,
+      anchor: "import { AUTH_EVENTS, noAuthEvents } from './auth-events.js';\n",
+      replacement:
+        "import { AuditAuthEvents } from '../audit/auth-events.service.js';\nimport { AUTH_EVENTS, type AuthEvents } from './auth-events.js';\n",
+    });
+    authModule = replaceAt({
+      text: authModule,
+      file: authModulePath,
+      anchor: '    { provide: AUTH_EVENTS, useValue: noAuthEvents },\n',
+      replacement:
+        "    // Audit Hub's connector records them (src/audit/auth-events.service.ts).\n    {\n      provide: AUTH_EVENTS,\n      useFactory: (events: AuditAuthEvents): AuthEvents => events,\n      inject: [AuditAuthEvents],\n    },\n",
+    });
+    files.set(authModulePath, authModule);
+  }
   // "Was it you?" through the product's push outbox: its template for the
   // connector's push kind (security_prompt, added to PushKind with the models).
   const templatesPath = `${PRODUCT.api}/src/infrastructure/push/push.templates.ts`;

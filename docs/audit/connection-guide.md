@@ -132,12 +132,12 @@ It prints the remaining steps. Then, in the project: `pnpm db:migrate`.
 
 ## Wire it
 
-In a project created from Prometeo, `add` makes edits 1 to 3 itself (and registers the push
-template, [Push notifications](#push-notifications)) and lists the files it edited: the API is
-wired, and `pnpm contract` gives the contract the connector's routes (`--no-wire`
+In a project created from Prometeo, `add` makes edits 1 to 3 and 5 itself (and registers the
+push template, [Push notifications](#push-notifications)) and lists the files it edited: the API
+is wired, and `pnpm contract` gives the contract the connector's routes (`--no-wire`
 leaves them to you). It makes all of them or none: in a project whose files are not where
 Prometeo has them (one from the former templates, or one that moved them), it says so and prints
-the steps, and you make these four edits by hand:
+the steps, and you make these edits by hand:
 
 1. `src/env/env.schema.ts`: spread the connector's variables into the schema and check them
    together:
@@ -158,6 +158,24 @@ the steps, and you make these four edits by hand:
 3. `src/openapi/openapi.spec.ts`: `/api/audit/webhooks` in the public routes (Audit Hub signs
    it; it has no user).
 4. The API's `.env.example`: the variables below, commented out.
+5. `src/auth/auth.module.ts`, in an API with the authentication events port
+   (`src/auth/auth-events.ts`; Prometeo's from connector 0.5.0 on): the connector's
+   `AuditAuthEvents` as `AUTH_EVENTS`, instead of `noAuthEvents`, so sign-ins and sign-outs
+   are recorded ([Integration points](#integration-points)):
+
+   ```ts
+   import { AuditAuthEvents } from '../audit/auth-events.service.js';
+   import { AUTH_EVENTS, type AuthEvents } from './auth-events.js';
+   // in providers:
+   {
+     provide: AUTH_EVENTS,
+     useFactory: (events: AuditAuthEvents): AuthEvents => events,
+     inject: [AuditAuthEvents],
+   },
+   ```
+
+   An API without that port (one from before it, or from the former templates) records them by
+   hand, as the next section says.
 
 ## Variables
 
@@ -230,23 +248,38 @@ declared fields is accepted.
 
 ## Integration points
 
-Where to record the template's flows (base catalog, `catalog/base-catalog.ts`), under the API's
-`src/`. `AuditService` is each service's last constructor parameter.
+Sign-ins and sign-outs reach the connector through the product API's own port,
+`src/auth/auth-events.ts` (`AuthEvents`, provided as `AUTH_EVENTS` in `AuthModule`; by default
+`noAuthEvents`, which records nothing). Wired as above (edit 5), `AuditAuthEvents` records, for a
+browser's session (`/api/auth/*`) and the mobile app's (`/api/mobile/*`) alike:
 
-| File                                    | Event                                                                                | How                                                                                                           |
-| --------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| `auth/auth.service.ts`                  | `auth.session.sign_in_failed`                                                        | `recordAlone` before the 401, for an unknown address too (actor anonymous with its email)                     |
-|                                         | `auth.session.signed_in` (method `password`)                                         | in the session's transaction: `sessions.create(userId, hash, onCreated)`                                      |
-| `auth/sessions.service.ts`              | `auth.session.reuse_detected`, `auth.session.signed_out`, `auth.session.revoked_all` | in the rotation's, the retirement's and `revokeAll`'s transactions                                            |
-| `auth/password-reset.service.ts`        | `auth.password_reset.requested`, `auth.password_reset.completed`                     | in their transactions; requested for an unknown address too                                                   |
-| `auth/sign-up.service.ts`               | `auth.sign_up.requested`, `.confirmed`, `.confirm_failed`; signed in (`sign_up`)     | requested rolls back with a held-back message                                                                 |
-| `invitations/invitations.service.ts`    | `iam.invitation.created`, `.revoked`, `.accepted`; signed in (`invitation`)          | `revoke` runs in a transaction for it                                                                         |
-| `users/users.service.ts`                | `iam.users.listed`, `iam.user.viewed`                                                | `recordAlone`; viewed only for another person's record                                                        |
-| `users/create-user.cli.ts`              | `iam.user.created`                                                                   | the account and its event in one transaction; actor `system`                                                  |
-| `account/account.service.ts`            | `auth.password.change_failed`, `auth.password.changed`                               | failed before the 403                                                                                         |
-| `account/email-change.service.ts`       | `account.email.change_requested`, `.changed`, `.reverted`, `.change_failed`          | the change as pseudonyms: `{ emailHmac: audit.emailPseudonym(address) }`                                      |
-| `common/guards/fetch-metadata.guard.ts` | `http.request.cross_origin_refused`                                                  | `recordSampled(input, req)`; `canActivate` becomes async                                                      |
-| `common/guards/rate-limit.guard.ts`     | `http.request.rate_limited`                                                          | `recordSampled` in `throwThrottlingException`; injected with `forwardRef` (an import cycle through `host.ts`) |
+| The API reports                                       | Where                                                                                                                                                                                         | The connector records                                                                                                                                                                                               |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `signedIn(tx, { userId, client, sessionId, method })` | `SessionsService.create`, in the transaction that writes the session: a password sign-in, a sign-up's confirmation, an accepted invitation (not a password change)                            | `auth.session.signed_in` with `method` (`password`, `sign_up`, `invitation`), in that transaction (`record`)                                                                                                        |
+| `signInFailed({ reason, client, ... })`               | `AuthService.signIn`, before its 401: an unknown address (with the address), a wrong password, a password changed meanwhile (with the user's id); never the password                          | `auth.session.sign_in_failed`, outcome `failure`, reason `invalid_credentials` (`credentials_changed` for the last), its own transaction (`recordAlone`): actor anonymous with the address's pseudonym, or the user |
+| `signedOut(tx, { userId, client, sessionId })`        | `SessionsService.retire` and `retireNamed`, in the logout's transaction, when it ends a live session of its own client (not a retried logout, a stolen token, nor a browser signing in again) | `auth.session.signed_out`, in that transaction                                                                                                                                                                      |
+
+The address, route and client of each come from the request (the connector's request scope,
+`TRUST_PROXY` applied). The session's id is not sent (the catalog has no field for it). Prometeo's
+API has no route that ends every session of a user; `SessionsService.revokeAll`, when a project
+adds one, records `auth.session.revoked_all` by hand, as below.
+
+Where to record the rest of the template's flows (base catalog, `catalog/base-catalog.ts`), under
+the API's `src/`. `AuditService` is each service's last constructor parameter.
+
+| File                                    | Event                                                                            | How                                                                                                           |
+| --------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `auth/auth.service.ts`                  | `auth.session.sign_in_failed`, `auth.session.signed_in`                          | through `AUTH_EVENTS` (above); by hand only in an API without that port                                       |
+| `auth/sessions.service.ts`              | `auth.session.reuse_detected`, `auth.session.revoked_all`                        | in the rotation's and `revokeAll`'s transactions (`auth.session.signed_out` through `AUTH_EVENTS`)            |
+| `auth/password-reset.service.ts`        | `auth.password_reset.requested`, `auth.password_reset.completed`                 | in their transactions; requested for an unknown address too                                                   |
+| `auth/sign-up.service.ts`               | `auth.sign_up.requested`, `.confirmed`, `.confirm_failed`; signed in (`sign_up`) | requested rolls back with a held-back message                                                                 |
+| `invitations/invitations.service.ts`    | `iam.invitation.created`, `.revoked`, `.accepted`; signed in (`invitation`)      | `revoke` runs in a transaction for it                                                                         |
+| `users/users.service.ts`                | `iam.users.listed`, `iam.user.viewed`                                            | `recordAlone`; viewed only for another person's record                                                        |
+| `users/create-user.cli.ts`              | `iam.user.created`                                                               | the account and its event in one transaction; actor `system`                                                  |
+| `account/account.service.ts`            | `auth.password.change_failed`, `auth.password.changed`                           | failed before the 403                                                                                         |
+| `account/email-change.service.ts`       | `account.email.change_requested`, `.changed`, `.reverted`, `.change_failed`      | the change as pseudonyms: `{ emailHmac: audit.emailPseudonym(address) }`                                      |
+| `common/guards/fetch-metadata.guard.ts` | `http.request.cross_origin_refused`                                              | `recordSampled(input, req)`; `canActivate` becomes async                                                      |
+| `common/guards/rate-limit.guard.ts`     | `http.request.rate_limited`                                                      | `recordSampled` in `throwThrottlingException`; injected with `forwardRef` (an import cycle through `host.ts`) |
 
 The former template patches ([ADR 0010](adr/0010-generate-the-example-projects-in-ci.md)) added
 the flows the rest of the base catalog names, and recorded them as below; Prometeo's API has one of
@@ -438,8 +471,10 @@ In a project created from Prometeo (or from the former templates), each step:
   ```
 
 - `audit.int.spec.ts` runs with the project's integration suite: a rolled-back change sends
-  nothing, an outage loses and duplicates nothing, a forged `X-Forwarded-For` changes nothing,
-  webhooks and prompts work end to end, and with no variables every route answers 404.
+  nothing, the sign-ins and sign-outs (through `AUTH_EVENTS`) arrive with their request, an outage
+  loses and duplicates nothing, a forged `X-Forwarded-For` changes nothing, webhooks and prompts
+  work end to end, and with no variables every route answers 404. Its sign-in specs need the
+  authentication events wired (edit 5, or recorded by hand).
 - The project's coverage thresholds stay as they are. `audit.wiring.ts`, like the project's other
   wiring, is covered by the integration spec.
 
@@ -455,7 +490,9 @@ pnpm connector update --target ../my-project
 (`git merge-file` against the pristine copy), leaving conflict markers where both sides
 changed. It never touches the adapters; `status` says when their templates changed, so the
 project can compare by hand (the next `update` records the templates they now compare to).
-`pnpm connector status --check` in the project's CI fails on unexplained edits.
+`pnpm connector status --check` in the project's CI fails on unexplained edits. `update` never
+wires a new integration point either: after updating to 0.5.0, an API created from Prometeo
+with the authentication events port needs [edit 5](#wire-it) by hand.
 
 A version that changes the connector's tables also refreshes its models in `schema.prisma` and
 writes the migration of the change (`<stamp>_update_audit_connector`), with the SQL Prisma

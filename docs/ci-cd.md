@@ -69,8 +69,9 @@ The workflows of the project's apps:
 <!-- prometeo:end mobile -->
 
 <a id="profiles"></a>**Profiles** (`profiles.yml`, `pnpm profiles:check`, Prometeo itself only). For
-each profile a project can be created with (`pnpm prometeo profiles` lists them), `full` aside,
-`scripts/ci/profiles.mjs` shapes a throwaway copy of the repository with `pnpm prometeo init`,
+each profile a project can be created with, `full` aside (`web`, `app`, `platform`, `web-audit`,
+`app-audit`, `platform-audit` and `audit`; `pnpm prometeo profiles` lists them), one job of a
+matrix runs `scripts/ci/profiles.mjs`, which shapes a throwaway copy of the repository with `pnpm prometeo init`,
 installs it and runs the gates that need no services there: the consistency check
 (`pnpm prometeo check`), lint, type checking, the unit suites and the script tests. A marker in the
 wrong place, an import of a dropped app or a test that assumed every app was there fails there, not

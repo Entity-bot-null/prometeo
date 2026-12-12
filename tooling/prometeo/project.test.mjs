@@ -353,3 +353,18 @@ describe('every profile of the template', () => {
     });
   }
 });
+
+describe('projectFiles', () => {
+  it('lists the text files only, and every file with binary', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'prometeo-files-'));
+    try {
+      mkdirSync(join(dir, 'public'));
+      writeFileSync(join(dir, 'public', 'og.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+      writeFileSync(join(dir, 'index.html'), '<!doctype html>\n');
+      assert.deepEqual(projectFiles(dir), ['index.html']);
+      assert.deepEqual(projectFiles(dir, { binary: true }).sort(), ['index.html', 'public/og.png']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

@@ -80,7 +80,9 @@ function run(command, cwd) {
  */
 function checkProfile(profile, options) {
   const dir = mkdtempSync(join(tmpdir(), `prometeo-${profile}-`));
-  for (const file of projectFiles(ROOT_PATH)) {
+  // Every file, the binary ones included: the copy builds and tests the apps,
+  // and their images and fonts are part of them.
+  for (const file of projectFiles(ROOT_PATH, { binary: true })) {
     mkdirSync(dirname(join(dir, file)), { recursive: true });
     cpSync(join(ROOT_PATH, file), join(dir, file));
   }

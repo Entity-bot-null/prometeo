@@ -14,6 +14,9 @@ install (docs/audit/adr/0009). Versions before 0.2.2 were released with the audi
   the connector's headers to every request of the app's API client (`setRequestHeaders`), and the
   test setup's doubles (its queue on Node's SQLite, expo-crypto, its transport).
 - The logger port has no `info` level any more (nothing logs at it).
+- Its specs leave no timers behind: the app's Jest exits cleanly once they run in it (the
+  queries spec's client has no garbage-collection timers), and the full-queue spec fills the queue
+  directly instead of recording a thousand events.
 
 ## 0.2.2 (2026-12-01)
 

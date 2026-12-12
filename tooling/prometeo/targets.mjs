@@ -226,16 +226,21 @@ export const OWNERSHIP = Object.freeze([
 
 /**
  * What only the template itself uses: the check that every profile works
- * (.github/workflows/profiles.yml). A project that drops any target has
- * chosen its profile, and loses it.
+ * (.github/workflows/profiles.yml), the guide to creating a project from it
+ * (docs/template/), and the blocks of shared files marked `template`, which
+ * say what only the template's own copy needs to (how to choose a profile,
+ * the check of every profile). A project that drops any target has chosen
+ * its profile, and loses them.
  */
 export const TEMPLATE_ONLY = Object.freeze({
   paths: Object.freeze([
     '.github/workflows/profiles.yml',
     'scripts/ci/profiles.mjs',
     'scripts/ci/profiles.test.mjs',
+    'docs/template',
   ]),
   scripts: Object.freeze(['profiles:check']),
+  marker: 'template',
 });
 
 /**
@@ -353,6 +358,19 @@ export function droppedPaths(kept) {
   }
   if (TARGET_NAMES.some((name) => !kept.has(name))) paths.push(...TEMPLATE_ONLY.paths);
   return paths;
+}
+
+/**
+ * The names whose marked blocks a project keeps: its targets, and
+ * `template` while it keeps every target (the template itself).
+ * @param {ReadonlySet<TargetName>} kept
+ * @returns {Set<string>}
+ */
+export function keptMarkers(kept) {
+  /** @type {Set<string>} */
+  const names = new Set(kept);
+  if (TARGET_NAMES.every((name) => kept.has(name))) names.add(TEMPLATE_ONLY.marker);
+  return names;
 }
 
 /**

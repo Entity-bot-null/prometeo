@@ -22,6 +22,7 @@ import {
   droppedPaths,
   isTargetName,
   JSON_EDITS,
+  keptMarkers,
   PROFILES,
   REFERENCE_EXEMPT,
   TARGET_NAMES,
@@ -270,6 +271,7 @@ export function planInit(root, kept) {
   const paths = [...new Set(droppedPaths(keptSet).flatMap((path) => expandPath(root, path)))];
   const inDroppedPath = (/** @type {string} */ file) =>
     paths.some((path) => file === path || file.startsWith(`${path}/`));
+  const keptBlocks = keptMarkers(keptSet);
   /** @type {{ file: string, blocks: number }[]} */
   const markedFiles = [];
   for (const file of projectFiles(root)) {
@@ -282,7 +284,7 @@ export function planInit(root, kept) {
       throw new Error(`${file}:${String(first?.line)}: ${String(first?.message)}`);
     }
     const count = blocks.filter(
-      (block) => !block.targets.some((name) => keptSet.has(/** @type {TargetName} */ (name))),
+      (block) => !block.targets.some((name) => keptBlocks.has(name)),
     ).length;
     if (count > 0) markedFiles.push({ file, blocks: count });
   }
@@ -315,7 +317,7 @@ export function applyPlan(root, plan, options) {
     rmSync(join(root, path), { recursive: true, force: true });
     removeEmptyParents(root, dirname(path));
   }
-  const keptSet = new Set(plan.kept);
+  const keptSet = keptMarkers(new Set(plan.kept));
   for (const { file } of plan.markedFiles) {
     const path = join(root, file);
     const { text } = stripMarkers(readFileSync(path, 'utf8'), keptSet, {
@@ -408,7 +410,8 @@ export function checkProject(root) {
   const references = dropped.flatMap((name) =>
     TARGETS[name].apps.flatMap((app) => [`apps/${app}`, `--filter ${app}`, `--filter=${app}`]),
   );
-  const known = new Set(/** @type {string[]} */ (TARGET_NAMES));
+  const known = new Set([...TARGET_NAMES, TEMPLATE_ONLY.marker]);
+  const keptBlocks = keptMarkers(kept);
   for (const file of projectFiles(root)) {
     if (UNSEARCHED.has(file)) continue;
     const text = readText(root, file);
@@ -421,7 +424,7 @@ export function checkProject(root) {
       for (const problem of problems)
         findings.push({ file, line: problem.line, message: problem.message });
       for (const block of blocks) {
-        if (!block.targets.some((name) => kept.has(/** @type {TargetName} */ (name)))) {
+        if (!block.targets.some((name) => keptBlocks.has(name))) {
           findings.push({
             file,
             line: block.start,

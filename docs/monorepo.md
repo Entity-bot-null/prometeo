@@ -157,8 +157,13 @@ API and the public site. Audit Hub runs alone, or embedded in a product, where i
 audit the product's own apps.
 
 `--targets` takes any set whose requirements hold (`web` without `api` is refused); a set that
-matches no profile is recorded as `custom`. Choosing one, and what to do after: the template guide,
-[docs/template/README.md](template/README.md).
+matches no profile is recorded as `custom`.
+<!-- prometeo:begin template -->
+
+Choosing one, shaping a copy and checking it: the template guide,
+[docs/template/bootstrap.md](template/bootstrap.md).
+
+<!-- prometeo:end template -->
 
 ## The `pnpm prometeo` CLI
 
@@ -191,7 +196,8 @@ What `init` and `remove` do, in order:
    `dev:totp` with `audit`), and the dropped apps' entries of the JSON files that list them
    (`.github/release-please-config.json`).
 4. The first time a target is dropped, delete what only the template uses (`TEMPLATE_ONLY`: the
-   workflow `profiles.yml` and `pnpm profiles:check`, which check every profile of the template).
+   workflow `profiles.yml` and `pnpm profiles:check`, which check every profile of the template;
+   the template guide, `docs/template/`; and every block marked `template`).
 5. Write the profile and the targets kept to `prometeo.json`; with `--name`, rename the root
    package.
 6. Run `pnpm install`, then `pnpm prometeo check`: it fails, listing each finding, when anything
@@ -213,11 +219,19 @@ file's own comment syntax, each on a line of its own. A block is kept when at le
 targets it lists is kept:
 
 ```md
-<!-- prometeo:begin web,mobile -->
+The product has these clients:
+<!-- prometeo:begin web -->
 
-Text about both client apps.
+- The web app, in the browser.
 
-<!-- prometeo:end web,mobile -->
+<!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
+
+- The mobile app, on Android and iOS.
+
+<!-- prometeo:end mobile -->
+
+Next paragraph.
 ```
 
 ```ts
@@ -232,9 +246,18 @@ import { AuditModule } from './audit/audit.module.js';
 - The `end` line repeats the `begin` line's list; blocks do not nest.
 - In Markdown, fenced code blocks are text: a marker shown in a fence, as above, is never one. A
   fence that names a target's paths goes inside that target's block, whole.
-- A Markdown block keeps a blank line after its `begin` and before its `end`; adjacent blocks
-  follow each other without one, and the group has a blank line around it. A dropped block then
-  leaves exactly one blank line, so the file still passes `pnpm format:check`.
+- `template` is not a target: a block marked `template` holds what only the template's own copy
+  needs (how to choose a profile, the check of every profile). It stays while the project keeps
+  every target, and goes with the first one dropped, like the paths of `TEMPLATE_ONLY`.
+- Markdown blocks follow one layout, so that the file passes `pnpm format:check` whichever blocks
+  a profile drops (Prettier merges or splits blank lines otherwise). A group of adjacent blocks
+  starts on the line right after a paragraph, with no blank line between them; each block holds
+  a blank line, its content and a blank line; the next block's `begin` follows the previous `end`
+  directly; one blank line follows the group. Before a heading, a table, a list or a fence, write
+  a sentence for the group to follow.
+- Inside a tight bullet list, the marker lines are indented as continuation lines of the item
+  before them. Never mark an item of a numbered list but the last ones: Prettier renumbers the
+  rest.
 - A Markdown table cannot be split by a comment line: give each target its own table, in its block.
 - A file that belongs to one target as a whole does not use markers: it goes in the registry's
   `OWNERSHIP` instead.
@@ -248,15 +271,14 @@ import { AuditModule } from './audit/audit.module.js';
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `TARGETS`          | each target's description, the targets it needs (`requires`), its apps and its root scripts                                                                                            |
 | `OWNERSHIP`        | paths outside the apps' folders and who owns them: a path goes when every listed target is dropped, or, with `all: true`, when any of them is; a `*` in the last segment matches names |
-| `TEMPLATE_ONLY`    | paths and root scripts only the template uses, deleted the first time a project drops a target                                                                                         |
+| `TEMPLATE_ONLY`    | paths, root scripts and the `template` marker only the template uses, deleted the first time a project drops a target                                                                  |
 | `JSON_EDITS`       | JSON files that list per-app paths, and how to drop a target's entries from each                                                                                                       |
-| `REFERENCE_EXEMPT` | files never searched for references to a dropped app (their markers are still checked): the CLI itself, the CI planner, the template guide and the decision records (below)            |
+| `REFERENCE_EXEMPT` | files never searched for references to a dropped app (their markers are still checked): the CLI itself, the CI planner and the decision records (below)                                |
 | `PROFILES`         | each profile's targets                                                                                                                                                                 |
 
 `REFERENCE_EXEMPT` holds files that name every target by design or as a record of the past: the
 CLI and the CI planner (`scripts/ci/plan.mjs` maps every app the template knows to its jobs and
-plans only those present), the template guide (`docs/template/`, which describes every profile
-until the project deletes it), and the numbered ADRs of `docs/adr/` and `docs/audit/adr/`
+plans only those present), and the numbered ADRs of `docs/adr/` and `docs/audit/adr/`
 (history: an accepted ADR is never rewritten, and names what existed when it was decided). A
 link from an exempt file to a dropped one still fails `pnpm docs:check`: mark it.
 

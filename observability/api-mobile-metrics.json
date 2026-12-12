@@ -1,0 +1,26 @@
+{
+  "$comment": "The Prometheus series the product API (apps/api) exports for the mobile app (apps/mobile): its push notifications (the push outbox, deliveries by outcome, devices disabled) and the requests refused because the app is older than the minimum supported version (MOBILE_MIN_VERSION_*). Part of the product API catalog (api-metrics.json), kept apart because the mobile target owns the code that records them: a project without apps/mobile has neither push notifications nor a minimum app version, nor this file (pnpm prometeo init). Same format and rules as api-metrics.json (docs/observability.md#metric-catalog); node scripts/check-observability.mjs --update-catalog writes the entries listed here back to this file.",
+  "job": "api",
+  "metrics": {
+    "app_client_outdated_total": {
+      "type": "counter",
+      "labels": ["app_platform"]
+    },
+    "app_push_deliveries_total": {
+      "type": "counter",
+      "labels": ["outcome", "push_kind"]
+    },
+    "app_push_devices_disabled_total": {
+      "type": "counter",
+      "labels": []
+    },
+    "app_push_outbox_oldest_age_seconds": {
+      "type": "gauge",
+      "labels": []
+    },
+    "app_push_outbox_waiting": {
+      "type": "gauge",
+      "labels": []
+    }
+  }
+}

@@ -10,19 +10,21 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   observeMailOutbox,
-  observePushOutbox,
   recordAccountDeletion,
-  recordOutdatedClient,
   recordCacheRead,
   recordDegradation,
   recordDependencyCall,
   recordMailDelivery,
   recordMailLatency,
   recordMailSuppressed,
-  recordPushDelivery,
-  recordPushDeviceDisabled,
   recordServerError,
   recordSlowQuery,
+  // prometeo:begin mobile
+  observePushOutbox,
+  recordOutdatedClient,
+  recordPushDelivery,
+  recordPushDeviceDisabled,
+  // prometeo:end mobile
   // prometeo:begin web
   recordWebVital,
   // prometeo:end web
@@ -30,8 +32,9 @@ import {
 import { startOpenTelemetry } from './telemetry-sdk.js';
 
 // observability/api-metrics.json lists the series the API exports, the ones
-// (with observability/api-web-metrics.json, the web app's Web Vitals: a file
-// of the web target's)
+// (with observability/api-web-metrics.json, the web app's Web Vitals, and
+// observability/api-mobile-metrics.json, the mobile app's push notifications
+// and minimum version: files of the web and mobile targets')
 // dashboards and alert rules may read (scripts/check-observability.mjs). It
 // is rewritten from a running backend (docs/observability.md#metric-catalog);
 // this spec keeps it true to the code in between: every metric the process
@@ -53,6 +56,9 @@ const readCatalog = (file: string) =>
 const catalog: { metrics: Record<string, CatalogEntry> } = {
   metrics: {
     ...readCatalog('api-metrics.json').metrics,
+    // prometeo:begin mobile
+    ...readCatalog('api-mobile-metrics.json').metrics,
+    // prometeo:end mobile
     // prometeo:begin web
     ...readCatalog('api-web-metrics.json').metrics,
     // prometeo:end web
@@ -109,7 +115,7 @@ afterEach(() => {
   propagation.disable();
 });
 
-describe('observability/api-metrics.json (and api-web-metrics.json)', () => {
+describe('observability/api-metrics.json (and api-web-metrics.json, api-mobile-metrics.json)', () => {
   it('lists the metrics the API creates under their Prometheus names, app metrics with their exact attributes', async () => {
     const exporter = new InMemoryMetricExporter(AggregationTemporality.CUMULATIVE);
     const telemetry = startOpenTelemetry({
@@ -133,10 +139,12 @@ describe('observability/api-metrics.json (and api-web-metrics.json)', () => {
       recordMailSuppressed('test');
       observeMailOutbox(() => ({ waiting: 2, oldestAgeSeconds: 40 }));
       recordAccountDeletion();
+      // prometeo:begin mobile
       recordOutdatedClient('ios');
       recordPushDelivery('password_changed', 'sent');
       recordPushDeviceDisabled();
       observePushOutbox(() => ({ waiting: 1, oldestAgeSeconds: 12 }));
+      // prometeo:end mobile
       // prometeo:begin web
       const page = { rating: 'good', navigationType: 'navigate', route: '/' } as const;
       recordWebVital('LCP', 1.2, page);

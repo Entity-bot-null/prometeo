@@ -841,6 +841,10 @@ person follows from the message gets a Maestro journey of the stack suite
 5. **Check:** `pnpm observability:check` (Docker): the catalog, the runbook, the dashboard, and
    promtool on the rules and their tests.
 
+A metric that only one client's code in the API records goes with that client's target instead:
+its `record...` function in the target's marked block of `metrics.ts` (and of the spec), its entry
+in the target's catalog, its panels and alerts in the target's files
+([observability.md](observability.md#dashboards-and-alerts-as-code)).
 <!-- prometeo:end api -->
 <!-- prometeo:begin web -->
 
@@ -1680,6 +1684,13 @@ rules `api-alerts.yaml` and `api-slo.yaml`.
 `WEB_VITALS_SAMPLE_RATE`; the dashboard `web-vitals.json`, the rules `web-vitals-alerts.yaml`.
 
 <!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
+
+**The mobile app:** its push notifications and the installed apps refused as outdated reach the
+backend as metrics of the product API; the dashboard `mobile-app.json`, the rules
+`mobile-app-alerts.yaml`.
+
+<!-- prometeo:end mobile -->
 <!-- prometeo:begin audit -->
 
 **Audit Hub:** `apps/audit-api/.env`; the dashboards and rules named `audit-*`, its panel's Web

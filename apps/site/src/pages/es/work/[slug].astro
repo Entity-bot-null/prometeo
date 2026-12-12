@@ -1,0 +1,24 @@
+---
+// /es/work/<slug>/ : one project in Spanish, from src/content/work/es/<slug>.md.
+import type { InferGetStaticPropsType } from 'astro';
+import { getCollection, render } from 'astro:content';
+import Project from '../../../components/Project.astro';
+import { nextOf, publishedIn, slugOf, toView } from '../../../lib/work';
+
+export async function getStaticPaths() {
+  const projects = publishedIn(await getCollection('work'), 'es');
+  return projects.map((entry) => ({
+    params: { slug: slugOf(entry) },
+    props: { entry, next: nextOf(projects, slugOf(entry)) },
+  }));
+}
+
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+
+const { entry, next } = Astro.props as Props;
+const { Content } = await render(entry);
+---
+
+<Project locale="es" project={toView(entry)} next={next && toView(next)}>
+  <Content />
+</Project>

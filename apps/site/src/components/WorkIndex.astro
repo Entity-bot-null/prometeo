@@ -1,0 +1,66 @@
+---
+// Every project, newest first (/work/): each a row with its title, what it
+// was and when, its sentence, and its picture across the other half.
+import { localePath, messages, type Locale } from '../i18n';
+import Base from '../layouts/Base.astro';
+import { OWNER } from '../lib/site';
+import type { ProjectView } from '../lib/work';
+import Footer from './Footer.astro';
+import TopBar from './TopBar.astro';
+
+interface Props {
+  locale: Locale;
+  projects: readonly ProjectView[];
+}
+
+const { locale, projects } = Astro.props;
+const t = messages(locale).work;
+---
+
+<Base
+  locale={locale}
+  title={`${t.indexTitle} · ${OWNER.name}`}
+  description={t.indexLead}
+  path="/work/"
+>
+  <TopBar locale={locale} path="/work/" current="work" />
+  <main id="content" class="px-(--margin) pt-[12svh] pb-(--section)">
+    <div class="grid gap-x-(--gutter) gap-y-8 md:grid-cols-12 md:items-end">
+      <h1 class="monument monument-l ml-[-0.04em] md:col-span-7">
+        <span class="line-mask">
+          <span class="reveal-line">{t.indexTitle}</span>
+        </span>
+      </h1>
+      <p class="reveal-load max-w-[36ch] text-lead [--d:420ms] md:col-span-5">{t.indexLead}</p>
+    </div>
+    <ol class="mt-(--section) flex flex-col gap-24 md:gap-32" role="list">
+      {projects.map((project) => (
+        <li class="work-row reveal grid gap-x-(--gutter) gap-y-6 md:grid-cols-12 md:items-center">
+          <div class="flex flex-col items-start gap-4 md:col-span-5">
+            <h2 class="font-display text-display font-extrabold uppercase">
+              <a href={localePath(locale, `/work/${project.slug}/`)} class="link">
+                {project.title}
+              </a>
+            </h2>
+            <p class="text-small text-muted">
+              {project.discipline} · {project.year}
+            </p>
+            <p class="max-w-[44ch]">{project.summary}</p>
+          </div>
+          <div class="overflow-clip md:col-span-7">
+            <img
+              src={project.cover.src}
+              width={project.cover.width}
+              height={project.cover.height}
+              alt={project.coverAlt}
+              loading="lazy"
+              decoding="async"
+              class="work-picture aspect-16/10 w-full object-cover"
+            />
+          </div>
+        </li>
+      ))}
+    </ol>
+  </main>
+  <Footer locale={locale} path="/work/" />
+</Base>

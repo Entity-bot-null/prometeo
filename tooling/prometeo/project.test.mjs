@@ -307,6 +307,48 @@ describe('the registry', () => {
   });
 });
 
+describe('the landing of every profile that keeps it', () => {
+  const keeps = readManifest(REPO).targets;
+  // A relative import of a landing file: `from './X.astro'`, `from '../lib/x'`.
+  const IMPORT = /^\s*import\b[^'"]*['"](\.{1,2}\/[^'"]+)['"]/gm;
+  for (const [profile, targets] of Object.entries(PROFILES)) {
+    if (!targets.includes('landing') || profile === 'full') continue;
+    const skip =
+      !targets.every((name) => keeps.includes(name)) && `this project dropped part of ${profile}`;
+    it(`${profile}: imports only what it keeps, and offers each of its clients`, { skip }, () => {
+      const root = copyTemplate();
+      const kept = new Set(targets);
+      applyPlan(root, planInit(root, targets), { profile });
+      const landing = projectFiles(root).filter(
+        (file) => file.startsWith('apps/landing/src/') && /\.(?:astro|ts)$/.test(file),
+      );
+      for (const file of landing) {
+        for (const [, specifier] of readFileSync(join(root, file), 'utf8').matchAll(IMPORT)) {
+          const target = join(root, dirname(file), /** @type {string} */ (specifier));
+          assert.ok(
+            [target, `${target}.ts`].some((path) => existsSync(path)),
+            `${file} imports ${String(specifier)}, which ${profile} dropped`,
+          );
+        }
+      }
+      // The pictures and actions of the hero follow the clients
+      // (docs/how-to.md#change-the-landing).
+      const read = (/** @type {string} */ file) =>
+        readFileSync(join(root, 'apps/landing/src/components', file), 'utf8');
+      assert.equal(read('Hero.astro').includes('<BrowserHome'), kept.has('web'), 'browser');
+      assert.equal(read('Hero.astro').includes('<HomeScreen'), kept.has('mobile'), 'phone');
+      assert.equal(read('Actions.astro').includes('APP_LINKS_PATH'), kept.has('web'), '/app/');
+      assert.equal(read('Actions.astro').includes('#get-started'), kept.has('mobile'), 'stores');
+      assert.equal(read('GetStarted.astro').includes('<StoreBadges'), kept.has('mobile'), 'badges');
+      assert.equal(
+        existsSync(join(root, 'apps/landing/src/pages/open-in-app.astro')),
+        kept.has('mobile'),
+        'open-in-app',
+      );
+    });
+  }
+});
+
 /**
  * Copies the template's files (what git would ship, nothing ignored) to a
  * fresh folder outside any repository.

@@ -1,7 +1,8 @@
 ---
 // The close, in the page's colours turned over: the opening idea again, the
-// sentence that says how to start, and the action on its baseline.
-import { localePath, messages, type Locale } from '../i18n';
+// sentence that says how to start, and the actions on its baseline.
+import { messages, type Locale } from '../i18n';
+import Actions from './Actions.astro';
 import Headline from './Headline.astro';
 
 interface Props {
@@ -19,8 +20,6 @@ const t = messages(locale);
   <Headline as="h2" id="call-to-action-heading" lines={t.callToAction.heading} motion="scroll" />
   <div class="flex flex-col gap-8 md:flex-row md:items-baseline-last md:justify-between">
     <p class="reveal max-w-[36ch] text-lead">{t.callToAction.body}</p>
-    <a href={`${localePath(locale)}#download`} class="button reveal w-full [--i:1] md:w-auto">
-      {t.callToAction.action}
-    </a>
+    <Actions locale={locale} class="reveal [--i:1]" />
   </div>
 </section>

@@ -4,38 +4,49 @@ import type { Messages } from './messages';
 export const en = {
   languageName: 'English',
   skipToContent: 'Skip to content',
-  shareImageAlt: `${SITE_NAME}, beside a phone showing the home screen of the app.`,
+  shareImageAlt: `${SITE_NAME}, beside a sketch of its first screen.`,
   header: {
     navigation: 'Main',
+  },
+  actions: {
+    // prometeo:begin web
+    openWeb: 'Start in your browser',
+    signIn: 'Sign in',
+    // prometeo:end web
+    // prometeo:begin mobile
     getApp: 'Get the app',
+    // prometeo:end mobile
   },
   home: {
-    title: 'Your product, in your pocket',
+    title: 'Your product, within reach',
     description:
-      'A mobile app with accounts, secure sessions and its own API, ready for the App Store and Google Play from the first release.',
-    heading: ['Your product,', 'in your pocket.'],
-    lead: 'A mobile app with accounts, secure sessions and its own API, ready for the App Store and Google Play from the first release.',
-    action: 'Get the app',
+      'A product with accounts, secure sessions and its own API, ready for its first users from the first release.',
+    heading: ['Your product,', 'within reach.'],
+    lead: 'A product with accounts, secure sessions and its own API, ready for its first users from the first release.',
+    // prometeo:begin web
+    browser:
+      'The app in a browser: its home page welcomes the member who signed in, with a link to the account.',
+    // prometeo:end web
+    // prometeo:begin mobile
     phone:
       'The app on a phone: its home screen greets the member who signed in, with a button to the account and its settings.',
+    // prometeo:end mobile
   },
   capabilities: {
     heading: 'What it does',
     items: [
       {
         name: 'An account in a minute',
-        description:
-          'Sign up with your email address and confirm it with a link that opens the app.',
+        description: 'Sign up with your email address and confirm it with the link we send you.',
       },
       {
         name: 'Signed in, safely',
         description:
-          "Your session lives in the phone's secure storage, and every device is signed out when your password changes.",
+          'Your session renews itself while you use it, and every device is signed out when your password changes.',
       },
       {
         name: 'Your data, your call',
-        description:
-          'Delete your account from the app whenever you want, with everything you created in it.',
+        description: 'Delete your account whenever you want, with everything you created in it.',
       },
       {
         name: 'Made for every hand',
@@ -44,8 +55,7 @@ export const en = {
       },
       {
         name: 'Keeps up with you',
-        description:
-          'Fixes arrive without a trip to the store; when a version is retired, the app says how to update.',
+        description: 'Fixes reach you as soon as they ship, without reinstalling anything.',
       },
       {
         name: 'Ready for teams',
@@ -57,31 +67,40 @@ export const en = {
     heading: 'How it works',
     steps: [
       {
-        name: 'Get the app',
-        description: 'Download it from the App Store or Google Play.',
+        name: 'Create your account',
+        description: 'Sign up with your email address, or accept an invitation from your team.',
       },
       {
-        name: 'Create your account',
-        description:
-          'Sign up with your email address, or accept an invitation: the link in the email opens the app.',
+        name: 'Confirm your address',
+        description: 'Open the link in the email we send you, and you are in.',
       },
       {
         name: 'Carry on anywhere',
-        description: 'You stay signed in on your phone until you sign out.',
+        description: 'You stay signed in until you sign out.',
       },
     ],
   },
-  download: {
-    heading: 'Get the app',
-    body: 'For iPhone and Android phones.',
-    soon: 'Coming soon to the App Store and Google Play.',
-    appStore: 'Download on the App Store',
-    googlePlay: 'Get it on Google Play',
+  getStarted: {
+    heading: 'Start now',
+    // prometeo:begin web
+    web: {
+      heading: 'In your browser',
+      body: 'Nothing to install: sign up from any computer, tablet or phone.',
+    },
+    // prometeo:end web
+    // prometeo:begin mobile
+    mobile: {
+      heading: 'On your phone',
+      body: 'For iPhone and Android phones.',
+      soon: 'Coming soon to the App Store and Google Play.',
+      appStore: 'Download on the App Store',
+      googlePlay: 'Get it on Google Play',
+    },
+    // prometeo:end mobile
   },
   callToAction: {
     heading: ['Take it', 'with you.'],
-    body: 'Download the app, create your account, and it is ready wherever you are.',
-    action: 'Get the app',
+    body: 'Create your account, and everything is ready wherever you are.',
   },
   footer: {
     product: 'Product',
@@ -97,6 +116,7 @@ export const en = {
     body: 'The address may be mistyped, or the page may have moved.',
     action: 'Go to the home page',
   },
+  // prometeo:begin mobile
   openInApp: {
     title: 'Open this link in the app',
     heading: ['Open it', 'in the app.'],
@@ -108,6 +128,7 @@ export const en = {
     ],
     action: 'Go to the home page',
   },
+  // prometeo:end mobile
   privacy: {
     title: 'Privacy',
     description: `What ${SITE_NAME} collects, why, where it is kept, and how to delete it.`,
@@ -128,6 +149,21 @@ export const en = {
           'What you create in the app, and a new email address when you ask to change yours.',
         ],
       },
+      // prometeo:begin web
+      {
+        heading: 'What your browser sends',
+        paragraphs: [
+          'How fast each page loads (Web Vitals), with the kind of page but never its address or anything about you; and a random request identifier, to find a failure in the logs.',
+        ],
+      },
+      {
+        heading: 'What stays in your browser',
+        paragraphs: [
+          'Two cookies while you are signed in: one keeps your session, and no script on the page can read it; the other only says that a session may exist. Both are deleted when you sign out. Nothing else is kept in your browser.',
+        ],
+      },
+      // prometeo:end web
+      // prometeo:begin mobile
       {
         heading: 'What the app sends with every request',
         paragraphs: [
@@ -141,13 +177,21 @@ export const en = {
           'Your settings: the theme, whether you have seen the introduction, and your choice about usage analytics.',
         ],
       },
+      // prometeo:end mobile
       {
-        heading: 'Error reports and usage analytics',
+        heading: 'Error reports',
         paragraphs: [
-          'When error reports are turned on, they carry an anonymous identifier, the device model and system, and what led to the error: never your email address, your name or what you typed.',
-          'Usage analytics are sent only after you agree to them in Settings, and you can withdraw at any time.',
+          'When error reports are turned on, they carry an anonymous identifier, your device or browser and its system, and what led to the error: never your email address, your name or what you typed.',
         ],
       },
+      // prometeo:begin mobile
+      {
+        heading: 'Usage analytics',
+        paragraphs: [
+          'The app sends usage analytics only after you agree to them in Settings, and you can withdraw at any time.',
+        ],
+      },
+      // prometeo:end mobile
       {
         heading: 'Emails',
         paragraphs: [
@@ -170,7 +214,7 @@ export const en = {
       {
         heading: 'Your choices',
         paragraphs: [
-          'In the app you can change your email address and your password, and withdraw from usage analytics. You can delete your account and everything in it, from the app or by email.',
+          'You can change your email address and your password whenever you want, and delete your account and everything in it, by yourself or by email.',
           `Questions about your data: ${PRIVACY_EMAIL}.`,
         ],
       },

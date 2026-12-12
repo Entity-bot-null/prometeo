@@ -170,6 +170,23 @@ export const OWNERSHIP = Object.freeze([
       'docs/performance.md',
     ],
   },
+  // The landing's parts for one client (docs/how-to.md#change-the-landing):
+  // the picture of the web app; the picture of the mobile app, its store
+  // badges and the open-in-app page its links fall back to without a web app.
+  // Their places in shared files are marked web or mobile.
+  { targets: ['web'], paths: ['apps/landing/src/components/fragments/BrowserHome.astro'] },
+  {
+    targets: ['mobile'],
+    paths: [
+      'apps/landing/src/components/fragments/HomeScreen.astro',
+      'apps/landing/src/components/StoreBadges.astro',
+      'apps/landing/src/components/OpenInApp.astro',
+      'apps/landing/src/lib/stores.ts',
+      'apps/landing/src/lib/stores.spec.ts',
+      'apps/landing/src/pages/open-in-app.astro',
+      'apps/landing/src/pages/es/open-in-app.astro',
+    ],
+  },
   // The public site.
   {
     targets: ['landing'],

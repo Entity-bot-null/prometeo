@@ -21,7 +21,7 @@ if (!URL.canParse(site) || new URL(site).origin !== site) {
 // in production: /api reaches the API, with the Host the browser sent. An IP,
 // since the API listens on IPv4 loopback. The app's links (/app/*) are the web
 // image's (its open-in-app page): the dev server has no route for them.
-const apiTarget = process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:3010';
+const apiTarget = process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:3070';
 
 export default defineConfig({
   site,

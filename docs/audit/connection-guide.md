@@ -10,8 +10,8 @@ SPA connector (`packages/audit-web`) in its web app ([The web app](#the-web-app)
 is copied into the project as source
 ([ADR 0009](adr/0009-distribute-connectors-as-vendored-source.md)): after `add` it is the
 project's code, covered by its own lint, types, tests and coverage. `pnpm connector:check` installs
-each one into a temporary copy of Prometeo's own product apps (`apps/api`, `apps/web`,
-`apps/mobile`) and runs their typecheck and tests
+each one into a temporary copy of Prometeo's own product apps (its API, web app and mobile app)
+and runs their typecheck and tests
 ([ADR 0017](adr/0017-check-the-connectors-against-the-product-apps.md)).
 
 ## Contents
@@ -98,7 +98,7 @@ section and the next: it sets the [variables](#variables), and later keeps the c
 with [`update`](#updating).
 
 Otherwise, from a checkout of Prometeo at a release tag, with the project's dependencies
-installed (`--target` is the project's root; the connector goes into its `apps/api`, in a project
+installed (`--target` is the project's root; the connector goes into its API, in a project
 created from Prometeo as in one from the former templates):
 
 ```sh
@@ -107,8 +107,8 @@ pnpm connector add --target ../my-project
 
 `add`:
 
-- copies the connector to `apps/api/src/audit/` and the contract it is built on to
-  `apps/api/src/audit/contract/`, with their specs;
+- copies the connector to the API's `src/audit/` and the contract it is built on to
+  `src/audit/contract/`, with their specs;
 - creates the project's own adapters once, never overwritten afterwards:
   - `host.ts`: what the connector uses of the project (guards, decorators, `clientIp`);
   - `audit.wiring.ts`: the store (Prisma), the transport (`createExternalHttpClient`), the lock
@@ -119,7 +119,7 @@ pnpm connector add --target ../my-project
     without the mobile app), the push turned off;
   - `audit.int.spec.ts`: the integration spec of all of it, against the project's database and an
     Audit Hub of its own on a local port;
-- adds the connector's models to `apps/api/prisma/schema.prisma` between
+- adds the connector's models to the API's `prisma/schema.prisma` between
   `// audit-connector:begin` and `// audit-connector:end`, and one line in `model User` marked
   `// audit-connector` (the relation Prisma requires on both sides);
 - writes the migration (`prisma migrate diff`, no database needed). Without the project's
@@ -157,7 +157,7 @@ the steps, and you make these four edits by hand:
    `MailModule`. The module is global: every service can inject `AuditService`.
 3. `src/openapi/openapi.spec.ts`: `/api/audit/webhooks` in the public routes (Audit Hub signs
    it; it has no user).
-4. `apps/api/.env.example`: the variables below, commented out.
+4. The API's `.env.example`: the variables below, commented out.
 
 ## Variables
 
@@ -415,7 +415,7 @@ The connector's metrics, over the project's OpenTelemetry:
 In a project created from Prometeo (or from the former templates), each step:
 
 1. `observability/api-metrics.json`: the four series.
-2. `apps/api/src/observability/metrics-catalog.spec.ts`: record each once
+2. The API's `src/observability/metrics-catalog.spec.ts`: record each once
    (`recordEvents`, `recordHubRequest`, `observeQueue`).
 3. `observability/prometheus/rules/api-alerts.yaml`: `ApiAuditBacklog` (the oldest event older
    than 15 minutes, for 10), `ApiAuditRejections` (events Audit Hub rejected one by one, which
@@ -501,12 +501,12 @@ connector (`packages/audit-expo`, installed into `src/lib/audit/`) gives the app
 From a checkout of Prometeo at a release tag:
 
 ```sh
-pnpm connector add --kind expo --target ../my-project/apps/mobile
+pnpm connector add --kind expo --target ../my-project
 ```
 
-In a project created from the former app template, whose Expo app is at its root:
-`--target ../my-app`. On a Prometeo project's root, `--target ../my-project --kind expo` finds
-`apps/mobile` by itself. The paths below are the app's own (under `apps/mobile/` in a project
+On a Prometeo project's root, `add` finds its Expo app by itself; `--target` may also be the Expo
+app's own folder. In a project created from the former app template, whose Expo app is at its
+root: `--target ../my-app`. The paths below are the app's own (under its folder in a project
 created from Prometeo).
 
 `add` copies the connector to `src/lib/audit/` with its specs, and the part of the contract it uses
@@ -556,7 +556,7 @@ them, it prints them instead. The others are the app's own code, by hand:
 ### Location (optional)
 
 Impossible travel needs to know where the phone is. With `expo-location` (`pnpm expo install
-expo-location`, or `pnpm --filter mobile exec expo install expo-location`), only for sign-in
+expo-location` in the app's folder), only for sign-in
 alerts:
 
 - a consent of its own in the preferences (`locationConsent`, default `unknown`), turned on in
@@ -586,7 +586,7 @@ inventory and the store forms say which one the app asks for.
 - One application in Audit Hub for the API and every client of it
   ([Which applications to register](#which-applications-to-register)).
 
-`pnpm connector update --target ../my-project/apps/mobile` works as for the API: the queue's
+`pnpm connector update --kind expo --target ../my-project` works as for the API: the queue's
 tables change only through the connector's own migrations (`PRAGMA user_version`), run when the
 app opens the queue.
 
@@ -611,7 +611,7 @@ it is off, and they are dropped. The reporter keeps the events in memory, per us
 events with another's session. The account page lists the person's own activity.
 
 ```sh
-pnpm connector add --kind spa --target ../my-project/apps/web
+pnpm connector add --kind spa --target ../my-project
 ```
 
 It installs into the web app's own directory, with a manifest of its own (the project's root has

@@ -6,7 +6,7 @@ after this plan and its ADRs are approved, like F0 to F9.
 ## Purpose
 
 A phone app for the people who use Audit Hub (administrators, auditors, viewers), created from
-Prometeo's mobile app (`apps/mobile`, the former project-template-app). It is not for the users of
+Prometeo's mobile app (the product's Expo app, the former project-template-app). It is not for the users of
 the connected applications: their app side is the Expo connector (F8).
 
 Everything it does, the admin pages already do. What it adds is mobility: an alert reaches the
@@ -81,7 +81,7 @@ apply to any client of the API.
 
 - **Where it lives (a decision):** a repository of its own, created from Prometeo's mobile app
   (recommended: the template stays universal, the app has its own releases and store listings),
-  or a new app in this repository, next to `apps/audit-panel` (`apps/mobile` is the product's).
+  or a new app in this repository, next to `apps/audit-panel` (the mobile app there is the product's).
 - **Its contract:** Audit Hub's `openapi/audit-api.json`, generated into the app with its own
   `pnpm contract`, replacing the template's example contract.
 - **Sign-in:** the password step, then the code step with its challenge token, and the recovery

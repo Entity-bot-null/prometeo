@@ -140,7 +140,7 @@ the status bar (the app draws edge to edge), where the `05-offline` flow could n
 
 ## Connectors at a glance
 
-- **`@prometeo/audit-nestjs`** (installed into `apps/api/src/audit/`):
+- **`@prometeo/audit-nestjs`** (installed into the product API's `src/audit/`):
   - `AuditModule.forRoot(auditConfigFromEnv(env))`, where the variables come from the app's env
     schema:
     - `AUDIT_HUB_URL`, `AUDIT_HUB_KEY_ID`, `AUDIT_HUB_KEY_SECRET`;
@@ -157,8 +157,8 @@ the status bar (the app draws edge to edge), where the `05-offline` flow could n
   - Handlers registered by the app.
   - Ports wired once in `audit.wiring.ts`: Prisma, `LockService`, `createExternalHttpClient`,
     metrics.
-- **`@prometeo/audit-expo`** (installed into the app's `src/lib/audit/`: `apps/mobile/src/lib/audit/`
-  in a project created from Prometeo):
+- **`@prometeo/audit-expo`** (installed into the Expo app's `src/lib/audit/`, under its folder in a
+  project created from Prometeo):
   - Ports:
     - `AuditTransport`, implemented in `src/api/audit.ts` with the `api` client;
     - `AuditQueueStore`, implemented in `src/lib/storage/auditQueue.ts` with `expo-sqlite`, in its
@@ -170,7 +170,7 @@ the status bar (the app draws edge to edge), where the `05-offline` flow could n
   - Coordinates only with the separate consent: rounded to 0.01°, or to five decimals when the
     person allowed the precise position (a fresh fix when a session starts only: at sign-in, or
     when the app opens with its session kept; since 2026-10-19).
-- **`@prometeo/audit-web`** (installed into `apps/web/src/audit/`): the lazy reporter above.
+- **`@prometeo/audit-web`** (installed into the web app's `src/audit/`): the lazy reporter above.
 
 ## Legal framework (Mexico, plus the GDPR)
 

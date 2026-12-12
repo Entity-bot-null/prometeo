@@ -715,7 +715,7 @@ being accepted.
 ### Sequence and gaps
 
 - `sequenceEpoch` is a UUID the connector creates together with its counter row. A database
-  restore, or an operator reset (`pnpm --filter api audit:connector reset-sequence`), creates a
+  restore, or an operator's reset of the connector's counter row, creates a
   new epoch. Audit Hub then opens a new sequence and records a `system` event
   `audit.sequence.epoch_started`, which needs to be acknowledged in the panel.
 - Audit Hub keeps `contiguousThrough` per (app, epoch). Missing numbers older than 10 minutes

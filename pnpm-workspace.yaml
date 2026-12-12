@@ -190,6 +190,16 @@ overrides:
   # joi resolver, auto-installed at 17.13.8. Narrowed, it is no longer
   # installed at all (the app validates with zod; joi is never imported).
   '@hookform/resolvers>joi': ^17.13.9
+  # GHSA-ghv9-86vm-4v8m (critical), GHSA-m6qr-m48x-3xhh and GHSA-w3gc-668g-rf8f
+  # (high): cross-spawn 7.0 under ESLint (development tools only).
+  'cross-spawn@7': ^7.1.1
+  # GHSA-cf2h-pxjq-68xw (high), GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75
+  # (moderate): minimatch 11.0 under ESLint's config-array (development tools).
+  'minimatch@11': ^11.0.8
+  # GHSA-37g9-w4hg-h9qr (high): ws under jsdom (the test suites) and under React
+  # Native's development server (development tools; not in the app binary).
+  'ws@8': ^8.23.0
+  'ws@7': ^7.5.14
 
 # Advisories `pnpm audit` (pnpm security, CI) skips, each reviewed: no fixed
 # version exists, and the package never reaches the app binary. `pnpm

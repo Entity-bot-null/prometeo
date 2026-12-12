@@ -773,6 +773,25 @@ for (const deployment of DEPLOYMENTS) {
       assert.match(script, new RegExp(`-name '${database}-\\*\\.dump'`));
     });
 
+    test("Redis's ACL lets the API's user reach the keys of the API's prefix", () => {
+      // The prefix api.env sets, else the API's default (its env.schema.ts).
+      const schema = repository(`${deployment.api}/src/env/env.schema.ts`);
+      const fallback = /REDIS_KEY_PREFIX: z[\s\S]*?\.default\('([^']+)'\)/.exec(schema)?.[1];
+      const prefix = /^REDIS_KEY_PREFIX=(\S+)$/m.exec(read('api.env.example'))?.[1] ?? fallback;
+      assert.ok(prefix, 'REDIS_KEY_PREFIX: no default in the API');
+      const user = /^REDIS_URL=redis:\/\/([a-z]+):/m.exec(read('api.env.example'))?.[1];
+      assert.ok(user, 'api.env: REDIS_URL names no Redis user');
+      const acl = /user (\S+) on >%s ((?:~\S+ )+)/.exec(
+        serviceBlock(read('compose.yaml'), 'redis'),
+      );
+      assert.equal(acl?.[1], user, 'the ACL user is the one REDIS_URL signs in as');
+      const patterns = (acl?.[2] ?? '').trim().split(' ');
+      assert.ok(
+        patterns.includes(`~${prefix}*`),
+        `the ACL allows ${patterns.join(' ')}, the API writes ${prefix}…`,
+      );
+    });
+
     test('the edge forwards every path to the web image, without a redirect or a rewrite', () => {
       const caddy = read('Caddyfile')
         .split('\n')

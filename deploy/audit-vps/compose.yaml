@@ -242,11 +242,11 @@ services:
 
   # Redis: the API's shared rate limits, cache, locks and idempotency
   # (docs/architecture.md#redis), kept across restarts and deployments. An ACL
-  # user, app, limited to the API's key prefix (REDIS_KEY_PREFIX, app: by
-  # default) and the commands its adapters run; the default user is off. It
-  # keeps its data (AOF, fsync every second) and, when full, evicts only keys
-  # that have a TTL. Plain redis:// on the data network, which nothing outside
-  # this server reaches.
+  # user, app, limited to the API's key prefix (REDIS_KEY_PREFIX, audit: by
+  # default: change both together) and the commands its adapters run; the
+  # default user is off. It keeps its data (AOF, fsync every second) and, when
+  # full, evicts only keys that have a TTL. Plain redis:// on the data network,
+  # which nothing outside this server reaches.
   redis:
     <<: *hardening
     logging: *logging
@@ -264,7 +264,7 @@ services:
       - -c
       - |
         printf '%s' "$$REDIS_PASSWORD" | grep -Eq '^[A-Za-z0-9._~-]{24,}$$' || { echo 'REDIS_PASSWORD in redis.env must be 24 or more letters and digits (openssl rand -hex 24)' >&2; exit 1; }
-        printf 'user default off\nuser app on >%s ~app:* resetchannels -@all +get +set +del +incr +eval +evalsha +ping +time +pttl +pexpire +zadd +zcard +zrange +zremrangebyscore +client|setinfo +hello +auth\n' "$$REDIS_PASSWORD" > /tmp/users.acl
+        printf 'user default off\nuser app on >%s ~audit:* resetchannels -@all +get +set +del +incr +eval +evalsha +ping +time +pttl +pexpire +zadd +zcard +zrange +zremrangebyscore +client|setinfo +hello +auth\n' "$$REDIS_PASSWORD" > /tmp/users.acl
         exec redis-server --aclfile /tmp/users.acl --appendonly yes --appendfsync everysec --maxmemory 256mb --maxmemory-policy volatile-lru
     tmpfs: ['/tmp:size=1m,uid=999,gid=1000,mode=0700']
     mem_limit: 512m

@@ -129,16 +129,24 @@ push extends it.
 
 ### Choose a profile
 
-| Profile    | Keeps                     | For                                            |
-| ---------- | ------------------------- | ---------------------------------------------- |
-| `web`      | api, web, landing         | a web product                                  |
-| `app`      | api, mobile, landing      | a mobile product (Android and iOS)             |
-| `platform` | api, web, mobile, landing | one API with both apps                         |
-| `audit`    | audit                     | an Audit Hub instance                          |
-| `full`     | every target              | the template itself, or a product with its hub |
+| Profile          | Keeps                            | For                                     |
+| ---------------- | -------------------------------- | --------------------------------------- |
+| `web`            | api, web, landing                | a web product                           |
+| `app`            | api, mobile, landing             | a mobile product (Android and iOS)      |
+| `platform`       | api, web, mobile, landing        | one API with both apps                  |
+| `web-audit`      | api, web, landing, audit         | a web product with its own Audit Hub    |
+| `app-audit`      | api, mobile, landing, audit      | a mobile product with its own Audit Hub |
+| `platform-audit` | api, web, mobile, landing, audit | both apps with their own Audit Hub      |
+| `audit`          | audit                            | an Audit Hub instance, alone            |
+| `full`           | every target                     | the template itself                     |
+
+Only the product's clients combine: the web app, the mobile app or both, always with the product
+API and the landing. Audit Hub runs alone, or embedded in a product (the `-audit` profiles), where
+its connectors can audit the product's own apps.
 
 ```sh
 pnpm prometeo profiles                                   # the profiles and their targets
+pnpm prometeo check --profile <profile>                  # what a project of that profile would still refer to
 pnpm prometeo init --profile <profile> --name <package> --dry-run   # what it would delete
 pnpm prometeo init --profile <profile> --name <package>  # shape the project
 pnpm prometeo status                                     # this project's profile and targets
@@ -146,12 +154,14 @@ pnpm prometeo check                                      # anything that still r
 pnpm prometeo remove <target>                            # drop one more target later
 ```
 
-`init` runs on a clean working tree (commit or stash first, or `--force`). It deletes the apps,
+`init` runs on a clean working tree (commit or stash first, or `--force`). It lists what it deletes
+and asks before it applies anything (`--yes` skips the question). Then it deletes the apps,
 folders, root scripts and marked blocks of every target the profile leaves out, renames the root
 package (`--name`), writes `prometeo.json`, runs `pnpm install` to update the lockfile (unless
 `--no-install`) and ends with `The project is consistent.` Commit the result. `--targets api,web`
 takes an explicit list instead of a profile; a target that needs another (`web` and `mobile` need
-`api`, `mobile` needs `landing`) is refused without it. Details: [monorepo.md](monorepo.md).
+`api`, `mobile` needs `landing`) is refused without it. A dropped target cannot be added back.
+Details: [monorepo.md](monorepo.md#profiles).
 
 ### Rename it (REQUIERE CONFIGURACIÓN)
 
@@ -222,7 +232,7 @@ email, `MAIL_SMTP_URL` and `SIGN_UP_ENABLED` (sign-up needs email).
 <!-- prometeo:end api -->
 <!-- prometeo:begin audit -->
 
-Audit Hub's API needs the same value of its own:
+Audit Hub's API needs a token signing secret of its own:
 
 ```sh
 cp apps/audit-api/.env.example apps/audit-api/.env
@@ -255,8 +265,11 @@ One PostgreSQL in Docker holds every database of the project; Mailpit and Redis 
 pnpm services:up       # the services the APIs need, on 127.0.0.1 only, waiting until healthy
 ```
 
-It starts PostgreSQL and Mailpit, and Redis when the project has the product API (Audit Hub uses
-Redis only when its `.env` names one).
+It starts PostgreSQL and Mailpit, which every API uses.
+<!-- prometeo:begin api -->
+
+With the product API it also starts Redis, which the API's `.env` turns on.
+<!-- prometeo:end api -->
 
 Then each API's database.
 <!-- prometeo:begin api -->
@@ -289,8 +302,8 @@ The seed prints four accounts, one per role (`admin@example.com` / `admin-passwo
 <!-- prometeo:end audit -->
 
 `--app` names the API; with one API in the project it may be left out. The PostgreSQL volume is
-created with the development and test databases (`app`, `app_test`, `audit`, `audit_test`,
-`deploy/local/db-init.sh`); the end-to-end ones (`<db>_e2e`) are created by their suites. A volume
+created with the development and test databases (`deploy/local/db-init.sh` lists them); the
+end-to-end ones (`<db>_e2e`) are created by their suites. A volume
 created before a database was added lacks it: `docker compose down --volumes` (it deletes the
 development data) or create it by hand,
 `docker compose exec db psql -U app -c 'CREATE DATABASE <name> OWNER app'`.
@@ -535,14 +548,15 @@ printf '%s' "$PASSWORD" | pnpm --filter api user:create --email <email> --name <
 That is the way to the first administrator; administrators invite the rest. On a server, the same
 command runs in the API's image ([Create the first administrator](step-by-step.md#create-the-first-administrator)).
 
-### Sessions: browsers and phones
+### Sessions
 
-One API serves both kinds of client, each on routes of its own
+Each kind of client the project has signs in on routes of its own, and the API keeps only the
+routes of the clients the project has
 ([adr/0014-one-api-for-browser-and-mobile-sessions.md](adr/0014-one-api-for-browser-and-mobile-sessions.md)):
 
 - Each session belongs to the client that started it: a refresh token presented by another
   client ends its session family. Access tokens carry their client (`cl`), so a route meant for one
-  client refuses the other's.
+  client refuses another's.
   <!-- prometeo:end api -->
   <!-- prometeo:begin web -->
 - **Browsers** use `/api/auth/*`: the access token in the response body, the refresh token in an
@@ -553,8 +567,8 @@ One API serves both kinds of client, each on routes of its own
   or the Keystore. Those routes refuse browsers (`MobileClientGuard`, 403).
   <!-- prometeo:end mobile -->
   <!-- prometeo:begin api -->
-- Everything else is shared: capabilities (`GET /api/auth/capabilities`), sign-up requests,
-  password resets, email changes, account deletion, users, invitations, health.
+- Every other route serves any client: capabilities (`GET /api/auth/capabilities`), sign-up
+  requests, password resets, email changes, account deletion, users, invitations, health.
 
 Refresh tokens rotate on every renewal; access tokens last 15 minutes. The details, the rate
 limits and the CSRF defenses: [security.md](security.md#authentication-and-tokens).
@@ -630,9 +644,12 @@ A notification of your own: [how-to.md](how-to.md#send-a-push-notification); how
 
 `pnpm --filter api <script>`, besides `dev`, `build`, `start`, `typecheck`, `lint`, `test`,
 `test:coverage` and `test:integration`: `openapi:export` (part of `pnpm contract`), `db:migrate`,
-`db:deploy`, `db:seed` (what the root `pnpm db:*` run), `user:create`, `mail` (above) and
-`e2e:server` (the built API for the browser suites).
+`db:deploy`, `db:seed` (what the root `pnpm db:*` run), `user:create` and `mail` (above).
 <!-- prometeo:end api -->
+<!-- prometeo:begin web -->
+
+`e2e:server` runs the built API for the web app's browser suite, on its own database.
+<!-- prometeo:end web -->
 <!-- prometeo:begin mobile -->
 
 `push status` reports the push outbox (above).
@@ -714,8 +731,8 @@ The API's emailed links (`<APP_ORIGIN>/app/<screen>#token=…`) open the app's s
 `APP.linkDomain` is that domain and the web image serves the app's identity
 (`APPLE_TEAM_ID`, `IOS_BUNDLE_ID`, `ANDROID_PACKAGE`, `ANDROID_SHA256_CERT_FINGERPRINTS`,
 [environment.md](environment.md#web-variables)) in `/.well-known/apple-app-site-association` and
-`/.well-known/assetlinks.json`. Until then a link opens in the browser: in the web app when the
-project has one, on the open-in-app page otherwise. Accepted paths live in
+`/.well-known/assetlinks.json`. Until then a link opens in the browser, on the page the web image
+serves at that address. Accepted paths live in
 `apps/mobile/src/lib/links.ts`; a link never performs an action by itself
 ([mobile-architecture.md](mobile-architecture.md#deep-links)).
 
@@ -839,8 +856,8 @@ in with a second factor (an authenticator app); there is no public sign-up.
   `audit` (integrity, retention, exports, the end of an application).
 - **Connectors:** `pnpm connector <add|status|diff|update|migration> --target <project> [--kind api|spa|expo]`
   installs and updates a connector in a project's API, web app or mobile app;
-  `pnpm connector:check` installs each one in a throwaway copy of this repository's product apps
-  and runs their gates there (only the kinds whose app the project has).
+  `pnpm connector:check`, when the repository also holds the product, installs each one in a
+  throwaway copy of the product's apps and runs their gates there.
 - **The production-like stack:** [The production-like stacks](#the-production-like-stacks).
 
 Its guides: running and operating it, every variable, email, alert channels, IP geolocation, the
@@ -887,7 +904,8 @@ Where configuration lives:
 - `apps/audit-api/.env` (from its example): Audit Hub's API, with variables of its own
   (`AUDIT_SECRETS_KEY`, `AUDIT_INTEGRITY_KEY`, alert webhooks, IP geolocation):
   [audit/operations.md](audit/operations.md#environment-variables). The panel reads no `.env`:
-  like the web app, it takes its settings from the command's environment.
+  its dev server takes its settings from the command's environment
+  (`apps/audit-panel/.env.example`).
   <!-- prometeo:end audit -->
 - On a server: one file per container in the deployment folder (`api.env`, `migrate.env`, …),
   copied from the `*.env.example` files of `deploy/`; in GitHub, the environments' variables and
@@ -905,8 +923,8 @@ Each API runs without these and keeps working when one is down ([architecture.md
 - **Redis**: shared rate limits, cache, locks and idempotency across instances. On with
   `REDIS_URL`, `RATE_LIMIT_STORE=redis` and `CACHE_STORE=redis` (`REDIS_REQUIRED=true` makes
   readiness depend on it); without it, in-process stores for one instance.
-- **Sentry**: `SENTRY_DSN` for an API, `WEB_SENTRY_DSN` for a web app; without them, errors go to
-  the logs only.
+- **Sentry**: `SENTRY_DSN` for an API, and a DSN of its own for each app; without them, errors go
+  to the logs only ([step-by-step.md](step-by-step.md#error-reports-sentry)).
 - **OpenTelemetry**: `OTEL_EXPORTER_OTLP_ENDPOINT` exports traces and metrics. A local backend
   (collector, Prometheus, Tempo, Loki and Grafana with every dashboard of `observability/`):
   `docker compose --profile observability up -d`, then
@@ -915,8 +933,8 @@ Each API runs without these and keeps working when one is down ([architecture.md
 
 ## Deployment
 
-Each platform deploys to its own Linux server with Docker, the reference target
-([deploy-vps.md](deploy-vps.md)): Caddy for TLS, the images of its apps, PostgreSQL with a nightly
+Each API of the project deploys with its images to a Linux server of its own, with Docker: the
+reference target ([deploy-vps.md](deploy-vps.md)). Each server holds Caddy for TLS, the images, PostgreSQL with a nightly
 backup (or a managed one) and Redis. A workflow started by a person publishes the images once per
 commit, checks the server's files, migrates, rolls out, runs the smoke test and rolls back by
 itself; staging first, then the same commit to production after a reviewer approves. On
@@ -940,8 +958,8 @@ It serves the web app under `/app/`, with its runtime configuration.
 <!-- prometeo:end web -->
 <!-- prometeo:begin mobile -->
 
-It serves the mobile app's link files and, when the project has no web app, the open-in-app page
-at the app's links.
+It serves the mobile app's link files, and a page at the app's links for a browser that opens
+them.
 <!-- prometeo:end mobile -->
 <!-- prometeo:begin api -->
 
@@ -951,8 +969,9 @@ Its settings are `web.env` ([environment.md](environment.md#web-variables)).
 
 **Audit Hub's server** (`deploy/audit-vps`, on the server `/srv/audit-hub`): its API, its
 migration job and the panel's image, deployed by the **Deploy Audit Hub** workflow
-(`deploy-audit.yml`) to the environments `audit-staging` and `audit-production`. It runs apart from
-any product: its own server, database, images and reviewers.
+(`deploy-audit.yml`) to the environments `audit-staging` and `audit-production`. Even when the
+repository holds a product, Audit Hub runs apart from it: its own server, database, images and
+reviewers.
 <!-- prometeo:end audit -->
 
 Where each part is explained:
@@ -965,7 +984,7 @@ Where each part is explained:
 
 ### The production-like stacks
 
-Docker Compose builds each platform's images from their Dockerfiles and runs them with production
+Docker Compose builds the production images from their Dockerfiles and runs them with production
 settings on your machine: not a deployment (no TLS, local credentials, loopback only).
 <!-- prometeo:begin api -->
 
@@ -1072,9 +1091,10 @@ The environments and what each holds:
   `SENTRY_AUTH_TOKEN`; repository variables `SENTRY_ORG` and `SENTRY_PROJECT`.
   <!-- prometeo:end mobile -->
   <!-- prometeo:begin audit -->
-- `audit-staging` and `audit-production`: Audit Hub's server, with the same variables and secrets
-  as a product environment (`DEPLOY_PATH` defaults to `/srv/audit-hub`). The repository variable
-  `AUDIT_DEPLOY_TARGET=vps` (`DEPLOY_TARGET` when it is unset).
+- `audit-staging` and `audit-production`: Audit Hub's server. Variables `DEPLOY_HOST`,
+  `PUBLIC_URL` (`DEPLOY_USER`, `DEPLOY_PATH` when they differ from `deploy` and `/srv/audit-hub`);
+  secrets `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`. The repository variable `AUDIT_DEPLOY_TARGET=vps`
+  (`DEPLOY_TARGET` when it is unset).
   <!-- prometeo:end audit -->
 
 Every secret and variable, where it lives and what reads it:
@@ -1088,7 +1108,8 @@ Every secret and variable, where it lives and what reads it:
   build and budgets, each API's integration suite, the browser suites, the images built and
   scanned and `pnpm docs:check`. Required check: **CI passed**.
   <!-- prometeo:begin audit -->
-  With Audit Hub, also the connectors' check against the product apps.
+  With Audit Hub, also the connectors' check against the product's apps, when the repository
+  holds them.
   <!-- prometeo:end audit -->
 - **Conventions** (every pull request, again when its title is edited): the branch name and the
   title. Required check: **Conventions**.
@@ -1143,7 +1164,7 @@ The maintenance calendar:
 | Every quarter               | The audit exceptions (`audit.ignore`) and security `overrides` of `pnpm-workspace.yaml` (remove an override once `pnpm why <package>` shows a fixed version without it); the pinned tool versions; tokens that expire           |
 | Every quarter (each server) | A restore drill ([disaster-recovery.md](disaster-recovery.md#restore-testing)), a test alert through the routing ([alerting.md](alerting.md#escalation-requiere-configuración)), the copy of the backups off the server checked |
 
-The calendar above holds for every platform of the project.
+The calendar above holds for every server of the project.
 <!-- prometeo:begin mobile -->
 
 With the mobile app also: every release, a preview build tested on devices before production;
@@ -1278,10 +1299,10 @@ Each moves from the root `.env`:
 - PostgreSQL 5470; Redis 6470; Mailpit SMTP 1070 and web UI 8070.
 - The OpenTelemetry backend: OTLP 4378, Grafana 3072, Prometheus 9170.
   <!-- prometeo:begin api -->
-- The product API 3070; the production-like stack 8090; end to end, the built API 3100.
+- The product API 3070; the production-like stack 8090.
   <!-- prometeo:end api -->
   <!-- prometeo:begin web -->
-- The web app's dev server 5170; its preview, end to end, 4173.
+- The web app's dev server 5170; end to end, its preview 4173 and the built API 3100.
   <!-- prometeo:end web -->
   <!-- prometeo:begin landing -->
 - The landing's dev and preview server 4370.

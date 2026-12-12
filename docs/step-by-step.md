@@ -86,13 +86,15 @@ needed: gather this first.
 
 ### Decide
 
-- [ ] **The names**: the product's (shown to people) and the repository's (lowercase, dashes:
+- [ ] **The names**: the project's (shown to people) and the repository's (lowercase, dashes:
       `acme-portal`).
-- [ ] **The profile** ([monorepo.md](monorepo.md#profiles)): `web`, `app`, `platform`, `audit` or
-      `full`. It decides which apps the project keeps.
+- [ ] **The profile** ([monorepo.md](monorepo.md#profiles)): which apps the project keeps. A
+      product is `web`, `app` or `platform` (the web app, the mobile app or both, always with the
+      API and the landing); `web-audit`, `app-audit` and `platform-audit` add its own Audit Hub,
+      whose connectors audit the product's apps; `audit` is an Audit Hub alone, for applications
+      elsewhere.
 - [ ] **Domains**, one per server and environment, with access to their DNS settings. This guide
-      writes `app.acme.com` and `staging.acme.com` for the product, `audit.acme.com` and
-      `audit-staging.acme.com` for Audit Hub; use yours.
+      writes the examples of [The servers](#the-servers); use yours.
 - [ ] **Where it runs.** The ready-made target is one Linux server per environment with Docker,
       running PostgreSQL with its nightly backup (or a managed PostgreSQL) and Redis
       ([deploy-vps.md](deploy-vps.md#1-what-you-need)). For a container platform the phases up to
@@ -134,7 +136,7 @@ Start today: some take days.
 - **GitHub**, an organization rather than a personal account. A **private** repository needs
   **Team** (organization) or **Pro** (personal): environments with required reviewers, rulesets
   and branch protection depend on it.
-- **A cloud or VPS provider**: one server per platform and environment (2 vCPU, 4 GB RAM, Ubuntu
+- **A cloud or VPS provider**: one server per API and environment (2 vCPU, 4 GB RAM, Ubuntu
   24.04, a public IPv4); a managed PostgreSQL (16 or newer, with automated backups and
   point-in-time recovery) if you chose one; storage for a copy of the backups away from the
   server.
@@ -369,7 +371,7 @@ openssl rand -hex 32          # paste it after JWT_ACCESS_SECRET= in apps/api/.e
 <!-- prometeo:end api -->
 <!-- prometeo:begin audit -->
 
-Audit Hub's API, with its own:
+Audit Hub's API, with its token signing secret:
 
 ```
 cp apps/audit-api/.env.example apps/audit-api/.env
@@ -396,7 +398,7 @@ cp apps/mobile/.env.example apps/mobile/.env
 Docker running:
 
 ```
-pnpm services:up              # PostgreSQL and Mailpit; Redis too with the product API
+pnpm services:up              # PostgreSQL, Mailpit and Redis, as the APIs need them
 ```
 
 **Check:** it ends with each container `Healthy`.
@@ -871,8 +873,8 @@ server.
 
 ## The servers <a id="phase-7-the-server-the-api-and-the-public-site"></a>
 
-Each platform of the project runs on its own Linux server per environment, deployed by its own
-workflow ([deploy-vps.md](deploy-vps.md) explains every piece). Do this phase once per server and
+Each API of the project runs with its images on a Linux server of its own per environment,
+deployed by its own workflow ([deploy-vps.md](deploy-vps.md) explains every piece). Do this phase once per server and
 environment: staging first, then production. The values that differ between servers:
 <!-- prometeo:begin api -->
 
@@ -909,10 +911,14 @@ Edit `<env>.tfvars`: `project_name`, `environment`, `domain`, your SSH public ke
 (`admin_ssh_public_key`, the content of `~/.ssh/id_ed25519.pub`), the content of
 `deploy_<env>.pub` (`deploy_ssh_public_key`) and `alert_emails` (verified members of your
 DigitalOcean team). Keep `admin_cidrs = ["0.0.0.0/0"]`: GitHub's runners connect over SSH from
-addresses that change. For Audit Hub's server also `deploy_path = "/srv/audit-hub"` and
-`database_name = "audit"`. One Terraform state per server: a project with two servers keeps them
-apart ([deploy-vps.md](deploy-vps.md#state)). Then (paste the token when `read` waits, then
-Enter):
+addresses that change. One Terraform state per server: a project with two servers keeps them
+apart ([deploy-vps.md](deploy-vps.md#state)).
+<!-- prometeo:begin audit -->
+
+For Audit Hub's server also `deploy_path = "/srv/audit-hub"` and `database_name = "audit"`.
+<!-- prometeo:end audit -->
+
+Then create it (paste the token when `read` waits, then Enter):
 
 ```
 read -rs DIGITALOCEAN_TOKEN && export DIGITALOCEAN_TOKEN
@@ -1223,8 +1229,7 @@ gh workflow run <workflow> --ref main -f environment=staging -f ref=main
 gh run watch
 ```
 
-`<workflow>` is the server's (`deploy.yml` for the product, `deploy-audit.yml` for Audit Hub). It
-takes 15–25 minutes the first time. The jobs, in order: Resolve the commit → Gates → Publish each
+`<workflow>` is the server's ([The servers](#the-servers) names it). It takes 15–25 minutes the first time. The jobs, in order: Resolve the commit → Gates → Publish each
 image → Release to the environment (server).
 
 **Check:** the run ends green; its summary lists the three image digests; the last step prints

@@ -424,12 +424,18 @@ describe('ExportService', () => {
         Promise.resolve(Array.from({ length: args.take }, () => row)),
       );
       const { res } = fakeResponse();
-      // Only counted: the body itself is not needed here.
-      res.write.mockImplementation(() => true);
+      // Only counted, by a plain function: a mock would record a hundred
+      // thousand calls with their text, seconds under coverage on a busy machine.
+      let written = 0;
+      const counting: { write: (chunk: string) => boolean } = res;
+      counting.write = () => {
+        written += 1;
+        return true;
+      };
       await service.stream(AUDITOR, { appId: APP }, 'jsonl', REQ, res as unknown as Response);
 
       expect(prisma.auditEvent.findMany).toHaveBeenCalledTimes(EXPORT_ROW_CAP / 1000);
-      expect(res.write).toHaveBeenCalledTimes(EXPORT_ROW_CAP);
+      expect(written).toBe(EXPORT_ROW_CAP);
       expect(prisma.auditEvent.findFirst).toHaveBeenCalledWith({
         where: {
           AND: [

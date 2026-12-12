@@ -30,7 +30,7 @@
     "typecheck": "turbo run typecheck && pnpm typecheck:root",
     "typecheck:root": "tsc --noEmit -p tsconfig.json",
     "test": "turbo run test",
-    "test:coverage": "turbo run test:coverage",
+    "test:coverage": "turbo run test:coverage --concurrency=3",
     "test:integration": "turbo run test:integration --concurrency=1",
     "test:e2e": "node scripts/e2e.mjs",
     "test:e2e:mobile": "pnpm --filter mobile test:e2e",
@@ -56,7 +56,7 @@
     "db:migrate": "node scripts/db.mjs migrate",
     "db:deploy": "node scripts/db.mjs deploy",
     "db:seed": "node scripts/db.mjs seed",
-    "verify": "pnpm format:check && turbo run lint typecheck build perf:check && turbo run test:coverage && pnpm lint:root && pnpm typecheck:root && pnpm run --if-present expo:doctor && pnpm security && node scripts/check-bundle-size.mjs"
+    "verify": "pnpm format:check && turbo run lint typecheck build perf:check && pnpm test:coverage && pnpm lint:root && pnpm typecheck:root && pnpm run --if-present expo:doctor && pnpm security && node scripts/check-bundle-size.mjs"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.4",

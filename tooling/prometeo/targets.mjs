@@ -266,11 +266,20 @@ export const REFERENCE_EXEMPT = Object.freeze([
   'scripts/ci/plan.test.mjs',
 ]);
 
-/** @type {Readonly<Record<string, readonly TargetName[]>>} */
+/**
+ * The profiles. Only the product's clients combine, always with the product
+ * API and the public site: the web app, the mobile app or both. Audit Hub
+ * runs alone, or embedded in a product (the `-audit` profiles), where its
+ * connectors can audit the product's apps (`pnpm connector add`).
+ * @type {Readonly<Record<string, readonly TargetName[]>>}
+ */
 export const PROFILES = Object.freeze({
   web: ['api', 'web', 'landing'],
   app: ['api', 'mobile', 'landing'],
   platform: ['api', 'web', 'mobile', 'landing'],
+  'web-audit': ['api', 'web', 'landing', 'audit'],
+  'app-audit': ['api', 'mobile', 'landing', 'audit'],
+  'platform-audit': ['api', 'web', 'mobile', 'landing', 'audit'],
   audit: ['audit'],
   full: TARGET_NAMES,
 });
@@ -280,8 +289,11 @@ export const PROFILE_DESCRIPTIONS = Object.freeze({
   web: 'a web product: the API, the SPA and the public site',
   app: 'a mobile product: the API, the Expo app and the public site',
   platform: 'a multiplatform product: one API, the SPA, the Expo app and the public site',
+  'web-audit': 'a web product with its own Audit Hub',
+  'app-audit': 'a mobile product with its own Audit Hub',
+  'platform-audit': 'a multiplatform product with its own Audit Hub',
   audit: 'an Audit Hub instance',
-  full: 'every target: the template itself, or a product with its own Audit Hub',
+  full: 'every target: the template itself',
 });
 
 /**

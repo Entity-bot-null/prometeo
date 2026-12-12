@@ -43,7 +43,6 @@ credit you in the advisory if you wish. <!-- REQUIERE CONFIGURACIÓN: adjust the
 Only the latest release (the newest `vX.Y.Z` tag, built from `main`) receives security fixes, and
 each server runs one version at a time: the latest deployed. Each release lists its npm
 dependencies in the SBOM attached to its GitHub release.
-
 <!-- prometeo:begin mobile -->
 
 The mobile app: the latest store release receives fixes. Fixes in JavaScript reach installed
@@ -167,22 +166,17 @@ Standard](https://mas.owasp.org/MASVS/) (v2). Testing guidance: the OWASP MASTG.
   ([docs/ci-cd.md](docs/ci-cd.md)).
 - A leaked secret is revoked and rotated first, then removed from history; removing it from git
   alone does not make it secret again.
-
-<!-- prometeo:begin mobile -->
-
+  <!-- prometeo:begin mobile -->
 - **The mobile app**: `EXPO_PUBLIC_*` variables are compiled into the bundle, never a secret.
   Signing credentials and store and push keys live on EAS (`eas credentials`); build-time secrets
   (`SENTRY_AUTH_TOKEN`) are EAS environment variables of visibility `secret`; CI tokens
   (`EXPO_TOKEN`) are secrets of protected GitHub environments.
-
-<!-- prometeo:end mobile -->
-<!-- prometeo:begin audit -->
-
+  <!-- prometeo:end mobile -->
+  <!-- prometeo:begin audit -->
 - **Audit Hub**: the applications' signing keys and webhook secrets are stored encrypted with
   `AUDIT_SECRETS_KEY`, and the seals keyed with `AUDIT_INTEGRITY_KEY`; both are required in
   production ([docs/audit/operations.md](docs/audit/operations.md#environment-variables)).
-
-<!-- prometeo:end audit -->
+  <!-- prometeo:end audit -->
 
 ## Storage
 
@@ -443,16 +437,13 @@ a `faceIDPermission` text in `apps/mobile/app.config.ts`); screenshot blocking w
   not a build.
 - A new dependency is justified in its pull request: maintained, license allowed, smallest
   reasonable footprint (the bundle budgets will tell).
-
-<!-- prometeo:begin mobile -->
-
+  <!-- prometeo:begin mobile -->
 - The mobile app: Expo SDK packages move together through SDK upgrades, and Dependabot proposes
   their patches only; `expo install` sets their versions, outside the catalog. The SBOM does not
   list the native libraries Gradle and CocoaPods resolve during an EAS build (AndroidX, the native
   Sentry SDKs, the Hermes engine): EAS keeps the build itself. A new dependency must also support
   the New Architecture.
-
-<!-- prometeo:end mobile -->
+  <!-- prometeo:end mobile -->
 
 ## Known advisories
 
@@ -565,13 +556,10 @@ Any finding fails. A false positive is suppressed where it occurs with the reaso
   person through a protected GitHub environment ([docs/ci-cd.md](docs/ci-cd.md)).
 - The server images are built by CI, pinned by digest, and deployed by digest; a rollback
   redeploys the previous digests.
-
-<!-- prometeo:begin mobile -->
-
+  <!-- prometeo:begin mobile -->
 - The mobile app: signing keys never leave EAS; Google Play App Signing holds the Android app
   signing key. OTA updates reach only builds of the same native fingerprint; the production
   channel is protected. For end-to-end verification of updates, enable EAS Update code signing
   (`--private-key-path`, the certificate in `apps/mobile/app.config.ts` under
   `updates.codeSigningCertificate`) when the account plan allows it.
-
-<!-- prometeo:end mobile -->
+  <!-- prometeo:end mobile -->

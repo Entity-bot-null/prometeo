@@ -69,22 +69,20 @@ suite; [docs/troubleshooting.md](docs/troubleshooting.md) the errors and their f
 - The servers: [docs/deploy-vps.md](docs/deploy-vps.md), [docs/ci-cd.md](docs/ci-cd.md),
   [docs/incident-response.md](docs/incident-response.md), [docs/alerting.md](docs/alerting.md).
 - Security and data: [SECURITY.md](SECURITY.md).
-
-<!-- prometeo:begin mobile -->
-
+  <!-- prometeo:begin mobile -->
 - The mobile app: [docs/mobile-architecture.md](docs/mobile-architecture.md) (layers, navigation,
   state, API, auth, storage, errors, native code), [docs/performance.md](docs/performance.md),
   [docs/releases.md](docs/releases.md), [docs/accessibility.md](docs/accessibility.md).
-
-<!-- prometeo:end mobile -->
-<!-- prometeo:begin audit -->
-
+  <!-- prometeo:end mobile -->
+  <!-- prometeo:begin audit -->
 - Audit Hub: [docs/audit/operations.md](docs/audit/operations.md),
   [docs/audit/security.md](docs/audit/security.md),
   [docs/audit/connection-guide.md](docs/audit/connection-guide.md), its decisions in
   [docs/audit/adr/](docs/audit/adr/).
+  <!-- prometeo:end audit -->
 
-<!-- prometeo:end audit -->
+When a doc and the code disagree, the code is the source of truth: fix the doc in the same
+change.
 <!-- prometeo:begin mobile -->
 
 ## Expo has changed: do not trust your training data
@@ -129,6 +127,8 @@ pnpm prometeo check                # nothing refers to a dropped target; markers
 pnpm verify                        # the local gates: run before declaring a task done
 ```
 
+Run `pnpm lint`, `pnpm typecheck` and `pnpm test` before declaring any task done,
+`pnpm test:integration` when an API changed, and `pnpm verify` before a pull request.
 <!-- prometeo:begin mobile -->
 
 The mobile app (EAS CLI is not a project dependency, expo-doctor refuses it: `eas <command>` from a
@@ -158,9 +158,16 @@ pnpm connector:check               # each connector in a copy of the product app
 ```
 
 <!-- prometeo:end audit -->
+<!-- prometeo:begin template -->
 
-Run `pnpm lint`, `pnpm typecheck` and `pnpm test` before declaring any task done,
-`pnpm test:integration` when an API changed, and `pnpm verify` before a pull request.
+This copy is the template itself, with every target: a change must hold for every profile
+(`web`, `app`, `platform`, `web-audit`, `app-audit`, `platform-audit`, `audit`). Check what a
+profile would leave behind with `pnpm prometeo check --profile <profile>`, and every profile's
+gates with `pnpm profiles:check` (slow: it installs a copy per profile). What only the template
+needs goes in a `template` block or in `TEMPLATE_ONLY` of the registry
+([CONTRIBUTING.md](CONTRIBUTING.md#changing-the-template-itself)).
+
+<!-- prometeo:end template -->
 
 ## Rules
 
@@ -180,9 +187,10 @@ Run `pnpm lint`, `pnpm typecheck` and `pnpm test` before declaring any task done
 - **Profile-aware tooling**: a script or workflow never assumes an app exists; it asks
   `scripts/lib/workspace.mjs` (`hasApp`, `apps`, `appHasScript`).
 - **Target markers**: content of a shared file that applies to some targets only goes between
-  `prometeo:begin <targets>` and `prometeo:end <targets>` lines in the file's comment syntax; a file
-  of one target goes in `OWNERSHIP` of `tooling/prometeo/targets.mjs`
-  ([docs/monorepo.md](docs/monorepo.md#target-markers)). `pnpm prometeo check` must pass.
+  `prometeo:begin <targets>` and `prometeo:end <targets>` lines in the file's comment syntax, in
+  the layout docs/monorepo.md gives for Markdown; a file of one target goes in `OWNERSHIP` of
+  `tooling/prometeo/targets.mjs` ([docs/monorepo.md](docs/monorepo.md#target-markers)).
+  `pnpm prometeo check` must pass.
 - **Configuration**: an API reads `process.env` only in its `src/env/env.ts` (lint rule); a new
   variable goes in its `src/env/env.schema.ts`, its `.env.example` and docs/environment.md.
   Optional integrations keep working when unconfigured.
@@ -193,7 +201,8 @@ Run `pnpm lint`, `pnpm typecheck` and `pnpm test` before declaring any task done
   on handlers, `@Auth(...)` on every non-public route, ownership checks in the service's query
   (another user's record answers 404), `fieldError()` for a 400 about one field, an explicit
   `select` on every query, bounded lists ([docs/authorization.md](docs/authorization.md)).
-- **Database**: edit the API's `prisma/schema.prisma`, then `pnpm db:migrate --name <name>`; never
+- **Database**: edit the API's `prisma/schema.prisma`, then `pnpm db:migrate --name <name>`
+  (`--app api|audit-api` when the project has both APIs); never
   edit a committed migration; a step that drops or renames what the running version reads needs its
   `-- contract:` reason ([docs/database.md](docs/database.md#expand-and-contract)). No
   `$queryRawUnsafe` / `$executeRawUnsafe` (lint rule).

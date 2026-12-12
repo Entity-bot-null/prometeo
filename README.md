@@ -51,17 +51,20 @@ This repository holds:
 
 <!-- prometeo:end audit -->
 
-**Creating a project from the template?** Choose a profile, shape the copy with
-`pnpm prometeo init`, and check it: the template guide,
-[docs/template/README.md](docs/template/README.md), covers it (delete `docs/template/` and this
-paragraph once the project is set up).
-
 Everything project-specific is a placeholder marked **REQUIERE CONFIGURACIÓN**: `git grep -n
 "REQUIERE CONFIGURACIÓN"` lists them. **Setting it up?** The step-by-step guide,
 [docs/step-by-step.md](docs/step-by-step.md), says what to do, in order, with a check after every
 step (en español: [docs/step-by-step.es.md](docs/step-by-step.es.md)). **Using it day to day?** The
 manual, [docs/manual.md](docs/manual.md), explains how everything works and lists every command (en
 español: [docs/manual.es.md](docs/manual.es.md)).
+<!-- prometeo:begin template -->
+
+**Creating a project from the template?** Choose a profile, shape your copy with
+`pnpm prometeo init`, and check it: the template guide,
+[docs/template/bootstrap.md](docs/template/bootstrap.md), covers it. Shaping a copy deletes the
+guide and this paragraph.
+
+<!-- prometeo:end template -->
 
 - [Profiles and targets](#profiles-and-targets)
 - [Stack](#stack)
@@ -80,13 +83,16 @@ A target is a part a project keeps or drops; a profile is a named set of targets
 ([docs/monorepo.md](docs/monorepo.md)). The template's, as `pnpm prometeo profiles` prints them;
 `prometeo.json` records the ones this project keeps, and `pnpm prometeo status` prints them.
 
-| Profile    | Targets                   | For                                                   |
-| ---------- | ------------------------- | ----------------------------------------------------- |
-| `web`      | api, web, landing         | a web product: the API, the web app, the public site  |
-| `app`      | api, mobile, landing      | a mobile product for Android and iOS                  |
-| `platform` | api, web, mobile, landing | a product with both clients on one API                |
-| `audit`    | audit                     | an Audit Hub instance                                 |
-| `full`     | every target              | the template itself; a product with its own Audit Hub |
+| Profile          | Targets                          | For                                                   |
+| ---------------- | -------------------------------- | ----------------------------------------------------- |
+| `web`            | api, web, landing                | a web product: the API, the web app, the public site  |
+| `app`            | api, mobile, landing             | a mobile product for Android and iOS                  |
+| `platform`       | api, web, mobile, landing        | a product with both clients on one API                |
+| `web-audit`      | api, web, landing, audit         | a web product with its own Audit Hub                  |
+| `app-audit`      | api, mobile, landing, audit      | a mobile product with its own Audit Hub               |
+| `platform-audit` | api, web, mobile, landing, audit | a product with both clients and its own Audit Hub     |
+| `audit`          | audit                            | an Audit Hub instance, for one application or several |
+| `full`           | every target                     | the template itself                                   |
 
 | Target    | Apps and packages                                           | Needs            |
 | --------- | ----------------------------------------------------------- | ---------------- |
@@ -96,8 +102,10 @@ A target is a part a project keeps or drops; a profile is a named set of targets
 | `landing` | the public site                                             | nothing          |
 | `audit`   | Audit Hub: its API, its panel, its contract, its connectors | nothing          |
 
-The mobile app needs the landing because the stores require a public privacy policy and a page to
-request account deletion.
+Only the product's clients combine: the web app, the mobile app or both, always with the API and
+the public site. Audit Hub runs alone, or embedded in a product, where its connectors can audit the
+product's own apps. The mobile app needs the landing because the stores require a public privacy
+policy and a page to request account deletion.
 
 ## Stack
 
@@ -171,25 +179,23 @@ Why each one, and what was ruled out: [docs/adr/0001-stack.md](docs/adr/0001-sta
 - Docker with Compose: the development PostgreSQL, Redis and Mailpit (`pnpm services:up`), and
   the checks that run in containers (`pnpm sast`, `pnpm lint:workflows`, `pnpm iac:check`,
   `pnpm observability:check`).
-
-<!-- prometeo:begin mobile -->
-
+  <!-- prometeo:begin mobile -->
 - Android: Android Studio with the SDK, an emulator and **JDK 17**. Native builds on Windows have
   extra requirements (a short path, long paths enabled, a hoisted `node_modules`:
   [docs/testing.md](docs/testing.md#end-to-end)); WSL 2 or EAS builds avoid them.
 - iOS: macOS with Xcode and a simulator.
 - An [Expo](https://expo.dev) account for EAS builds and updates. The app uses development builds,
   not Expo Go: it includes native configuration Expo Go cannot load.
-
-<!-- prometeo:end mobile -->
+  <!-- prometeo:end mobile -->
 
 No external account is needed to run, test or build: Sentry, an OpenTelemetry backend and email
 providers are optional and off by default.
 
 ## Quick start
 
-A copy of the template is shaped first, `pnpm prometeo init --profile <web|app|platform|audit>`; a
-project created from it already is. Then, with Docker running:
+A copy of the template is shaped first, `pnpm prometeo init --profile <profile>` with a profile from
+[the table above](#profiles-and-targets); a project created from it already is. Then, with Docker
+running:
 
 ```sh
 pnpm install                 # dependencies and Git hooks
@@ -300,6 +306,7 @@ own script: `pnpm --filter <package> <script>` (the package names are the folder
 | `pnpm prometeo <command>`                       | the profile and targets of this project: `status`, `check`, `remove <target>` ([docs/monorepo.md](docs/monorepo.md)) |
 | `pnpm verify`                                   | format, lint, types, coverage, build, budgets, security: the local gates (CI adds the rest)                          |
 
+Run `pnpm verify` before every pull request; CI runs the same gates, and the rest.
 <!-- prometeo:begin mobile -->
 
 | The mobile app                        | Does                                                                                                                    |
@@ -483,13 +490,10 @@ where it lives:
   ([docs/incident-response.md](docs/incident-response.md),
   [docs/disaster-recovery.md](docs/disaster-recovery.md), [docs/alerting.md](docs/alerting.md)),
   and [docs/production-readiness.md](docs/production-readiness.md) signed off before real users.
-
-<!-- prometeo:begin api -->
-
-The product's own features come after: tables, API modules, screens, built with the recipes of
-[docs/how-to.md](docs/how-to.md). The template ships none.
-
-<!-- prometeo:end api -->
+  <!-- prometeo:begin api -->
+- **The product's own features** come after: tables, API modules, screens, built with the recipes
+  of [docs/how-to.md](docs/how-to.md). The template ships none.
+  <!-- prometeo:end api -->
 
 ## Branding
 
@@ -575,6 +579,8 @@ product's own.
 | [docs/disaster-recovery.md](docs/disaster-recovery.md)                                       | backups, RPO and RTO, the restore procedure and its drills                   |
 | [docs/load-testing.md](docs/load-testing.md)                                                 | when and how to load test an API                                             |
 
+When a doc and the code disagree, the code is right and the doc has a bug: fix it in the same
+change.
 <!-- prometeo:begin mobile -->
 
 | The mobile app                                                   | For                                                                                   |
@@ -614,6 +620,8 @@ The most common problems; every message and its fix is in
 | An API stops at boot naming a variable          | fix it in that API's `.env` ([docs/environment.md](docs/environment.md))                                                                             |
 | `pnpm prometeo check` lists findings            | each line names a file that still refers to a dropped target: mark it, or delete the reference ([docs/monorepo.md](docs/monorepo.md#target-markers)) |
 
+A problem not listed here: search [docs/troubleshooting.md](docs/troubleshooting.md) for the exact
+message.
 <!-- prometeo:begin mobile -->
 
 | The mobile app                                                                          | Fix                                                                                                                                                 |

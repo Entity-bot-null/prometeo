@@ -171,6 +171,8 @@ export const OWNERSHIP = Object.freeze([
       'scripts/client-hints.test.mjs',
     ],
   },
+  // Docs of one target (technical docs): the web app's architecture.
+  { targets: ['web'], paths: ['docs/web-architecture.md'] },
 ]);
 
 /**

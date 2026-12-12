@@ -1,85 +1,149 @@
 # Incident response
 
-How to run an incident with what the template already emits: the API's health probes, structured
-logs with request ids, the 5xx origin (`error.origin`), metrics and traces (OpenTelemetry,
-OPTIONAL), error reports of the API and the app (Sentry, OPTIONAL), the stores' and EAS's own
-views of the app's releases. No incident-management platform is assumed; the alerts that start an
+How to run an incident with what the project already emits: health probes, structured logs with
+request ids, the 5xx origin (`error.origin`), metrics and traces (OpenTelemetry, OPTIONAL), error
+reports (Sentry, OPTIONAL). No incident-management platform is assumed; the alerts that start an
 incident are in [alerting.md](alerting.md), restores in [disaster-recovery.md](disaster-recovery.md).
+<!-- prometeo:begin api -->
+
+This page holds the product's runbooks: its API (`apps/api`), the public web image in front of it
+and the server they run on (`deploy/vps`).
+<!-- prometeo:end api -->
+<!-- prometeo:begin mobile -->
+
+For the mobile app, it also uses the stores' and EAS's own views of the app's releases.
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin audit -->
+
+Audit Hub has a page of its own, [audit/incident-response.md](audit/incident-response.md): the
+runbooks its alert rules link to, for its API, its panel and its server, with the same structure
+and, for the situations both share, the same numbers.
+<!-- prometeo:end audit -->
 
 ## Roles and contacts
 
 REQUIERE CONFIGURACIÓN: fill this table in for the project and keep it current; an incident is the
 wrong time to look for a phone number.
 
-| Role                        | Who                                                    | How to reach               |
-| --------------------------- | ------------------------------------------------------ | -------------------------- |
-| Service owner               | _team or person_                                       | _channel_                  |
-| Primary / secondary on-call | _rotation_                                             | _paging tool or phone_     |
-| Incident commander (SEV1)   | _rotation or engineering lead_                         | _channel_                  |
-| Security contact            | the private contact of `SECURITY.md`                   | _restricted channel_       |
-| Database and platform owner | _team or provider_                                     | _channel, provider ticket_ |
-| Release owner (stores, EAS) | _who can halt a store rollout and run EAS rollback_    | _channel_                  |
-| External providers' support | _one line per provider (Sentry, cloud, Expo, SMTP...)_ | _support URL, contract id_ |
+| Role                        | Who                                              | How to reach               |
+| --------------------------- | ------------------------------------------------ | -------------------------- |
+| Service owner               | _team or person_                                 | _channel_                  |
+| Primary / secondary on-call | _rotation_                                       | _paging tool or phone_     |
+| Incident commander (SEV1)   | _rotation or engineering lead_                   | _channel_                  |
+| Security contact            | the private contact of `SECURITY.md`             | _restricted channel_       |
+| Database and platform owner | _team or provider_                               | _channel, provider ticket_ |
+| Release owner               | _who can stop a release and roll it back_        | _channel_                  |
+| External providers' support | _one line per provider (Sentry, cloud, SMTP...)_ | _support URL, contract id_ |
 
 **Severity:** SEV1 = outage, data loss or a security breach (CRITICAL alerts); SEV2 = a feature, a
 platform or a share of users degraded (CRITICAL or persistent WARNING); SEV3 = minor, no user
 impact yet (WARNING). The incident commander of a SEV1 coordinates and communicates; others fix.
+<!-- prometeo:begin mobile -->
+
+For the mobile app, the release owner is whoever can halt a store rollout and run the EAS rollback
+workflow, and the providers' lines include Expo and both stores.
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin api -->
 
 ## The first five minutes
 
 1. **Acknowledge** the alert and open an incident record: time, who, the alert, the link to the
    dashboard. Every later step goes in it with its time.
-2. **What changed?** The server: the latest deployments (Deploy workflow runs; the `release` field
-   of the API's log lines and the web image's `/release.json` say which commit is running),
-   configuration or secret changes (a raised `MOBILE_MIN_VERSION_*` among them), migrations,
-   provider maintenance. The app: a store release reaching more users (staged rollout, phased
-   release), an OTA update (EAS update workflow runs, `eas update:list`).
+2. **What changed?** The latest deployments (Deploy workflow runs; the `release` field of the
+   API's log lines and the public web image's `/release.json` say which commit is running),
+   configuration or secret changes, migrations, provider maintenance.
 3. **How big?** Readiness of each instance, the 5xx rate by `error.origin` and `http.route`, uptime
-   checks, Sentry's users per issue (the API's and the app's projects), one platform or both.
+   checks, Sentry's users per issue (one project per client and one for the API).
 4. **Roll back first** when the start matches a change: the server's previous image digests
-   ([9. Failed deployment](#9-failed-deployment)), the previous OTA update or a halted store
-   rollout ([17. A bad app release or OTA update](#17-a-bad-app-release-or-ota-update)); the root
-   cause can wait for a stable system.
+   ([9. Failed deployment](#9-failed-deployment)); the root cause can wait for a stable system.
 5. **Communicate:** who is on it, what users see, when the next update comes.
+
+<!-- prometeo:end api -->
+<!-- prometeo:begin mobile -->
+
+For the mobile app, a change is also a store release reaching more users (staged rollout, phased
+release), an OTA update (EAS update workflow runs, `eas update:list`) or a raised
+`MOBILE_MIN_VERSION_*`; rolling back is the previous OTA update or a halted store rollout
+([17. A bad app release or OTA update](#17-a-bad-app-release-or-ota-update)). Note whether one
+platform or both is affected.
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin api -->
 
 ## Where to look
 
-| Question                      | Look at                                                                                                                                                                                                                                            |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Is an instance ready?         | `curl http://<api>:3000/api/health/ready` from inside the platform (the public URL answers 404 for probes)                                                                                                                                         |
-| Is the public side up?        | `pnpm smoke --url <public URL>` (read-only; add `--api <API URL>` from inside the platform, `--require-app-links` once the app's identity is set)                                                                                                  |
-| What happened to one request? | The `X-Request-Id` the app sent and got back: the log lines with that `requestId`, its Sentry report (`request_id` tag), its trace (`app.request_id`)                                                                                              |
-| Where do the 5xx come from?   | `app_server_errors_total` by `error_origin` and `http_route`; the error line `METHOD /path -> 5xx (request <id>, <origin>)`                                                                                                                        |
-| Which version is running?     | The API: `release` on the log lines and spans (`service.version`). The web image: `/release.json`. The app: release, build and `update.id` on its Sentry events                                                                                    |
-| Is the database the problem?  | Readiness `Database unreachable`, `error.origin=database`, `db_client_connection_*` pool metrics, `Slow query` warnings                                                                                                                            |
-| Is Redis the problem?         | Readiness `checks.redis`, `Redis unavailable`, `Redis is not answering` and the matching recovery lines, `app_degraded_operations_total`                                                                                                           |
-| The overall picture?          | Grafana → Application: "API service" (traffic, errors by origin, runtime, database, Redis, dependencies, email, installed apps, push), "API SLOs" (budget, burn rates)                                                                             |
-| Is the app the problem?       | The app's Sentry project by release, build and `update.id`; its `network` breadcrumbs carry the request ids of the calls that failed ([observability.md](observability.md#the-app)); Play Console's Android vitals and App Store Connect's crashes |
-| Are old apps refused?         | `app_client_outdated_total` by `app_platform` ("API service" → Installed apps); the API's `MOBILE_MIN_VERSION_*`                                                                                                                                   |
-| Is a provider the problem?    | `app_dependency_duration_seconds` by `dependency_name` and `outcome`, `External:<name>` log lines, the provider's status page                                                                                                                      |
+| Question                      | Look at                                                                                                                                    |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Is an instance ready?         | `curl http://<api>:3000/api/health/ready` from inside the platform (the public URL answers 404 for probes)                                 |
+| Is the public side up?        | `pnpm smoke --url <public URL>` (read-only; add `--api <API URL>` from inside the platform)                                                |
+| What happened to one request? | The `X-Request-Id` the client got: the log lines with that `requestId`, its Sentry report (`request_id` tag), its trace (`app.request_id`) |
+| Where do the 5xx come from?   | `app_server_errors_total` by `error_origin` and `http_route`; the error line `METHOD /path -> 5xx (request <id>, <origin>)`                |
+| Which version is running?     | The API: `release` on the log lines and spans (`service.version`). The public web image: `/release.json`                                   |
+| Is the database the problem?  | Readiness `Database unreachable`, `error.origin=database`, `db_client_connection_*` pool metrics, `Slow query` warnings                    |
+| Is Redis the problem?         | Readiness `checks.redis`, `Redis unavailable`, `Redis is not answering` and the matching recovery lines, `app_degraded_operations_total`   |
+| The overall picture?          | Grafana → Application: "API service" (traffic, errors by origin, runtime, database, Redis, dependencies, email), "API SLOs" (budget, burn) |
+| Is a provider the problem?    | `app_dependency_duration_seconds` by `dependency_name` and `outcome`, `External:<name>` log lines, the provider's status page              |
 
 PromQL for each metric: [observability.md](observability.md#metrics). Log patterns:
 [alerting.md](alerting.md#log-patterns).
+<!-- prometeo:end api -->
+<!-- prometeo:begin web -->
+
+The web app's own questions:
+
+| Question                  | Look at                                                                                                                                              |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Do pages feel slow?       | Grafana → Application → "Web Vitals": LCP, INP, CLS, FCP and TTFB at p75 per page, from real page loads                                              |
+| Which web build is live?  | `release` in `/app/app-config.json`, and on the web app's Sentry events                                                                              |
+| Is the web app the cause? | The web app's Sentry project by release: errors thrown while rendering a page, uncaught errors ([observability.md](observability.md#error-tracking)) |
+
+<!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
+
+The mobile app's own questions:
+
+| Question                | Look at                                                                                                                                                                                                                                                   |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Which app build is it?  | The release, build and `update.id` on its Sentry events                                                                                                                                                                                                   |
+| Is the app the problem? | The app's Sentry project by release, build and `update.id`; its `network` breadcrumbs carry the request ids of the calls that failed ([observability.md](observability.md#the-mobile-app)); Play Console's Android vitals and App Store Connect's crashes |
+| Are old apps refused?   | `app_client_outdated_total` by `app_platform` ("API service" → Installed apps); the API's `MOBILE_MIN_VERSION_*`                                                                                                                                          |
+| Do push notices arrive? | "API service" → Push notifications; `pnpm --filter api push status`                                                                                                                                                                                       |
+| Do app links open it?   | `pnpm smoke --url <public URL> --require-app-links` once the app's identity is set on the public web image                                                                                                                                                |
+
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin api -->
 
 ## Runbooks
 
 Each runbook: the alerts that open it, symptoms, impact, first checks, signals, immediate actions,
 mitigation, when to roll back, when it is recovered, what to validate afterwards, what to document.
-The alerts are the rules of `observability/prometheus/rules`, whose `runbook_url` points at these
-sections and whose `dashboard_uid` names the dashboard to open first
+The alerts are the product's rules in `observability/prometheus/rules` (`api-*.yaml`), whose
+`runbook_url` points at these sections and whose `dashboard_uid` names the dashboard to open first
 ([observability.md](observability.md#alerts)). The general rule for rollback: if the problem
-started with a deployment or a release, roll back first and investigate after. A mobile release
-cannot be rolled back on the phones that installed it: the server stays compatible with every app
-version still in use ([api-conventions.md](api-conventions.md)).
+started with a deployment or a release, roll back first and investigate after.
+
+A runbook keeps its number in every project, because the rules link to it by number: a project
+without a client has no runbooks for that client, and their numbers are skipped.
+<!-- prometeo:end api -->
+<!-- prometeo:begin web -->
+
+The web app's rules (`web-vitals-alerts.yaml`) link here too, to
+[20. Poor Web Vitals](#20-poor-web-vitals).
+<!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
+
+A mobile release cannot be rolled back on the phones that installed it: the server stays
+compatible with every app version still in use ([api-conventions.md](api-conventions.md)).
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin api -->
 
 ### 1. API down
 
 - **Alerts:** `ApiMetricsAbsent` (no metrics at all); the external uptime checks.
-- **Symptoms:** every screen of the app that loads data shows its error state; `/api/*` answers
-  the web server's `502 {"message":"The API could not be reached"}` (or 504) while `/healthz` (the
-  web server alone) still answers 200; no access log lines from the API.
-- **Impact:** total for signed-in use: the app opens, nothing loads, nobody can sign in. The
-  landing, the app's links and their files still serve (the web image).
+- **Symptoms:** every client shows its error state wherever it loads data; `/api/*` answers the web
+  server's `502 {"message":"The API could not be reached"}` (or 504) while `/healthz` (the web
+  server alone) still answers 200; no access log lines from the API.
+- **Impact:** total for signed-in use: nothing loads, nobody can sign in. What the public web image
+  serves by itself (the landing, the static files) still serves.
 - **First checks:** are the API containers running or restarting (platform events, exit codes)?
   The last lines of an instance: an `Environment variable X is invalid` line at boot means a
   configuration change; `fatal` lines mean a crash ([8](#8-repeated-application-crashes)); exit
@@ -95,7 +159,7 @@ version still in use ([api-conventions.md](api-conventions.md)).
 - **Recovered when:** every instance is ready, the smoke test passes, the 5xx rate is back to its
   baseline for 15 minutes.
 - **Validate after:** `pnpm smoke --url <public URL> --api <API URL>`; sign in with a test account
-  in the app; the uptime checks are green from every location.
+  in each client; the uptime checks are green from every location.
 - **Document:** time of first failure, of detection and of recovery; the trigger; why no earlier
   alert fired, if none did.
 
@@ -129,14 +193,14 @@ version still in use ([api-conventions.md](api-conventions.md)).
   `app_server_errors_total{error_origin="database"}` rising; Sentry issues with
   `error.origin: database`; failing pg spans. The API keeps running (it even starts without a
   database, and says so: `Database unreachable at boot`), so this is not a crash loop.
-- **Impact:** every screen of the app that loads or saves data fails. Signed-in users stay signed
-  in: the app keeps its refresh token, and a renewal that fails with a server error or without a
-  network never signs anyone out; only a 401 on renewal does ([security.md](security.md#sessions)).
+- **Impact:** everything that loads or saves data fails. Signed-in users stay signed in: a renewal
+  that fails with a server error or without a network never signs anyone out; only a 401 on
+  renewal does ([security.md](security.md#sessions)).
 - **First checks:** the driver's message in the readiness warning: `ECONNREFUSED` or a timeout
   (down, failover, network), `too many clients already` (connection limit),
   `password authentication failed` (rotated credentials), an SSL error (TLS settings),
   `the database system is in recovery mode` (restart or failover). The provider's status,
-  maintenance and failover events; storage free space. The VPS target's own database:
+  maintenance and failover events; storage free space. The server's own database:
   `docker compose ... ps db` and `logs db` on the server, and its free disk (`df -h /`).
 - **Signals:** `db_client_connection_count` by state, `db_client_connection_pending_requests`;
   the provider's CPU, connections, storage and replication metrics.
@@ -146,7 +210,7 @@ version still in use ([api-conventions.md](api-conventions.md)).
   and end them (`pg_terminate_backend`). A migration holding a lock: cancel it
   ([10](#10-failed-database-migration)).
 - **Mitigation:** scale the database, free storage, restore the previous credentials or rotate
-  them everywhere at once (on the VPS target's own database, PostgreSQL first:
+  them everywhere at once (on the server's own database, PostgreSQL first:
   [deploy-vps.md](deploy-vps.md#change-a-setting-or-a-secret)). Data lost:
   [disaster-recovery.md](disaster-recovery.md).
 - **Roll back when:** a deployment changed `DATABASE_URL`, `DB_POOL_MAX` or ran a migration just
@@ -178,16 +242,16 @@ version still in use ([api-conventions.md](api-conventions.md)).
   `OOM command not allowed` (memory full), `NOPERM` (a key or command outside the ACL: another
   `REDIS_KEY_PREFIX` than the ACL line's, or a command it does not list; PING still answers, but
   readiness, which writes under the prefix, reports Redis unavailable). The
-  provider's status and memory metrics; on the VPS target, `docker compose ... ps redis` and
-  `logs redis` on the server.
+  provider's status and memory metrics; on the server, `docker compose ... ps redis` and
+  `logs redis`.
 - **Signals:** node-redis command metrics (errors, duration), database latency (cache misses).
 - **Immediate actions:** none needed in the application: it reconnects by itself (backoff up to
   5 seconds). Watch database load and latency while the cache is out.
-- **Mitigation:** restart or fail over Redis (on the VPS target,
+- **Mitigation:** restart or fail over Redis (on the server,
   `docker compose ... up -d --wait redis`); restore the credentials; `NOPERM`: the same prefix and
-  the adapters' commands in the ACL line of `deploy/vps/compose.yaml` (docs/deploy-vps.md), or the
-  previous `REDIS_KEY_PREFIX`; memory full: every key the
-  template writes has a TTL, so check the eviction policy and what else writes to that Redis.
+  the adapters' commands in the ACL line of `deploy/vps/compose.yaml`
+  ([deploy-vps.md](deploy-vps.md)), or the previous `REDIS_KEY_PREFIX`; memory full: every key the
+  API writes has a TTL, so check the eviction policy and what else writes to that Redis.
 - **Roll back when:** a deployment changed `REDIS_URL` or the stores.
 - **Recovered when:** `Redis connection restored after <n>s` or `Redis answering again after <n>s`,
   `Rate limiting uses the shared Redis counters again`, `Cache available again`; readiness `ok` on
@@ -213,7 +277,7 @@ version still in use ([api-conventions.md](api-conventions.md)).
   request (`app.request_id`).
 - **Immediate actions:** errors from the new release: roll back.
 - **Mitigation:** a hotfix through the normal pipeline when a rollback is impossible (a contract
-  the installed apps already use).
+  change a client already depends on).
 - **Roll back when:** the errors started with a deployment and belong to the new release.
 - **Recovered when:** the burn rate is below 1 for 30 minutes.
 - **Validate after:** the Sentry issue has no events in the fixed release; the smoke test.
@@ -225,9 +289,9 @@ version still in use ([api-conventions.md](api-conventions.md)).
 - **Alerts:** `ApiLatencyBudgetFastBurn` (CRITICAL), `ApiLatencyBudgetSlowBurn`,
   `ApiRouteLatencyHigh` (one route), `ApiDatabasePoolSaturated`.
 - **Symptoms:** p95 or p99 of `http.server.request.duration` above the latency SLO, latency burn
-  rate alert, users reporting a slow app; the web server's access log `request_time`.
-- **Impact:** slow screens; past 15 seconds the app gives up on a request (`timeout`) and shows its
-  retry state; retries add load.
+  rate alert, users reporting slowness; the web server's access log `request_time`.
+- **Impact:** slow pages and screens; clients give up on a request past their timeout and show
+  their retry state; retries add load.
 - **First checks:** which routes (`http_route`); the database (`db.client.operation.duration`,
   `Slow query (<n> ms): <statement>` warnings, `db_client_connection_pending_requests` above zero
   means the pool is exhausted); dependencies (`app_dependency_duration_seconds` p95 per
@@ -267,8 +331,7 @@ version still in use ([api-conventions.md](api-conventions.md)).
 
 - **Symptoms:** API instances restarting in a loop; `fatal` lines `uncaughtException: <stack>` or
   `unhandledRejection: <stack>` (the process exits on purpose after logging and reporting them);
-  Sentry events with level fatal and `error.origin: process`. Crashes of the app itself:
-  [17](#17-a-bad-app-release-or-ota-update).
+  Sentry events with level fatal and `error.origin: process`.
 - **Impact:** from lost requests to an outage, depending on how many instances crash.
 - **First checks:** the stack in the `fatal` line; whether the crash follows a specific request
   (the lines just before it, the same route each time: a "poison" request); the boot line and any
@@ -282,6 +345,13 @@ version still in use ([api-conventions.md](api-conventions.md)).
 - **Validate after:** the smoke test; the poison request, if any, now answers a 4xx or 5xx without
   a crash.
 - **Document:** the stack, the trigger, why it was not caught by tests.
+
+<!-- prometeo:end api -->
+<!-- prometeo:begin mobile -->
+
+Crashes of the mobile app itself: [17](#17-a-bad-app-release-or-ota-update).
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin api -->
 
 ### 9. Failed deployment
 
@@ -331,9 +401,8 @@ version still in use ([api-conventions.md](api-conventions.md)).
     applied in any environment);
   - finishing it by hand is the last resort: apply the remaining statements, then
     `migrate resolve --applied <migration>`. It is the only way when the failed migration had
-    already added enum values without `IF NOT EXISTS` (the committed migrations before
-    `TIGHTENING_FROM` in `scripts/check-migrations.mjs` do): PostgreSQL cannot drop them, and
-    running the migration again stops at `enum label ... already exists`;
+    already added enum values without `IF NOT EXISTS`: PostgreSQL cannot drop them, and running
+    the migration again stops at `enum label ... already exists`;
   - `Migrations changed after they were applied to this database`: nothing ran; a migration
     applied here was edited since ([database.md](database.md#migrations)). Put the file back as it
     was applied (`git log -p -- apps/api/prisma/migrations/<name>/migration.sql` shows its
@@ -352,18 +421,34 @@ version still in use ([api-conventions.md](api-conventions.md)).
 
 ### 11. Authentication or security attack
 
-- **Symptoms:** `Refresh token reuse for user <id> (at refresh|logout)` (a stolen refresh token
-  was replayed: that session family is already revoked); bursts of 401 and 429 on
-  `/api/auth/sign-in` (credential stuffing, from one address or many); bursts of 403
-  `Cross-origin request refused` (forged cross-site requests); reports through `SECURITY.md`; a
-  leaked secret; a lost or stolen phone reported by its owner.
+Account takeover, data exposure or a flood: preserve evidence before anything else (below).
+<!-- prometeo:end api -->
+<!-- prometeo:begin web -->
+
+For the web app, a session lives in the browser's httpOnly cookie: ending it on the server (below)
+signs that browser out at its next renewal, without touching the device.
+<!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
+
+For the mobile app, a lost or stolen phone reported by its owner is one of these incidents, ended
+the same way; a leaked EAS, store or Sentry credential of the app is revoked at its provider and
+its repository secret replaced ([releases.md](releases.md#store-and-service-credentials)).
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin api -->
+
+- **Symptoms:** `Refresh token reuse for user <id> (at refresh|sign-in|logout)` (a stolen refresh
+  token was replayed: that session family is already revoked);
+  `Refresh token of a <client> session presented by a <other> client for user <id>` (a token used
+  on the other client's routes: treated as stolen, its family ended); bursts of 401 and 429 on the sign-in routes (credential stuffing,
+  from one address or many); bursts of 403 `Cross-origin request refused` (forged cross-site
+  requests); reports through `SECURITY.md`; a leaked secret.
 - **Impact:** account takeover, data exposure, or availability (floods).
 - **First checks:** one user or many; the `ip` field of the access log (all requests from the
   proxy's address means `TRUST_PROXY` is wrong, and then the rate limit throttles everyone
   together); which secret could be exposed and since when.
 - **Immediate actions:**
-  - stolen session or lost phone: a replayed token revokes its family automatically; to end every
-    session of a user (every device), revoke their rows under the user's row lock, the way the API
+  - stolen session: a replayed token revokes its family automatically; to end every session of a
+    user (on every client), revoke their rows under the user's row lock, the way the API
     changes sessions (a refresh in flight would otherwise commit a new token after a plain
     `UPDATE`, and that token keeps working):
 
@@ -374,17 +459,17 @@ version still in use ([api-conventions.md](api-conventions.md)).
     COMMIT;
     ```
 
-    Their access tokens still work until they expire, within 15 minutes; the app then gets a 401
-    on renewal and signs out;
+    Their access tokens still work until they expire, within 15 minutes; each client then gets a
+    401 on renewal and signs out;
 
   - credential stuffing: block at the edge (WAF, IP reputation); sign-in limits count per account
     and per address, and with several API instances the shared store (`RATE_LIMIT_STORE=redis`)
     makes them hold across instances ([security.md](security.md#rate-limiting));
   - leaked `JWT_ACCESS_SECRET`: rotate it without a previous value
     ([security.md](security.md#secret-rotation)): every access token is refused at once, and the
-    apps renew theirs with their refresh tokens; leaked database or Redis credentials: rotate them;
-  - a leaked EAS, store or Sentry credential: revoke it at the provider and replace the
-    repository secret ([releases.md](releases.md#store-and-service-credentials)).
+    clients renew theirs with their refresh tokens; leaked database or Redis credentials: rotate
+    them; a leaked Sentry or provider credential: revoke it at the provider and replace the
+    repository or server secret.
 - **Mitigation:** fix the weakness; MFA or CAPTCHA if credential stuffing persists
   ([security.md](security.md#known-limits)).
 - **Roll back when:** a deployment introduced the weakness.
@@ -419,7 +504,7 @@ version still in use ([api-conventions.md](api-conventions.md)).
 ### 13. Sentry critical error spike
 
 - **Symptoms:** a Sentry alert of the API's project: a new issue in production, a regression, an
-  issue's frequency jump. The app's project: [17](#17-a-bad-app-release-or-ota-update).
+  issue's frequency jump.
 - **Impact:** read it from the issue: users affected, routes (`http.route`), release.
 - **First checks:** the release where it was first seen; `error.origin`; the `request_id` tag →
   the log line with the stack → the trace. Compare with the 5xx metrics: Sentry samples
@@ -431,6 +516,19 @@ version still in use ([api-conventions.md](api-conventions.md)).
 - **Recovered when:** no new events in the fixed release for 24 hours; the issue resolved.
 - **Validate after:** the regression test that reproduces it passes.
 - **Document:** the issue link, its cause, why tests missed it.
+
+<!-- prometeo:end api -->
+<!-- prometeo:begin web -->
+
+The web app's Sentry project is read the same way: the release in `/app/app-config.json`, the
+page's URL and the source (`route`, `window`, `unhandledrejection`) of each event; a spike that
+started with a deployment of the web image is rolled back with it ([9](#9-failed-deployment)).
+<!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
+
+The mobile app's project: [17](#17-a-bad-app-release-or-ota-update).
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin api -->
 
 ### 14. Data corruption or suspected data loss
 
@@ -459,6 +557,11 @@ version still in use ([api-conventions.md](api-conventions.md)).
 
 ### 15. Installed apps refused as outdated
 
+The minimum supported app version belongs to the mobile app: a project without it refuses no
+client as outdated, and `ApiClientsRefusedAsOutdated` never fires there.
+<!-- prometeo:end api -->
+<!-- prometeo:begin mobile -->
+
 - **Alerts:** `ApiClientsRefusedAsOutdated` (`app_platform` label).
 - **Symptoms:** a large share of the API's requests answered 426
   (`This version of the app is no longer supported: update it to continue`); users of one
@@ -476,8 +579,9 @@ version still in use ([api-conventions.md](api-conventions.md)).
 - **Signals:** `app_client_outdated_total` by `app_platform`; the share of 426 among the API's
   responses; the app's update screen in support reports.
 - **Immediate actions:** a minimum above what the store offers: lower it (or unset it) in the
-  API's configuration and redeploy or restart the API ([deploy-vps.md](deploy-vps.md#change-a-setting-or-a-secret));
-  the apps get through at their next request, nothing to do on the phones.
+  API's configuration and redeploy or restart the API
+  ([deploy-vps.md](deploy-vps.md#change-a-setting-or-a-secret)); the apps get through at their
+  next request, nothing to do on the phones.
 - **Mitigation:** raise a minimum only once that version is at 100 % in its store and has been for
   a few days; staging first, with the stack (`STACK_MOBILE_MIN_VERSION_*`).
 - **Roll back when:** the minimum changed with the deployment or configuration change that
@@ -488,6 +592,9 @@ version still in use ([api-conventions.md](api-conventions.md)).
   an older build gets the update screen only if it is meant to.
 - **Document:** who changed which minimum, the version the store offered, the time users were
   locked out, and how the change is reviewed from now on.
+
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin api -->
 
 ### 16. Email not delivered
 
@@ -503,8 +610,8 @@ version still in use ([api-conventions.md](api-conventions.md)).
 - **Impact:** degraded, not down: nothing is lost, the outbox keeps every message
   ([architecture.md](architecture.md#email)) and retries with backoff, but links arrive late, and
   a message that waits longer than its kind's validity (30 minutes for a password reset) is
-  dropped unsent (`expired`): the person asks again in the app once email works. Sign-in and every
-  other feature work.
+  dropped unsent (`expired`): the person asks again once email works. Sign-in and every other
+  feature work.
 - **First checks:** `pnpm --filter api mail status` (in a deployment:
   `docker compose ... run --rm -T api node dist/infrastructure/mail/mail.cli.js status`): counts
   by status and kind, the age of the oldest waiting message, the latest failures and their
@@ -524,21 +631,27 @@ version still in use ([api-conventions.md](api-conventions.md)).
   (percent-encode the password; [environment.md](environment.md#api-variables)), then redeploy;
   waiting messages go out with their next attempt. A sender refused for domain authentication: fix
   SPF, DKIM and DMARC at the DNS. A provider down for long: switch `MAIL_SMTP_URL` to a second
-  provider. Messages given up on (`failed`): once the cause is fixed, `mail retry --failed` (or
-  `--id <id>`, `--kind <kind>`) queues them again, with their attempts started again; their address is kept for 7 days, after which
-  they cannot be retried.
+  provider. Messages given up on (`failed`): once the cause is fixed, `mail retry --failed` (with
+  `--kind <kind>` for one kind; `mail retry --id <id>` for one message) queues them again, with
+  their attempts started again; their address is kept for 7 days, after which they cannot be
+  retried.
 - **Roll back when:** a deployment changed `MAIL_SMTP_URL`, `MAIL_FROM`, `APP_ORIGIN` or
   `APP_BASE_PATH`.
 - **Recovered when:** `Sent <kind> message <id>` lines again; readiness `checks.mail: "ok"`;
   `app_mail_outbox_oldest_age_seconds` back under a minute; `mail status` shows nothing waiting
   for long.
 - **Validate after:** `pnpm --filter api mail test --to <your address>` delivers; a password reset
-  asked from the app arrives and its link opens the app ([18](#18-app-links-open-the-browser));
-  no new `failed` messages. Delivery is at least once: a worker that died after the server
+  asked from a client arrives and its link (`<APP_ORIGIN>/app/reset-password#token=...`) opens its
+  page; no new `failed` messages. Delivery is at least once: a worker that died after the server
   accepted a message and before recording it sends it again when its lease ends (2 minutes), so a
   few people may get a duplicate (with the same `Message-ID`); nothing to do about it.
 - **Document:** duration, the category, how many messages were delayed, dropped (`expired`) or
   retried by hand, and what would have told you sooner.
+
+<!-- prometeo:end api -->
+<!-- prometeo:begin mobile -->
+
+On a phone with the app, that link opens the app ([18](#18-app-links-open-the-browser)).
 
 ### 17. A bad app release or OTA update
 
@@ -554,7 +667,7 @@ version still in use ([api-conventions.md](api-conventions.md)).
 - **First checks:** what the spike has in common: the release and build (a store release), the
   `update.id` and channel (an OTA update), the platform, the OS version. Which share of users has
   it (the store's rollout percentage, the update's rollout percentage). The issue's breadcrumbs:
-  failed calls carry the API's request ids ([observability.md](observability.md#the-app)), so a
+  failed calls carry the API's request ids ([observability.md](observability.md#the-mobile-app)), so a
   crash that follows an API answer leads to the API's log line.
 - **Immediate actions** ([releases.md](releases.md#rollback)):
   - an OTA update: run the **EAS rollback** workflow, `earlier-update` with the group id of the
@@ -576,19 +689,19 @@ version still in use ([api-conventions.md](api-conventions.md)).
 
 ### 18. App links open the browser
 
-- **Symptoms:** links in emails (`https://<domain>/app/...`) and shared links open the open-in-app
-  page in the browser on phones that have the app; users report that a password reset or an
-  invitation "does nothing"; `pnpm smoke --url <public URL> --require-app-links` fails.
-- **Impact:** degraded, not down: the open-in-app page explains how to open the link, but every
-  emailed flow (password reset, sign-up confirmation, invitation, email change) takes extra steps
-  or is abandoned.
+- **Symptoms:** links in emails (`https://<domain>/app/...`) and shared links open in the browser
+  on phones that have the app; users report that a password reset or an invitation "does
+  nothing"; `pnpm smoke --url <public URL> --require-app-links` fails.
+- **Impact:** degraded, not down: the browser shows what the public web image serves at that
+  address, but every emailed flow (password reset, sign-up confirmation, invitation, email
+  change) takes extra steps on the phone or is abandoned.
 - **First checks:** the link files: `curl -i https://<domain>/.well-known/apple-app-site-association`
   and `.../.well-known/assetlinks.json` must answer 200 JSON with no redirect, claiming `/app/*`
-  for the production app. A 404 means the web image's identity variables are unset (`web.env`,
-  [environment.md](environment.md#web-variables)); a wrong fingerprint is common after turning on
-  Play App Signing (the fingerprint of Google's signing key, not the upload key, is the one that
-  counts). Android: `adb shell pm get-app-links <package>` says whether the domain was verified.
-  Apple caches the file through its CDN: a fix can take a day to reach the phones.
+  for the production app. A 404 means the public web image's identity variables are unset
+  (`web.env`, [environment.md](environment.md#web-variables)); a wrong fingerprint is common after
+  turning on Play App Signing (the fingerprint of Google's signing key, not the upload key, is the
+  one that counts). Android: `adb shell pm get-app-links <package>` says whether the domain was
+  verified. Apple caches the file through its CDN: a fix can take a day to reach the phones.
 - **Immediate actions:** correct the identity in `web.env` and restart the web container
   ([deploy-vps.md](deploy-vps.md#change-a-setting-or-a-secret)); never put a redirect in front of
   `/.well-known/` (the edge forwards it as it came: `deploy/vps/Caddyfile`).
@@ -602,7 +715,15 @@ version still in use ([api-conventions.md](api-conventions.md)).
 - **Document:** what changed (identity, certificate, domain), how long links opened the browser,
   and the check that would have caught it before release.
 
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin api -->
+
 ### 19. Push notifications not delivered
+
+Push notifications belong to the mobile app: a project without it sends none, and
+`ApiPushBacklog` and `ApiPushDeliveryFailed` never fire there.
+<!-- prometeo:end api -->
+<!-- prometeo:begin mobile -->
 
 - **Alerts:** `ApiPushBacklog` (notifications wait more than 15 minutes), `ApiPushDeliveryFailed`
   (`push_kind` label: notifications given up on). Dead tokens (`outcome="unregistered"`: apps
@@ -654,6 +775,49 @@ version still in use ([api-conventions.md](api-conventions.md)).
   before recording it sends it again when its lease ends (a minute).
 - **Document:** duration, the category, how many notifications were delayed, dropped (`expired`) or
   given up on, and what would have told you sooner.
+
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin web -->
+
+### 20. Poor Web Vitals
+
+- **Alerts:** `WebVitalsLcpPoor`, `WebVitalsInpPoor`, `WebVitalsClsPoor` (`page_route` label),
+  from the page loads the web app reports to the API
+  ([observability.md](observability.md#web-vitals)).
+- **Symptoms:** a page's p75 over the last hour above "good" for 30 minutes, from at least 100
+  page loads: LCP above 2.5 s (the main content appears late), INP above 200 ms (clicks and typing
+  respond late), CLS above 0.1 (the layout jumps while it loads); users reporting a slow or jumpy
+  page.
+- **Impact:** a slower, less usable page for a quarter or more of its page loads, and for a page
+  that search engines index, a weaker ranking. Nothing is down: a warning, nobody is paged.
+- **First checks:** on the "Web Vitals" dashboard, which pages (`page_route`: the route pattern,
+  such as `/admin/users`, never a URL), which metric and since when; whether that matches a
+  deployment (Deploy workflow runs; `release` in `/app/app-config.json` says which build is live);
+  the navigation types (a cold `navigate` is slower than a `back-forward-cache` restore). For LCP,
+  read TTFB and FCP of the same page: a high TTFB is the web server, the edge or the network (the
+  page's HTML is a static file of the public web image, so the API plays no part in it); a high
+  FCP with a normal TTFB is the JavaScript or CSS the page needs before it paints (`pnpm build`,
+  then `pnpm perf:check` against `apps/web/performance-budget.json`); a late LCP alone is the
+  page's main content: an API call it waits for (that route's latency on the "API service"
+  dashboard, [6](#6-high-latency)), a large image, a chunk loaded late.
+- **Signals:** `app_web_vitals_duration_seconds` (LCP, INP, FCP, TTFB) and `app_web_vitals_cls` by
+  `page_route`, `web_vital_rating` and `web_vital_navigation_type`; the dashboard's "Good page
+  loads by metric"; the web app's Sentry errors on the same page.
+- **Immediate actions:** none urgent. A severe regression that started with a deployment, on a
+  page everyone uses (sign-in, the main flow): roll back ([9](#9-failed-deployment)).
+- **Mitigation:** INP: long tasks in event handlers (split the work, defer what is not visible,
+  render less on each keystroke); CLS: reserve the size of images and of content that arrives
+  late, never insert content above what is already shown; LCP: make the main content's API call
+  faster or start it earlier, lazy-load what is below it.
+- **Roll back when:** a deployment caused it and the page is critical.
+- **Recovered when:** the page's p75 stays under "good" for an hour of normal traffic and the
+  alert has resolved.
+- **Validate after:** the page's p75 on the dashboard over the next day; the browser's performance
+  panel (or Lighthouse) on the page, to confirm the cause is gone.
+- **Document:** the page, the metric, the cause, the deployment that brought it, and the budget or
+  test that would have caught it.
+
+<!-- prometeo:end web -->
 
 ## After the incident
 

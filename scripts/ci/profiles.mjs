@@ -11,14 +11,15 @@
 //
 // --profile limits the profiles (default: every profile but full, which is
 // this repository itself and is checked by the quality gates); --keep leaves
-// the copies in the system's temporary folder to inspect.
+// the copies to inspect, in the work folder (scripts/lib/work-folder.mjs:
+// ~/.cache/prometeo/profiles by default, on disk).
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { cpSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 
+import { newWorkCopy } from '../lib/work-folder.mjs';
 import { projectFiles } from '../../tooling/prometeo/project.mjs';
 import { PROFILES } from '../../tooling/prometeo/targets.mjs';
 import { ROOT_PATH } from '../lib/workspace.mjs';
@@ -79,7 +80,7 @@ function run(command, cwd) {
  * @returns {{ profile: string, failed?: string, dir: string }}
  */
 function checkProfile(profile, options) {
-  const dir = mkdtempSync(join(tmpdir(), `prometeo-${profile}-`));
+  const dir = newWorkCopy('profiles', `${profile}-`);
   // Every file, the binary ones included: the copy builds and tests the apps,
   // and their images and fonts are part of them.
   for (const file of projectFiles(ROOT_PATH, { binary: true })) {

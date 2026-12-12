@@ -901,6 +901,11 @@ pnpm profiles:check                               # every profile but full (minu
 node scripts/ci/profiles.mjs --profile web,audit --keep   # some profiles; keep the copies to inspect
 ```
 
+Both this check and `pnpm connector:check` install copies of the repository, about a gigabyte
+each: they go to `~/.cache/prometeo/` (`$XDG_CACHE_HOME/prometeo/`, or `PROMETEO_WORK_DIR`), on
+disk, and not to the system's temporary folder, which many Linux systems keep in memory. A copy is
+deleted when its check ends, unless `--keep`.
+
 <!-- prometeo:end template -->
 
 ## Manual testing on devices

@@ -60,7 +60,11 @@ function printProfiles() {
   lines.push('', 'Targets:');
   for (const name of TARGET_NAMES) {
     const target = TARGETS[name];
-    const needs = target.requires.length > 0 ? ` (needs ${target.requires.join(', ')})` : '';
+    const needed = [
+      ...target.requires,
+      ...(target.requiresOneOf ? [target.requiresOneOf.join(' or ')] : []),
+    ];
+    const needs = needed.length > 0 ? ` (needs ${needed.join(', ')})` : '';
     lines.push(`  ${name.padEnd(width)} ${target.description}${needs}`);
   }
   process.stdout.write(`${lines.join('\n')}\n`);

@@ -10,6 +10,7 @@
  * @typedef {{
  *   description: string,
  *   requires: TargetName[],
+ *   requiresOneOf?: TargetName[],
  *   apps: string[],
  *   scripts: string[],
  * }} Target
@@ -54,6 +55,9 @@ export const TARGETS = Object.freeze({
   landing: {
     description: 'the public site (Astro), English and Spanish',
     requires: [],
+    // Its calls to action open the web app or the stores: with neither, it
+    // would have no way in.
+    requiresOneOf: ['web', 'mobile'],
     apps: ['landing'],
     scripts: [],
   },
@@ -440,16 +444,21 @@ export function keptMarkers(kept) {
 }
 
 /**
- * The targets a set needs but leaves out: `web` without `api`, for example.
+ * The targets a set needs but leaves out: `web` without `api`, or `landing`
+ * with neither `web` nor `mobile` (`missing` then names both: "web or mobile").
  * @param {ReadonlySet<TargetName>} kept
- * @returns {{ target: TargetName, missing: TargetName }[]}
+ * @returns {{ target: TargetName, missing: string }[]}
  */
 export function unmetRequirements(kept) {
-  /** @type {{ target: TargetName, missing: TargetName }[]} */
+  /** @type {{ target: TargetName, missing: string }[]} */
   const unmet = [];
   for (const name of kept) {
     for (const required of TARGETS[name].requires) {
       if (!kept.has(required)) unmet.push({ target: name, missing: required });
+    }
+    const oneOf = TARGETS[name].requiresOneOf ?? [];
+    if (oneOf.length > 0 && !oneOf.some((other) => kept.has(other))) {
+      unmet.push({ target: name, missing: oneOf.join(' or ') });
     }
   }
   return unmet;

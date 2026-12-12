@@ -123,9 +123,9 @@ listed in `prometeo.json`; `pnpm prometeo status` prints them.
 <!-- prometeo:end mobile -->
 <!-- prometeo:begin landing -->
 
-- **`landing`**: `apps/landing`, `e2e/landing`, its routes in the public web image. Needs
-  nothing. It offers the clients the project keeps, `web`, `mobile` or both
-  ([how-to.md](how-to.md#the-clients-on-the-landing)).
+- **`landing`**: `apps/landing`, `e2e/landing`, its routes in the public web image. Needs `web`
+  or `mobile` (`requiresOneOf`): it offers the clients the project keeps, one or both
+  ([how-to.md](how-to.md#the-clients-on-the-landing)), and with neither it would have no way in.
 
 <!-- prometeo:end landing -->
 <!-- prometeo:begin audit -->
@@ -296,7 +296,7 @@ import { AuditModule } from './audit/audit.module.js';
 
 | Export             | Holds                                                                                                                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TARGETS`          | each target's description, the targets it needs (`requires`), its apps and its root scripts                                                                                            |
+| `TARGETS`          | each target's description, the targets it needs (`requires`, `requiresOneOf`), its apps and its root scripts                                                                           |
 | `OWNERSHIP`        | paths outside the apps' folders and who owns them: a path goes when every listed target is dropped, or, with `all: true`, when any of them is; a `*` in the last segment matches names |
 | `TEMPLATE_ONLY`    | paths, root scripts and the `template` marker only the template uses, deleted the first time a project drops a target                                                                  |
 | `JSON_EDITS`       | JSON files that list per-app paths, and how to drop a target's entries from each                                                                                                       |

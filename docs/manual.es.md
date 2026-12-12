@@ -163,7 +163,8 @@ fuera, renombra el paquete raíz (`--name`), escribe `prometeo.json`, ejecuta `p
 actualizar el lockfile y `pnpm contract` para regenerar los contratos de las APIs y los tipos de los
 clientes (salvo con `--no-install`) y termina con `The project is consistent.` Haz
 commit del resultado. `--targets api,web` toma una lista explícita en lugar de un perfil; un target
-que necesita otro (`web` y `mobile` necesitan `api`, `mobile` necesita `landing`) se rechaza sin él.
+que necesita otro (`web` y `mobile` necesitan `api`, `mobile` necesita `landing`, `landing` necesita
+`web` o `mobile`) se rechaza sin él.
 Un target eliminado no se puede volver a añadir. Detalles: [monorepo.md](monorepo.md#profiles).
 
 ### Renómbralo (REQUIERE CONFIGURACIÓN)

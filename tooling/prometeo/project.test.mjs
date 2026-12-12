@@ -193,6 +193,8 @@ describe('planInit and applyPlan', () => {
   it('refuses a target set with an unmet requirement or a target already dropped', () => {
     const root = fixture();
     assert.throws(() => planInit(root, ['web', 'landing']), /web needs api/);
+    // A landing with no client to open: no way in.
+    assert.throws(() => planInit(root, ['api', 'landing']), /landing needs web or mobile/);
     applyPlan(root, planInit(root, ['audit']), { profile: 'audit' });
     assert.throws(() => planInit(root, ['audit', 'landing']), /no longer has landing/);
   });
@@ -279,6 +281,11 @@ describe('the registry', () => {
         for (const required of TARGETS[name].requires) {
           assert.ok(targets.includes(required), `profile ${profile}: ${name} needs ${required}`);
         }
+        const oneOf = TARGETS[name].requiresOneOf ?? [];
+        assert.ok(
+          oneOf.length === 0 || oneOf.some((other) => targets.includes(other)),
+          `profile ${profile}: ${name} needs ${oneOf.join(' or ')}`,
+        );
       }
     }
   });

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '../support/fixtures.js';
 import { createAccount } from './support/accounts.js';
-import { tokenLink } from './support/links.js';
+import { tokenLinkIn } from './support/links.js';
 import { deleteMessagesTo, waitForMessage, withoutMailpit } from './support/mailpit.js';
 import { sameSecondFactor, signIn, submitPassword } from './support/session.js';
 
@@ -16,9 +16,9 @@ test.afterEach(async () => {
   for (const email of addresses.splice(0)) await deleteMessagesTo(email);
 });
 
-function linkIn(text: string, link: RegExp): string {
-  const found = link.exec(text)?.[0];
-  expect(found, `the ${link.source} link in the message`).toBeDefined();
+function linkIn(text: string, path: string): string {
+  const found = tokenLinkIn(text, path);
+  expect(found, `the ${path} link in the message`).toBeDefined();
   return found ?? '';
 }
 
@@ -44,10 +44,7 @@ test.describe('with email', () => {
 
     // From the new address: opening the link changes nothing, the button does.
     await page.goto(
-      linkIn(
-        await waitForMessage(target, 'Confirm your new App address'),
-        tokenLink('/confirm-email-change'),
-      ),
+      linkIn(await waitForMessage(target, 'Confirm your new App address'), '/confirm-email-change'),
     );
     await expect(page).toHaveURL(/\/confirm-email-change$/);
     await page.getByRole('button', { name: 'Use this address' }).click();
@@ -59,7 +56,7 @@ test.describe('with email', () => {
 
     // From the previous address: undo, with a new password.
     const notice = await waitForMessage(ada.email, 'Your App address was changed');
-    await page.goto(linkIn(notice, tokenLink('/revert-email-change')));
+    await page.goto(linkIn(notice, '/revert-email-change'));
     await page.getByLabel('New password', { exact: true }).fill(NEW_PASSWORD);
     await page.getByRole('button', { name: 'Undo the change' }).click();
     await expect(page.getByRole('heading', { name: 'Your address is back' })).toBeVisible();

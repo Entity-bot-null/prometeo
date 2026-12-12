@@ -70,7 +70,7 @@ describe.each(LOCALES)('the home page in %s', (locale) => {
     // The mobile app: the hero and the close lead to the store badges, as the
     // header and the footer do from any page.
     expect(count(html, /href="#get-started"/g)).toBe(2);
-    expect(count(html, new RegExp(`href="${home}#get-started"`, 'g'))).toBe(2);
+    expect(html.split(`href="${home}#get-started"`).length - 1).toBe(2);
     expect(html).toContain(t.actions.getApp);
     expect(html).toContain(t.getStarted.mobile.heading);
     // No store listing yet (lib/stores.ts): no badge leads anywhere.

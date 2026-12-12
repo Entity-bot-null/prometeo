@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '../support/fixtures.js';
-import { tokenLink } from './support/links.js';
+import { tokenLinkIn } from './support/links.js';
 import { deleteMessagesTo, waitForMessage, withoutMailpit } from './support/mailpit.js';
 // ADMIN: the development administrator created by the API seed.
 import { ADMIN, setUpSecondFactor, signIn } from './support/session.js';
@@ -38,9 +38,10 @@ test.describe('with email', () => {
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/sign-in$/);
 
-    const link = tokenLink('/accept-invitation').exec(
+    const link = tokenLinkIn(
       await waitForMessage(email, 'You are invited to App'),
-    )?.[0];
+      '/accept-invitation',
+    );
     expect(link, 'the invitation link in the message').toBeDefined();
     await page.goto(link ?? '');
     await expect(page.getByRole('heading', { name: 'Accept your invitation' })).toBeVisible();

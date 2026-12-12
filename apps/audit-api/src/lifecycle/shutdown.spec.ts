@@ -1,4 +1,4 @@
-import { createServer, request, type Server } from 'node:http';
+import { Agent, createServer, request, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Logger } from '@nestjs/common';
 import type { HttpAdapterHost } from '@nestjs/core';
@@ -9,14 +9,9 @@ import { GracefulShutdown, ShutdownState } from './shutdown.js';
 const adapterFor = (server: Server) =>
   ({ httpAdapter: { getHttpServer: () => server } }) as unknown as HttpAdapterHost;
 
-// A connection of its own, closed after the reply (agent: false sends
-// Connection: close). Through the default keep-alive agent the socket would
-// stay open, idle, until the client's own timer drops it four seconds later,
-// and the drain would wait for it: the test would time the client's agent,
-// not the shutdown.
-function get(port: number): Promise<number> {
+function get(port: number, agent?: Agent): Promise<number> {
   return new Promise((resolve, reject) => {
-    request({ port, host: '127.0.0.1', path: '/', agent: false }, (res) => {
+    request({ port, host: '127.0.0.1', path: '/', ...(agent ? { agent } : {}) }, (res) => {
       res.resume();
       res.on('end', () => {
         resolve(res.statusCode ?? 0);
@@ -66,6 +61,34 @@ describe('GracefulShutdown', () => {
     await expect(inFlight).resolves.toBe(200);
     await draining;
     await expect(get(port)).rejects.toThrow(/ECONNREFUSED/);
+  });
+
+  it('closes a keep-alive connection once its reply is sent, not when the client lets go', async () => {
+    let finishRequest!: () => void;
+    server = createServer((_req, res) => {
+      finishRequest = () => res.end('done');
+    });
+    // The client's idle connections would stay open far longer than the test.
+    server.keepAliveTimeout = 60_000;
+    await new Promise<void>((resolve) => server?.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as AddressInfo;
+    const agent = new Agent({ keepAlive: true, keepAliveMsecs: 60_000 });
+
+    const inFlight = get(port, agent);
+    await vi.waitFor(() => {
+      expect(finishRequest).toBeDefined();
+    });
+    const draining = new GracefulShutdown(
+      new ShutdownState(),
+      adapterFor(server),
+    ).onModuleDestroy();
+    finishRequest();
+    await expect(inFlight).resolves.toBe(200);
+    const replied = Date.now();
+    await draining;
+    // A few sweeps at most, not the keep-alive timers.
+    expect(Date.now() - replied).toBeLessThan(1_000);
+    agent.destroy();
   });
 
   it('has nothing to drain when the server is not listening (tests, scripts)', async () => {

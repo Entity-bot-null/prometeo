@@ -232,7 +232,8 @@ On SIGTERM (`app.enableShutdownHooks()`, `src/lifecycle/shutdown.ts`):
 
 1. readiness starts answering 503 and the HTTP server stops accepting connections;
 2. requests in flight finish (at most 10 seconds, then their connections are closed: each request
-   cut leaves an access line marked aborted);
+   cut leaves an access line marked aborted); a connection is closed as soon as it is idle, its
+   reply sent, so a client's keep-alive connection never holds the drain;
 3. the modules close, one after the other: the outbox workers (each stops claiming and waits up to
    10 seconds for what it is sending), database pool, Redis connection, timers;
 4. buffered spans, metrics and error reports are flushed; the process exits.

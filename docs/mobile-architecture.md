@@ -232,9 +232,10 @@ const user = await unwrapWith(api.GET('/api/users/me', { signal }), UserSchema);
 ```
 
 **Which server.** `EXPO_PUBLIC_API_URL` (`apps/mobile/.env`): in development, the API
-(`http://localhost:3010`, `pnpm dev`; an Android device or emulator reaches it after
-`adb reverse tcp:3010 tcp:3010`), with the seed's accounts (`pnpm db:seed`) and its email
-in Mailpit. The API is the only backend: there is no mode without it
+(`http://localhost:3070`, `pnpm dev`; an Android device or emulator reaches it after
+`adb reverse tcp:3070 tcp:3070`), with the seed's accounts (`pnpm db:seed`: `admin@example.com` /
+`admin-password` and `member@example.com` / `member-password`) and its email in Mailpit. The API
+is the only backend: there is no mode without it
 ([adr/0013-real-api-only.md](adr/0013-real-api-only.md)). The e2e build talks to it through the e2e
 proxy (`http://localhost:4010`, [testing.md](testing.md#end-to-end)).
 
@@ -557,8 +558,14 @@ that opens the app on Android (`appLink`: exact, or a prefix for a route with a 
 Links intent filter in `apps/mobile/app.config.ts` is built from them (`APP_LINK_PATHS`), and
 `links.spec.ts` checks that it opens exactly the paths the allowlist accepts. iOS takes its paths
 from the domain's `apple-app-site-association`, which claims `/app/*`. Where the app does not open
-a link (a computer, a phone without the app), the web image answers it with the landing's
-open-in-app page, at the same address ([architecture.md](architecture.md#public-site-and-app-links-appslanding)).
+a link (a computer, a phone without the app), the public web image answers it at the same address,
+without a redirect, with the landing's open-in-app page
+([architecture.md](architecture.md#public-site-and-app-links-appslanding)).
+<!-- prometeo:begin web -->
+
+With the web app in the project, the web app serves every `/app/*` address instead of the
+open-in-app page: a browser gets the web app's page for the same link.
+<!-- prometeo:end web -->
 
 ## Notifications
 

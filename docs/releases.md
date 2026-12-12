@@ -74,7 +74,7 @@ fails the build) and again at startup.
 | Variable                                | Required                          | Value                                                                                                           |
 | --------------------------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `EXPO_PUBLIC_APP_ENV`                   | yes (set by apps/mobile/eas.json) | `development`, `staging` or `production`                                                                        |
-| `EXPO_PUBLIC_API_URL`                   | yes                               | the API's base URL, no trailing slash; HTTPS outside localhost                                                  |
+| `EXPO_PUBLIC_API_URL`                   | yes                               | the API's origin, without `/api` or a trailing slash; HTTPS outside localhost                                   |
 | `EXPO_PUBLIC_SENTRY_DSN`                | no                                | the Sentry project's DSN; unset: error reporting off                                                            |
 | `EXPO_PUBLIC_SENTRY_TRACES_SAMPLE_RATE` | no (default 0)                    | share of sessions traced, 0 to 1                                                                                |
 | `EXPO_PUBLIC_FLAGS`                     | no                                | feature flag overrides, `name=true,other=false`; refused in production                                          |
@@ -104,7 +104,7 @@ Create the EAS environment variables once per environment (REQUIERE CONFIGURACIÃ
 
 ```sh
 eas env:create --environment production --name EXPO_PUBLIC_API_URL \
-  --value https://api.<your-domain> --visibility plaintext
+  --value https://<your-domain> --visibility plaintext
 eas env:create --environment production --name EXPO_PUBLIC_SENTRY_DSN \
   --value https://<key>@<host>/<project> --visibility plaintext
 eas env:create --environment production --name SENTRY_ORG --value <org> --visibility plaintext

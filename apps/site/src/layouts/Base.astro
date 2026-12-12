@@ -1,0 +1,82 @@
+---
+// Every page's document: language, title and description, the links search
+// engines read (canonical, the page in each language), what a shared link
+// shows (Open Graph), the icon, the typefaces and the stylesheet. A page
+// passes `path` (its address in the default language) to be indexed, or
+// nothing to stay out of search results (the not-found pages); while the site
+// still shows the template's sample (lib/site.ts, SAMPLE), none is indexed.
+import onestLatin from '@fontsource-variable/onest/files/onest-latin-wght-normal.woff2?url';
+import unboundedLatin from '@fontsource-variable/unbounded/files/unbounded-latin-wght-normal.woff2?url';
+import { alternates, localePath, messages, type Locale } from '../i18n';
+import { withBase } from '../lib/paths';
+import { OWNER, SAMPLE, SHARE_IMAGE } from '../lib/site';
+import '../styles/global.css';
+
+interface Props {
+  locale: Locale;
+  title: string;
+  description?: string;
+  path?: string;
+}
+
+const { locale, title, path } = Astro.props;
+const t = messages(locale);
+const description = Astro.props.description ?? t.description;
+// Set in astro.config.mjs; every build has one.
+const site = Astro.site ?? new URL(Astro.url.origin);
+const canonical = path === undefined ? undefined : new URL(localePath(locale, path), site).href;
+const shareImage = new URL(withBase(SHARE_IMAGE.path), site).href;
+// The pages ship HTML, CSS, the two typefaces and pictures of this origin:
+// no script at all. The same policy as the site's image sends as a header
+// (apps/site/nginx/security-headers.conf), here for static hosts that cannot
+// send headers (GitHub Pages). Left out of the dev server only, whose own
+// scripts and styles keep the page live while it is edited.
+const contentSecurityPolicy =
+  import.meta.env.MODE === 'development'
+    ? undefined
+    : "default-src 'self'; script-src 'none'; style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'";
+---
+
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {contentSecurityPolicy !== undefined && (
+      <meta http-equiv="Content-Security-Policy" content={contentSecurityPolicy} />
+    )}
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {canonical !== undefined && <link rel="canonical" href={canonical} />}
+    {canonical !== undefined &&
+      alternates(path ?? '/', site).map(({ hreflang, href }) => (
+        <link rel="alternate" hreflang={hreflang} href={href} />
+      ))}
+    {(canonical === undefined || SAMPLE) && <meta name="robots" content="noindex" />}
+    {canonical !== undefined && <meta property="og:url" content={canonical} />}
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={OWNER.name} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={shareImage} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content={String(SHARE_IMAGE.width)} />
+    <meta property="og:image:height" content={String(SHARE_IMAGE.height)} />
+    <meta property="og:image:alt" content={t.shareImageAlt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#18191b" />
+    <link rel="icon" href={withBase('/favicon.svg')} type="image/svg+xml" />
+    <link rel="preload" href={unboundedLatin} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={onestLatin} as="font" type="font/woff2" crossorigin />
+  </head>
+  <body class="bg-ground font-sans text-body text-ink antialiased">
+    <a
+      href="#content"
+      class="sr-only z-20 bg-accent px-4 py-3 font-medium text-accent-ink focus:not-sr-only focus:fixed focus:top-4 focus:left-4"
+    >
+      {t.skipToContent}
+    </a>
+    <slot />
+  </body>
+</html>

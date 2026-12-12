@@ -69,7 +69,13 @@ Option 3, as in the web template:
   | OTLP / Grafana / Prometheus | 4318/3001/9090 | 4328/3011/9100 |
   | Mock API (`pnpm mock:api`)  | none           | 4010           |
 
+  _2026-12-12:_ Prometeo moved every port again, so that it runs beside the three templates it
+  replaced ([monorepo.md](../monorepo.md#local-ports)).
+  <!-- prometeo:begin mobile -->
+
   The mock API was removed by [0013](0013-real-api-only.md); 4010 is now the e2e proxy's port.
+
+  <!-- prometeo:end mobile -->
 
 - **CI as in the web template:** runners pinned to `ubuntu-24.04` (a moved `ubuntu-latest` changes
   every job at once); the tool images in `scripts/tool-images/Dockerfile`, outside `.github/`, where

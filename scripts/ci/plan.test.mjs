@@ -9,7 +9,7 @@ import { after, describe, test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { APPS, IMAGES, plan, workspaceGraph } from './plan.mjs';
 
-const ALL = ['api', 'audit-api', 'audit-panel', 'landing', 'mobile', 'web'];
+const ALL = ['api', 'audit-api', 'audit-panel', 'landing', 'mobile', 'site', 'web'];
 
 /** A repository with the workspace packages of Prometeo's full profile. */
 const root = mkdtempSync(join(tmpdir(), 'plan-'));
@@ -23,6 +23,7 @@ pkg('apps/api', { name: 'api' });
 pkg('apps/web', { name: 'web', dependencies: { '@prometeo/audit-web': 'workspace:*' } });
 pkg('apps/mobile', { name: 'mobile', dependencies: { '@prometeo/audit-expo': 'workspace:^' } });
 pkg('apps/landing', { name: 'landing' });
+pkg('apps/site', { name: 'site' });
 pkg('apps/audit-api', {
   name: 'audit-api',
   dependencies: { '@prometeo/audit-contract': 'workspace:*' },
@@ -170,6 +171,37 @@ describe('only the apps the repository holds', () => {
       result.images.map(({ image }) => image),
       ['api', 'api-migrate', 'web'],
     );
+    assert.deepEqual(result.publicSuites, []);
+  });
+});
+
+describe('the portfolio site', () => {
+  test('runs alone when its own files change, with its image', () => {
+    for (const file of [
+      'apps/site/src/pages/index.astro',
+      'e2e/site/site.e2e.ts',
+      'scripts/site-image.test.mjs',
+    ]) {
+      const result = forChange([file]);
+      assert.deepEqual(running(result), ['site'], file);
+      assert.deepEqual(
+        result.images.map(({ image }) => image),
+        ['site'],
+        file,
+      );
+      assert.deepEqual(result.publicSuites, [], file);
+    }
+  });
+
+  test('stays out of a change to the product or Audit Hub', () => {
+    for (const file of ['apps/landing/src/pages/index.astro', 'apps/audit-panel/src/main.tsx']) {
+      assert.equal(forChange([file]).affected.site, false, file);
+    }
+  });
+
+  test('is the whole plan of a project that holds only the site', () => {
+    const result = plan({ present: ['site'], graph, changed: null });
+    assert.deepEqual(running(result), ['site']);
     assert.deepEqual(result.publicSuites, []);
   });
 });

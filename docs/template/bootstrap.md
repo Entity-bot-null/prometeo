@@ -1,56 +1,129 @@
-# Starting a new project from this template
+# Creating a project from Prometeo
 
-The complete walkthrough, with every command and what it should print, is the step-by-step guide
-([step-by-step.md](../step-by-step.md); Spanish: [step-by-step.es.md](../step-by-step.es.md)). This
-page is its checklist, and the list of the template's placeholders in each part. Delete
-`docs/template/` once the project no longer needs it (nothing else depends on it).
+This guide is for the template's own copy: choosing a profile, shaping a copy of Prometeo to it,
+and checking the result. `pnpm prometeo init` deletes this folder, `docs/template/`, with
+everything else only the template uses ([monorepo.md](../monorepo.md#the-pnpm-prometeo-cli)). What
+comes after, in a shaped project, is in the README's
+[Start a new project](../../README.md#start-a-new-project) and the step-by-step guide
+([step-by-step.md](../step-by-step.md); en español: [step-by-step.es.md](../step-by-step.es.md)).
 
-## Checklist
+- [1. Choose a profile](#1-choose-a-profile)
+- [2. Make your copy](#2-make-your-copy)
+- [3. Preview](#3-preview)
+- [4. Shape it](#4-shape-it)
+- [5. Check it](#5-check-it)
+- [6. Commit, then set it up](#6-commit-then-set-it-up)
+- [Later: drop another target](#later-drop-another-target)
 
-- [ ] Information, decisions and accounts: the worksheet filled in, the store accounts requested
-      ([phase 0](../step-by-step.md#phase-0-information-decisions-and-accounts))
-- [ ] Tools installed: Node.js 24, pnpm, Docker, Android Studio (and Xcode on a Mac), Maestro
-      ([phase 1](../step-by-step.md#phase-1-your-computer))
-- [ ] Repository created from the template, the identity changed (below)
-      ([phase 2](../step-by-step.md#phase-2-create-the-project))
-- [ ] The app running on an emulator, against the local API (`pnpm dev`)
-      ([phase 3](../step-by-step.md#phase-3-run-it-on-an-emulator))
-- [ ] Every gate green locally: `pnpm verify`, `pnpm test:integration`, `pnpm test:e2e`,
-      `pnpm sast`, `pnpm lint:workflows`, `pnpm iac:check`, `pnpm observability:check`, the stack and
-      `pnpm smoke` ([phase 4](../step-by-step.md#phase-4-prove-every-gate-passes))
-- [ ] Pushed, repository settings, rulesets, environments
-      ([phase 5](../step-by-step.md#phase-5-put-it-on-github))
-- [ ] The product made yours: backend, brand, features
-      ([phase 6](../step-by-step.md#phase-6-make-it-yours))
-- [ ] The servers of staging and production
-      ([phase 7](../step-by-step.md#phase-7-the-server-the-api-and-the-public-site))
-- [ ] EAS, builds on devices, the store records, the first store release
-      ([phases 8 to 11](../step-by-step.md#phase-8-eas-and-services))
-- [ ] [production-readiness.md](../production-readiness.md) signed off before real users
-      ([phase 14](../step-by-step.md#phase-14-before-real-users))
+## 1. Choose a profile
 
-## The placeholders
+A profile is a set of targets; the project keeps those and nothing else. `pnpm prometeo profiles`
+prints them, with what each target needs.
 
-`git grep -n "REQUIERE CONFIGURACIÓN"` lists every place the template leaves to the project. The
-identity, by part:
+| Profile          | Keeps                            | Choose it for                                                          |
+| ---------------- | -------------------------------- | ---------------------------------------------------------------------- |
+| `web`            | api, web, landing                | a product used in the browser: the API, the web app, the public site   |
+| `app`            | api, mobile, landing             | a product for Android and iOS: the API, the Expo app, the public site  |
+| `platform`       | api, web, mobile, landing        | a product with both clients on one API                                 |
+| `web-audit`      | api, web, landing, audit         | `web`, with its own Audit Hub watching it                              |
+| `app-audit`      | api, mobile, landing, audit      | `app`, with its own Audit Hub watching it                              |
+| `platform-audit` | api, web, mobile, landing, audit | `platform`, with its own Audit Hub watching it                         |
+| `audit`          | audit                            | an Audit Hub instance on its own, for applications that live elsewhere |
 
-| Part        | Placeholder                                                              | Where                                                                                                                                                                                    |
-| ----------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The project | `project-template-app`, the README's title and first paragraph           | the root `package.json` (`name`), `README.md`                                                                                                                                            |
-| The app     | `Template App`, `template-app`, `com.example.templateapp`, `templateapp` | the `APP` block of `apps/mobile/app.config.ts` (name, slug, identifier, scheme)                                                                                                          |
-| The app     | `easProjectId`, `owner`                                                  | the same block, from `eas init` ([phase 8.1](../step-by-step.md#81-the-eas-project))                                                                                                     |
-| The app     | `linkDomain`, empty                                                      | the same block: the production server's domain                                                                                                                                           |
-| The app     | `<identifier>.e2e`, `<scheme>-e2e`                                       | `APP_ID` and `SCHEME` of `apps/mobile/.maestro/flows/*.yaml` and `apps/mobile/.maestro/stack/**/*.yaml`                                                                                  |
-| The app     | the store pages of the update screen                                     | `EXPO_PUBLIC_STORE_URL_IOS`, `EXPO_PUBLIC_STORE_URL_ANDROID` in each EAS environment                                                                                                     |
-| The API     | `MAIL_FROM`, `APP_ORIGIN`, the secrets                                   | `apps/api/.env` locally; `deploy/vps/api.env` on each server                                                                                                                             |
-| The app     | push credentials (optional)                                              | the `GOOGLE_SERVICES_JSON` file variable in each EAS environment, the FCM V1 key and the APNs key on EAS ([phase 8.4](../step-by-step.md#84-push-and-error-reporting-services-optional)) |
-| The API     | `PUSH_ENABLED`, `EXPO_ACCESS_TOKEN` (optional)                           | `deploy/vps/api.env` on each server ([manual.md](../manual.md#59-push-notifications))                                                                                                    |
-| The landing | `Template App`, `privacy@example.com`                                    | `SITE_NAME` and `PRIVACY_EMAIL` in `apps/landing/src/lib/site.ts`                                                                                                                        |
-| The landing | the store listings                                                       | `apps/landing/src/lib/stores.ts`                                                                                                                                                         |
-| The landing | the privacy policy's legal text, the product's texts                     | `apps/landing/src/i18n/en.ts` and `es.ts`                                                                                                                                                |
-| The server  | `app.example.com`, the passwords                                         | `deploy/vps/*.env` on each server (from the `.example` files, never committed)                                                                                                           |
-| The server  | the app's identity for its links                                         | `deploy/vps/web.env`: `APPLE_TEAM_ID`, `IOS_BUNDLE_ID`, `ANDROID_PACKAGE`, `ANDROID_SHA256_CERT_FINGERPRINTS`                                                                            |
-| The server  | `project_name`, `domain`, `alert_emails`                                 | `infra/terraform/digitalocean/<environment>.tfvars` (Terraform only)                                                                                                                     |
-| Security    | `security@example.com`, the response times                               | `SECURITY.md`                                                                                                                                                                            |
-| GitHub      | the owners of sensitive paths                                            | `.github/CODEOWNERS` (uncomment)                                                                                                                                                         |
-| Operations  | the contacts, the RPO and RTO, the escalation                            | [incident-response.md](../incident-response.md#roles-and-contacts), [disaster-recovery.md](../disaster-recovery.md#rpo-and-rto), [alerting.md](../alerting.md)                           |
+`full` keeps every target: it is the template itself, not a project.
+
+Questions that decide it:
+
+- **Who uses the product, and where?** In a browser: `web`. Only on phones, from the stores: `app`.
+  Both, with one account system: `platform`. The mobile app always brings the public site with
+  it: the stores require a public privacy policy and a page to request account deletion.
+- **Do you need an audit trail of security events and access, kept apart from the product?** Add
+  Audit Hub (`-audit`) when the product should report to a Hub of its own; choose `audit` alone
+  when the Hub serves several applications, or applications that are not Prometeo projects.
+- **Unsure between a client or both?** Take both: dropping a target later is one command
+  ([below](#later-drop-another-target)), adding one back is not possible.
+
+`--targets` takes any set whose requirements hold instead of a profile (`web` without `api` is
+refused); a set that matches no profile is recorded as `custom`.
+
+## 2. Make your copy
+
+Create your repository from the template (**Use this template** on GitHub, or a clone with a new
+remote), then, in your copy:
+
+```sh
+corepack enable          # pnpm at the version of package.json
+pnpm install             # dependencies and Git hooks
+pnpm prometeo status     # profile full, every target kept
+```
+
+Your copy must be a Git repository with a clean working tree: `init` refuses to run on
+uncommitted changes, so Git can undo what it does.
+
+## 3. Preview
+
+Nothing changes in either command:
+
+```sh
+pnpm prometeo init --profile web --dry-run   # what it would delete, strip and rename
+pnpm prometeo check --profile web            # what a copy shaped to web would still refer to
+```
+
+`check --profile` shapes a throwaway copy and lists every finding there. On a released template it
+lists none; a finding is a bug of the template: report it.
+
+## 4. Shape it
+
+```sh
+pnpm prometeo init --profile web --name my-product
+```
+
+It prints the plan and asks before applying it (`--yes` skips the question). Then, in order, it:
+
+1. deletes the dropped targets' apps and every path the registry gives them;
+2. strips their marked blocks, and the `template` ones, from every shared file;
+3. removes the root scripts that run them, and their entries of the JSON files that list apps;
+4. deletes what only the template uses: this guide, the workflow that checks every profile
+   (`profiles.yml`) and its script (`pnpm profiles:check`);
+5. records the profile and the targets in `prometeo.json`, and renames the root package (`--name`);
+6. runs `pnpm install`, which updates the lockfile, and `pnpm prometeo check`.
+
+It ends with "The project is consistent" or with the list of findings, one per file and line.
+
+## 5. Check it
+
+The product API's contract still describes the routes of the clients you dropped: regenerate it,
+then run the gates.
+
+```sh
+pnpm contract            # openapi/*.json and each client's types, for the apps kept
+pnpm prometeo status     # the profile, the targets kept and dropped, consistent
+pnpm verify              # format, lint, types, tests with coverage, build, budgets, security
+pnpm docs:check          # every link of the docs reaches a file and a heading that exist
+```
+
+With Docker running, the rest of what CI runs: `pnpm services:up`, then `pnpm test:integration`;
+`pnpm build`, then `pnpm test:e2e` ([testing.md](../testing.md)).
+
+## 6. Commit, then set it up
+
+```sh
+git add -A
+git commit -m "chore: shape the project to the web profile"
+```
+
+Then make it yours: the placeholders marked **REQUIERE CONFIGURACIÓN** (`git grep -n "REQUIERE
+CONFIGURACIÓN"` lists them), the accounts, the servers, in the order of the step-by-step guide.
+
+## Later: drop another target
+
+A shaped project can drop one more target, never add one back:
+
+```sh
+pnpm prometeo remove landing --dry-run
+pnpm prometeo remove landing
+```
+
+`remove` refuses to drop a target another kept one needs (the mobile app needs the landing and the
+API). To get a dropped target back, start again from the template, or bring its folders over by
+hand.

@@ -48,6 +48,9 @@ jobs:
       audit-api: ${{ steps.plan.outputs.audit-api }}
       audit-panel: ${{ steps.plan.outputs.audit-panel }}
       audit: ${{ steps.plan.outputs.audit }}
+      # prometeo:begin site
+      site: ${{ steps.plan.outputs.site }}
+      # prometeo:end site
       images: ${{ steps.plan.outputs.images }}
       public-suites: ${{ steps.plan.outputs.public-suites }}
     steps:
@@ -358,6 +361,38 @@ jobs:
             test-results/
           retention-days: 14
   # prometeo:end landing
+
+  # prometeo:begin site
+  # ---- The portfolio site (apps/site) -----------------------------------------
+
+  # Its suite on its built pages (e2e/site), on its preview server.
+  e2e-site:
+    name: End-to-end tests (portfolio site)
+    needs: plan
+    if: needs.plan.outputs.site == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      E2E_SUITES: site
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/playwright
+      - run: pnpm --filter site build
+      - run: pnpm test:e2e
+      - name: Upload the Playwright report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-site
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+  # prometeo:end site
 
   # prometeo:begin web
   # ---- The web app (apps/web) -------------------------------------------------

@@ -1,0 +1,566 @@
+@import 'tailwindcss';
+
+/*
+ * The site's design tokens: rebrand it here. Colours are roles (ground, ink,
+ * accent, the light field...), type is two faces in five sizes plus the
+ * monument (the owner's name, the projects' titles). Utilities read them as
+ * bg-ground, text-ink, text-display, font-display and so on.
+ *
+ * The two typefaces are served by the site itself (Latin and Latin Extended
+ * cuts of the variable fonts, from @fontsource-variable): nothing is fetched
+ * from another origin, which the Content-Security-Policy would refuse.
+ */
+@font-face {
+  font-family: 'Unbounded Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 900;
+  src: url('@fontsource-variable/unbounded/files/unbounded-latin-wght-normal.woff2')
+    format('woff2-variations');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Unbounded Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 900;
+  src: url('@fontsource-variable/unbounded/files/unbounded-latin-ext-wght-normal.woff2')
+    format('woff2-variations');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Onest Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/onest/files/onest-latin-wght-normal.woff2')
+    format('woff2-variations');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Onest Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/onest/files/onest-latin-ext-wght-normal.woff2')
+    format('woff2-variations');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+
+:root {
+  color-scheme: dark;
+  /* The page: graphite, with a lighter step for bands inside a section. */
+  --ground: #18191b;
+  --surface: #232528;
+  --ink: #eff0f1;
+  --muted: #a5a7ac;
+  /* The one action colour (buttons, the bar across the top, the second line
+     of the name): 4.6:1 against the graphite and its own ink. */
+  --accent: #f2400f;
+  --accent-strong: #ff5a2b;
+  --accent-ink: #18191b;
+  /* The light field: the first screen, the services and the close. */
+  --field: #eff0f1;
+  --field-surface: #dfe1e4;
+  --field-ink: #18191b;
+  --field-muted: #4f5257;
+  /* How far the halves of a project drift apart on the home page. */
+  --tear: 3svh;
+  --margin: clamp(1rem, 0.4rem + 2.2vw, 2rem);
+  --gutter: clamp(1rem, 0.5rem + 1.6vw, 2rem);
+  --section: clamp(6rem, 3rem + 9vw, 12rem);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (width >= 48rem) {
+  :root {
+    --tear: 9svh;
+  }
+}
+
+@theme inline {
+  --color-ground: var(--ground);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-ink: var(--accent-ink);
+  --color-field: var(--field);
+  --color-field-surface: var(--field-surface);
+  --color-field-ink: var(--field-ink);
+  --color-field-muted: var(--field-muted);
+}
+
+@theme {
+  --font-display: 'Unbounded Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans:
+    'Onest Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  /* Five sizes do the work: small, body, lead, head and display; the
+     monument (.monument-*) is the one size above them. */
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.45;
+  --text-body: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+  --text-body--line-height: 1.55;
+  --text-lead: clamp(1.25rem, 1.05rem + 0.6vw, 1.625rem);
+  --text-lead--line-height: 1.35;
+  --text-head: clamp(1.75rem, 1.4rem + 1.1vw, 2.5rem);
+  --text-head--line-height: 1.05;
+  --text-head--letter-spacing: -0.02em;
+  --text-display: clamp(2.75rem, 1.2rem + 5vw, 5.5rem);
+  --text-display--line-height: 0.95;
+  --text-display--letter-spacing: -0.03em;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+
+  ::selection {
+    background-color: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  :focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  /* The one button: flat, square, one fill. */
+  .button {
+    display: inline-flex;
+    min-height: 3.25rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding-inline: 1.5rem;
+    background-color: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 500;
+    transition:
+      transform 140ms var(--ease-out),
+      background-color 180ms ease;
+  }
+
+  .button:active {
+    transform: scale(0.97);
+  }
+
+  /* Text links: underlined when hovered or current, never told apart by
+     colour alone. */
+  .link {
+    text-decoration-line: underline;
+    text-decoration-color: transparent;
+    text-decoration-thickness: 0.08em;
+    text-underline-offset: 0.22em;
+    transition: text-decoration-color 180ms ease;
+  }
+
+  .link[aria-current] {
+    text-decoration-color: currentColor;
+  }
+
+  /* The owner's name and the projects' titles: the wide face, in capitals,
+     the lines almost touching. Each step's size is set in vw so its longest
+     line fills the width (src/lib/name.ts chooses the step). */
+  .monument {
+    font-family: var(--font-display);
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: -0.03em;
+    line-height: 0.84;
+    font-kerning: normal;
+  }
+
+  .monument-xl {
+    font-size: min(19vw, 17rem);
+  }
+
+  .monument-l {
+    font-size: min(14.5vw, 15rem);
+  }
+
+  .monument-m {
+    font-size: min(11.5vw, 12rem);
+  }
+
+  .monument-s {
+    font-size: min(8.5vw, 9rem);
+  }
+
+  /* One line of the name or a title, behind its own mask: its letters rise
+     from below the baseline on arrival (.reveal-line). */
+  .line-mask {
+    display: block;
+    overflow: clip;
+    padding-block: 0.04em;
+  }
+
+  .line-mask > span {
+    display: block;
+  }
+
+  /* The work stage: a project's picture split at the middle into two panes,
+     its title below cut at the same seam. The panes reach past the picture's
+     edges by the distance they drift, so no gap opens. Held on the screen
+     while it tears only where it can move (the motion below). */
+  .stage-track {
+    view-timeline-name: --project;
+  }
+
+  .stage {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .stage-picture {
+    position: relative;
+    aspect-ratio: 16 / 10;
+    overflow: clip;
+  }
+
+  .stage-pane {
+    position: absolute;
+    inset-block: calc(var(--tear) * -1);
+    width: 50%;
+    overflow: clip;
+  }
+
+  .stage-pane > img {
+    width: 200%;
+    max-width: none;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .stage-pane-right > img {
+    margin-left: -100%;
+  }
+
+  /* The title on the seam: twice, each copy cut to its own half, centred so
+     the seam always crosses it. Its halves part sideways (.part-left,
+     .part-right), so they never cross the picture above. */
+  .seam {
+    display: grid;
+    padding-block: 0.06em;
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  .seam > span {
+    --tear: 0.18em;
+  }
+
+  .seam-left {
+    clip-path: inset(0 50% 0 0);
+  }
+
+  .seam-right {
+    clip-path: inset(0 0 0 50%);
+  }
+
+  /* The name across the bottom of every page (Footer.astro). */
+  .footer-name {
+    display: block;
+    width: 100%;
+    height: auto;
+    fill: currentColor;
+  }
+
+  .footer-name text {
+    font-family: var(--font-display);
+    font-size: 100px;
+    font-weight: 800;
+  }
+
+  /* The services: closed bars that open in place. */
+  .bar > summary {
+    display: flex;
+    min-height: 3.5rem;
+    cursor: pointer;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-inline: 1.125rem;
+    list-style: none;
+  }
+
+  .bar > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .bar > summary::after {
+    content: '+';
+    font-size: 1.5rem;
+    line-height: 1;
+    transition: rotate 200ms var(--ease-out);
+  }
+
+  .bar[open] > summary::after {
+    rotate: 45deg;
+  }
+
+  /* The text of a project (its Markdown): a readable measure. */
+  .prose {
+    max-width: 68ch;
+  }
+
+  .prose > * + * {
+    margin-top: 1.25rem;
+  }
+
+  .prose h2 {
+    margin-top: 3rem;
+    font-size: var(--text-lead);
+    line-height: var(--text-lead--line-height);
+    font-weight: 600;
+  }
+
+  .prose a {
+    text-decoration-line: underline;
+    text-underline-offset: 0.22em;
+  }
+
+  .prose ul,
+  .prose ol {
+    padding-left: 1.5rem;
+  }
+
+  .prose ul {
+    list-style: disc;
+  }
+
+  .prose ol {
+    list-style: decimal;
+  }
+
+  .prose blockquote {
+    padding-left: 1.25rem;
+    border-left: 4px solid var(--accent);
+    font-size: var(--text-lead);
+    line-height: var(--text-lead--line-height);
+  }
+
+  .prose img {
+    width: 100%;
+    height: auto;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .button:hover {
+      background-color: var(--accent-strong);
+    }
+
+    .link:hover,
+    .prose a:hover {
+      text-decoration-color: currentColor;
+    }
+
+    .bar > summary:hover {
+      background-color: var(--field-ink);
+      color: var(--field);
+    }
+
+    /* A project of the index under the pointer: its picture leans in. */
+    .work-row:hover .work-picture {
+      transform: scale(1.03);
+    }
+  }
+
+  .work-picture {
+    transition: transform 600ms var(--ease-out);
+  }
+}
+
+/*
+ * Motion: the name rising on arrival, entrances on scroll, the work stage
+ * tearing at its seam. Transform and opacity only, CSS only (no script for
+ * the Content-Security-Policy to allow), and only when the visitor has not
+ * asked for less motion; where scroll timelines are missing, everything is
+ * simply in place.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .reveal-line {
+    animation: rise-line 900ms var(--ease-expo) both;
+    animation-delay: calc(120ms + var(--i, 0) * 110ms);
+  }
+
+  .reveal-load {
+    animation: rise 600ms var(--ease-out) both;
+    animation-delay: var(--d, 420ms);
+  }
+
+  /* Scroll-linked, so written in longhands: the minifier would otherwise fold
+     them into one animation shorthand with the timeline inside, which
+     browsers do not accept yet, and drop the animation. */
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation-name: arrive;
+      animation-duration: auto;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: view();
+      animation-range: entry 0% entry calc(70% + var(--i, 0) * 8%);
+    }
+
+    /* From a tablet up, each project holds the screen while it tears. */
+    @media (width >= 48rem) {
+      .stage-track {
+        height: 170svh;
+      }
+
+      .stage {
+        position: sticky;
+        top: 0;
+        height: 100svh;
+      }
+
+      .stage-picture {
+        min-height: 0;
+        flex: 1;
+        aspect-ratio: auto;
+      }
+    }
+
+    .tear-left,
+    .tear-right {
+      animation-duration: auto;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: --project;
+      animation-range: cover 0% cover 100%;
+    }
+
+    .tear-left {
+      animation-name: tear-up;
+    }
+
+    .tear-right {
+      animation-name: tear-down;
+    }
+
+    .seam > .tear-left {
+      animation-name: part-left;
+    }
+
+    .seam > .tear-right {
+      animation-name: part-right;
+    }
+  }
+}
+
+@keyframes rise-line {
+  from {
+    transform: translateY(105%);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+}
+
+/* Scroll entrances move only: what is below the fold is never invisible, for
+   a reader who jumps to it, a print or a full-page capture. */
+@keyframes arrive {
+  from {
+    transform: translateY(2rem);
+  }
+}
+
+/* The halves of a project travel against each other, line up while it is in
+   the middle of the screen and part again as it leaves. */
+@keyframes tear-up {
+  0%,
+  15% {
+    transform: translateY(var(--tear));
+  }
+
+  42%,
+  58% {
+    transform: none;
+  }
+
+  85%,
+  100% {
+    transform: translateY(calc(var(--tear) * -1));
+  }
+}
+
+@keyframes tear-down {
+  0%,
+  15% {
+    transform: translateY(calc(var(--tear) * -1));
+  }
+
+  42%,
+  58% {
+    transform: none;
+  }
+
+  85%,
+  100% {
+    transform: translateY(var(--tear));
+  }
+}
+
+/* The title's halves part sideways at the seam and close in the middle. */
+@keyframes part-left {
+  0%,
+  15% {
+    transform: translateX(calc(var(--tear) * -1));
+  }
+
+  42%,
+  58% {
+    transform: none;
+  }
+
+  85%,
+  100% {
+    transform: translateX(calc(var(--tear) * -1));
+  }
+}
+
+@keyframes part-right {
+  0%,
+  15% {
+    transform: translateX(var(--tear));
+  }
+
+  42%,
+  58% {
+    transform: none;
+  }
+
+  85%,
+  100% {
+    transform: translateX(var(--tear));
+  }
+}

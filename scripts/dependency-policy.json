@@ -141,6 +141,14 @@
       "elkjs": {
         "license": "EPL-2.0",
         "reason": "Graph layout used by Prisma Studio inside the prisma CLI (the API and its migration image). Used unmodified; EPL-2.0 obligations apply only to modifications of elkjs itself."
+      },
+      "@fontsource-variable/onest": {
+        "license": "OFL-1.1",
+        "reason": "A variable typeface the portfolio site serves from its own origin (SIL Open Font License 1.1). The OFL allows using, embedding and redistributing the font with any software, commercial included; it forbids selling the font on its own and naming a modified version after the original, neither of which the site does. The license text ships in the package and the font files keep their embedded notices."
+      },
+      "@fontsource-variable/unbounded": {
+        "license": "OFL-1.1",
+        "reason": "A variable typeface the portfolio site serves from its own origin (SIL Open Font License 1.1). The OFL allows using, embedding and redistributing the font with any software, commercial included; it forbids selling the font on its own and naming a modified version after the original, neither of which the site does. The license text ships in the package and the font files keep their embedded notices."
       }
     }
   },

@@ -1,0 +1,42 @@
+---
+// The first screen of the home page: the owner's name as a monument across
+// the light field, one line in each ink, the sentence that says what they do
+// and the way to the work. The page's one h1. The top bar sits over it
+// (Home.astro).
+import { localePath, messages, type Locale } from '../i18n';
+import { monumentClass, monumentLines } from '../lib/name';
+import { OWNER } from '../lib/site';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = messages(locale);
+const lines = monumentLines(OWNER.name, OWNER.lines);
+const size = monumentClass(lines);
+// One ink per line, and each line a step later (literal classes: Tailwind
+// generates only the ones it reads in the source).
+const lineClasses = ['text-field-ink [--i:0]', 'text-accent [--i:1]'];
+---
+
+<section class="flex min-h-svh flex-col justify-between gap-16 border-t-8 border-accent bg-field px-(--margin) pt-[calc(4rem+10svh)] pb-8 text-field-ink md:pb-10">
+  <h1 class:list={['monument ml-[-0.04em]', size]} aria-label={OWNER.name}>
+    {lines.map((line, index) => (
+      <span class="line-mask" aria-hidden="true">
+        <span class={`reveal-line ${lineClasses[index] ?? ''}`}>{line}</span>
+      </span>
+    ))}
+  </h1>
+  <div class="grid gap-6 md:grid-cols-12 md:items-end">
+    <p class="reveal-load max-w-[30ch] text-lead [--d:520ms] md:col-span-5 md:col-start-6">
+      {t.hero.sentence}
+    </p>
+    <a
+      href={`${localePath(locale)}#work`}
+      class="button reveal-load w-full [--d:600ms] md:col-span-2 md:col-start-11 md:w-auto md:justify-self-end"
+    >
+      {t.hero.action}
+    </a>
+  </div>
+</section>

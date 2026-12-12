@@ -1,0 +1,20 @@
+{
+  "$comment": "Gzip size budgets for the built site, checked by `pnpm perf:check` after `pnpm build` (scripts/check-bundle-size.mjs). The site ships HTML, CSS, its two typefaces and its pictures: its JavaScript budget is 0 kB, so a script added to a page fails the check until someone raises the budget on purpose, in review (Astro writes no processed script into a page, assetsInlineLimit: 0, so one becomes a file counted here, as one copied from public/ is; the same check reads every built page for anything inline or from another origin, which the Content-Security-Policy refuses). CSS and fonts: the measured build rounded up (the fonts are the Latin and Latin Extended cuts of the two variable faces, src/styles/global.css). Each project sets its own (docs/testing.md#performance-budget).",
+  "budgets": [
+    {
+      "name": "JavaScript (none: the pages are HTML and CSS)",
+      "pattern": "\\.m?js$",
+      "maxGzipKb": 0
+    },
+    {
+      "name": "CSS",
+      "pattern": "\\.css$",
+      "maxGzipKb": 8
+    },
+    {
+      "name": "Fonts",
+      "pattern": "\\.woff2$",
+      "maxGzipKb": 240
+    }
+  ]
+}

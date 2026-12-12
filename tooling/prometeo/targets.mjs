@@ -6,7 +6,7 @@
 // only when every one of them is dropped.
 
 /**
- * @typedef {'api' | 'web' | 'mobile' | 'landing' | 'audit'} TargetName
+ * @typedef {'api' | 'web' | 'mobile' | 'landing' | 'audit' | 'site'} TargetName
  * @typedef {{
  *   description: string,
  *   requires: TargetName[],
@@ -62,6 +62,14 @@ export const TARGETS = Object.freeze({
     requires: [],
     apps: ['audit-api', 'audit-panel'],
     scripts: ['connector', 'connector:check', 'dev:demo', 'dev:totp'],
+  },
+  site: {
+    // A person's or a studio's portfolio: its own project, unrelated to the
+    // product and to Audit Hub (docs/site.md).
+    description: 'a static portfolio site (Astro), English and Spanish, no client JavaScript',
+    requires: [],
+    apps: ['site'],
+    scripts: [],
   },
 });
 
@@ -217,20 +225,61 @@ export const OWNERSHIP = Object.freeze([
   // The connectors of the product's clients (docs/audit/connection-guide.md).
   { targets: ['audit'], paths: ['packages/audit-web'], keep: forClient('web') },
   { targets: ['audit'], paths: ['packages/audit-expo'], keep: forClient('mobile') },
+  // The portfolio site: its publication on GitHub Pages, its suite, its doc.
+  {
+    targets: ['site'],
+    paths: [
+      '.github/workflows/deploy-site.yml',
+      'e2e/site',
+      'e2e/support/site.ts',
+      'docs/site.md',
+      'scripts/site-image.test.mjs',
+    ],
+  },
+  // The decision records of one target alone (docs/adr/README.md): the
+  // product API's, and the mobile app's, recorded before the monorepo. The
+  // repository's records stay in every project.
+  {
+    targets: ['api'],
+    paths: [
+      'docs/adr/0005-transactional-email-outbox.md',
+      'docs/adr/0006-security-version-in-access-tokens.md',
+      'docs/adr/0007-mobile-sessions-with-refresh-tokens-in-the-body.md',
+      'docs/adr/0012-account-deletion.md',
+      'docs/adr/0014-one-api-for-browser-and-mobile-sessions.md',
+    ],
+  },
+  {
+    targets: ['mobile'],
+    paths: [
+      'docs/adr/0001-stack.md',
+      'docs/adr/0008-public-site-and-app-links.md',
+      'docs/adr/0010-minimum-supported-app-version.md',
+      'docs/adr/0011-push-notifications-outbox.md',
+      'docs/adr/0013-real-api-only.md',
+    ],
+  },
+  // Docs of one target (technical docs): the web app's architecture.
+  { targets: ['web'], paths: ['docs/web-architecture.md'] },
 ]);
 
 /**
  * What only the template itself uses: the check that every profile works
- * (.github/workflows/profiles.yml). A project that drops any target has
- * chosen its profile, and loses it.
+ * (.github/workflows/profiles.yml), the guide to creating a project from it
+ * (docs/template/), and the blocks of shared files marked `template`, which
+ * say what only the template's own copy needs to (how to choose a profile,
+ * the check of every profile). A project that drops any target has chosen
+ * its profile, and loses them.
  */
 export const TEMPLATE_ONLY = Object.freeze({
   paths: Object.freeze([
     '.github/workflows/profiles.yml',
     'scripts/ci/profiles.mjs',
     'scripts/ci/profiles.test.mjs',
+    'docs/template',
   ]),
   scripts: Object.freeze(['profiles:check']),
+  marker: 'template',
 });
 
 /**
@@ -273,22 +322,29 @@ export const JSON_EDITS = Object.freeze([
 
 /**
  * Files that name every target by design, never searched for references to
- * a dropped one (their markers are still checked): the CLI itself, and the CI
+ * a dropped one (their markers are still checked): the CLI itself; the CI
  * planner, which maps every app the template knows to its jobs and plans only
- * those a project holds (scripts/ci/plan.mjs), with its tests.
+ * those a project holds (scripts/ci/plan.mjs), with its tests; and the
+ * numbered decision records, history that names what existed when each
+ * decision was taken and is never rewritten (docs/adr/, docs/audit/adr/). An
+ * entry matches every path that starts with it.
  * @type {readonly string[]}
  */
 export const REFERENCE_EXEMPT = Object.freeze([
   'tooling/prometeo/',
   'scripts/ci/plan.mjs',
   'scripts/ci/plan.test.mjs',
+  'docs/adr/0',
+  'docs/audit/adr/0',
 ]);
 
 /**
  * The profiles. Only the product's clients combine, always with the product
  * API and the public site: the web app, the mobile app or both. Audit Hub
  * runs alone, or embedded in a product (the `-audit` profiles), where its
- * connectors can audit the product's apps (`pnpm connector add`).
+ * connectors can audit the product's apps (`pnpm connector add`). The
+ * portfolio site stands alone: it is a project of its own, and only the
+ * template itself holds it next to the others.
  * @type {Readonly<Record<string, readonly TargetName[]>>}
  */
 export const PROFILES = Object.freeze({
@@ -299,6 +355,7 @@ export const PROFILES = Object.freeze({
   'app-audit': ['api', 'mobile', 'landing', 'audit'],
   'platform-audit': ['api', 'web', 'mobile', 'landing', 'audit'],
   audit: ['audit'],
+  site: ['site'],
   full: TARGET_NAMES,
 });
 
@@ -311,6 +368,7 @@ export const PROFILE_DESCRIPTIONS = Object.freeze({
   'app-audit': 'a mobile product with its own Audit Hub',
   'platform-audit': 'a multiplatform product with its own Audit Hub',
   audit: 'an Audit Hub instance',
+  site: 'a static portfolio site, on its own',
   full: 'every target: the template itself',
 });
 
@@ -344,6 +402,19 @@ export function droppedPaths(kept) {
   }
   if (TARGET_NAMES.some((name) => !kept.has(name))) paths.push(...TEMPLATE_ONLY.paths);
   return paths;
+}
+
+/**
+ * The names whose marked blocks a project keeps: its targets, and
+ * `template` while it keeps every target (the template itself).
+ * @param {ReadonlySet<TargetName>} kept
+ * @returns {Set<string>}
+ */
+export function keptMarkers(kept) {
+  /** @type {Set<string>} */
+  const names = new Set(kept);
+  if (TARGET_NAMES.every((name) => kept.has(name))) names.add(TEMPLATE_ONLY.marker);
+  return names;
 }
 
 /**

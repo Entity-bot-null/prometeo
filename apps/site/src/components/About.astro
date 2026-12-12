@@ -1,0 +1,49 @@
+---
+// Who the site's owner is: three facts in a narrow column beside one wide
+// paragraph, then the record (experience, education) in two lists from the
+// same line.
+import { messages, type Locale } from '../i18n';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = messages(locale).about;
+---
+
+<section
+  id="about"
+  aria-labelledby="about-heading"
+  class="grid scroll-mt-8 gap-x-(--gutter) gap-y-16 bg-ground px-(--margin) py-(--section) md:grid-cols-12"
+>
+  <div class="flex flex-col gap-10 md:col-span-4">
+    <h2 id="about-heading" class="reveal text-head font-medium">
+      {t.heading}
+    </h2>
+    <dl class="grid grid-cols-2 gap-6 md:grid-cols-1">
+      {t.facts.map(({ label, value }) => (
+        <div class="reveal [--i:1]">
+          <dt class="text-small text-muted">{label}</dt>
+          <dd class="text-lead">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  </div>
+  <p class="reveal max-w-[54ch] text-lead [--i:1] md:col-span-8 md:col-start-5">{t.paragraph}</p>
+  <div class="grid gap-12 sm:grid-cols-2 md:col-span-8 md:col-start-5 md:gap-(--gutter)">
+    {t.records.map(({ heading, lines }, index) => (
+      <div class:list={['reveal', index === 0 ? '[--i:1]' : '[--i:2]']}>
+        <h3 class="mb-4 text-lead font-medium">{heading}</h3>
+        <ul class="flex flex-col gap-1.5" role="list">
+          {lines.map(({ name, when }) => (
+            <li class="flex items-baseline justify-between gap-4 bg-surface px-4 py-3">
+              <span>{name}</span>
+              <span class="shrink-0 text-muted tabular-nums">{when}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ))}
+  </div>
+</section>

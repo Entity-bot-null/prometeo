@@ -1,278 +1,544 @@
-# Paso a paso: de cero a las tiendas
+# Paso a paso: de cero a producción
 
 English version: [step-by-step.md](step-by-step.md). Las dos versiones tienen los mismos pasos; un
 cambio en una se hace también en la otra, en el mismo pull request.
 
-Este es el **instructivo**: qué hacer, en orden, desde la información y las cuentas que necesitas
-antes de empezar hasta una app publicada en Google Play y en la App Store, y después el ciclo
-diario. Cada paso dice qué hacer, el comando exacto, qué deberías ver si ha funcionado y qué hacer
-si no. El [manual](manual.es.md) explica cómo funcionan las cosas; esta página te dice qué hacer a
-continuación.
+Este es el **instructivo**: qué hacer, en orden, desde las decisiones y las cuentas que necesitas
+antes de empezar hasta este proyecto funcionando en producción, y después el ciclo diario. Cada
+paso dice qué hacer, el comando exacto, qué deberías ver si ha funcionado y qué hacer si no. El
+[manual](manual.es.md) explica cómo funcionan las cosas; esta página te dice qué hacer a
+continuación. Sigue el perfil de este proyecto (`pnpm prometeo status` lo muestra). Al final:
+
+- cada cambio llega a producción por el mismo camino: un pull request, CI, revisión, una release,
+  staging y después producción;
+  <!-- prometeo:begin api -->
+- la API y el sitio público del producto funcionan en su propio servidor, uno para staging y otro
+  para producción;
+  <!-- prometeo:end api -->
+  <!-- prometeo:begin mobile -->
+- la app móvil está en Google Play y en la App Store, y se actualiza over the air;
+  <!-- prometeo:end mobile -->
+  <!-- prometeo:begin audit -->
+- Audit Hub funciona en su propio servidor, uno para staging y otro para producción, con una
+  aplicación conectada;
+  <!-- prometeo:end audit -->
+- alguien lo vigila todo y recibe las alertas.
 
 Cómo usarla:
 
 - Sigue las fases en orden y haz cada **Comprobación**: cada una demuestra que los pasos anteriores
-  funcionaron.
+  funcionaron, así que un problema aparece donde empieza.
 - Los comandos se ejecutan en una terminal, en la raíz del proyecto. En Windows usa **Git Bash**.
 - Lo que va entre `<ángulos>` es un valor que sustituyes; apunta los tuyos en la
-  [hoja de trabajo](#la-hoja-de-trabajo).
-- Algunas cuentas tardan días en aprobarse (Apple, Google): empieza primero por la fase 0 y después
-  trabaja en las fases 1–7 mientras esperas.
+  [hoja de trabajo](#la-hoja-de-trabajo). `OWNER/REPO` es tu repositorio de GitHub.
+- **REQUIERE CONFIGURACIÓN** marca lo que solo tu proyecto puede decidir;
+  `git grep -n "REQUIERE CONFIGURACIÓN"` muestra lo que sigue pendiente.
+  <!-- prometeo:begin mobile -->
+- Algunas cuentas tardan días en aprobarse (Apple, Google): solicítalas primero y trabaja en las
+  demás fases mientras esperas.
+  <!-- prometeo:end mobile -->
 
 ## La línea de tiempo
 
-| Fase                                                                                        | Con qué terminas                                                                                                 | Tiempo                          |
-| ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| [0. Información, decisiones y cuentas](#fase-0-información-decisiones-y-cuentas)            | la hoja de trabajo rellena; las cuentas de las tiendas solicitadas                                               | 2 h, más **días** de aprobación |
-| [1. Tu equipo](#fase-1-tu-equipo)                                                           | Node, pnpm, Android Studio (y Xcode en un Mac), Maestro, EAS CLI                                                 | 1–2 h                           |
-| [2. Crea el proyecto](#fase-2-crea-el-proyecto)                                             | tu copia con la identidad de tu app                                                                              | 20 min                          |
-| [3. Ejecútala en un emulador](#fase-3-ejecútala-en-un-emulador)                             | la app funcionando contra la API en tu máquina                                                                   | 30–45 min                       |
-| [4. Comprueba que pasan todos los gates](#fase-4-comprueba-que-pasan-todos-los-gates)       | las mismas comprobaciones que CI, en verde en local                                                              | 30–60 min                       |
-| [5. Súbela a GitHub](#fase-5-súbela-a-github)                                               | el repositorio protegido, CI en verde en un pull request                                                         | 1 h                             |
-| [6. Hazla tuya](#fase-6-hazla-tuya)                                                         | tu backend, tu marca y tus funcionalidades                                                                       | de días a semanas               |
-| [7. El servidor: la API y el sitio público](#fase-7-el-servidor-la-api-y-el-sitio-público)  | servidores de staging y producción con la API y la landing, desplegados por el workflow; el primer administrador | 2–3 h por entorno               |
-| [8. EAS y servicios](#fase-8-eas-y-servicios)                                               | el proyecto de EAS, su configuración y las credenciales de firma                                                 | 1–2 h                           |
-| [9. Primeros builds en dispositivos reales](#fase-9-primeros-builds-en-dispositivos-reales) | builds de desarrollo y de preview instalados en teléfonos                                                        | 1–2 h                           |
-| [10. Las fichas en las tiendas](#fase-10-las-fichas-en-las-tiendas)                         | la app en Play Console y en App Store Connect, lista para recibir builds                                         | medio día                       |
-| [11. La primera publicación en las tiendas](#fase-11-la-primera-publicación-en-las-tiendas) | la versión 1 en pruebas internas, después pública                                                                | 1–2 días, más la revisión       |
-| [12. Actualizaciones OTA](#fase-12-actualizaciones-ota)                                     | un arreglo de JavaScript publicado sin pasar por las tiendas; un rollback ensayado                               | 1 h                             |
-| [13. Monitorización](#fase-13-monitorización)                                               | crashes y errores reportados, alguien pendiente de ellos                                                         | 1 h                             |
-| [14. Antes de los usuarios reales](#fase-14-antes-de-los-usuarios-reales)                   | la checklist final aprobada                                                                                      | medio día                       |
-| [15. El ciclo diario](#fase-15-el-ciclo-diario)                                             | cómo llega cada cambio a los usuarios                                                                            | cada día                        |
-| [16. El calendario de mantenimiento](#fase-16-el-calendario-de-mantenimiento)               | qué hacer cada semana, cada release y cada trimestre                                                             | recurrente                      |
+- [Decisiones y cuentas](#decisiones-y-cuentas): la hoja de trabajo rellena, las cuentas
+  solicitadas. 1–2 h, más la aprobación de las cuentas.
+- [Tu equipo](#tu-equipo): todas las herramientas instaladas y comprobadas. De 30 min a 2 h.
+- [Crea el proyecto](#crea-el-proyecto): tu repositorio, con la forma de su perfil y con tus
+  nombres. 20 min.
+- [Ejecútalo en local](#ejecútalo-en-local): todas las apps funcionando en tu máquina, con la
+  sesión iniciada. 30–60 min.
+- [Comprueba que pasan todas las puertas](#comprueba-que-pasan-todas-las-puertas): las mismas
+  comprobaciones que CI, en verde en local. 30–60 min.
+- [Súbelo a GitHub](#súbelo-a-github): el repositorio protegido, CI en verde en un pull request.
+  1 h.
+- [Haz tuya cada app](#haz-tuya-cada-app): tus funcionalidades, tu marca y tus textos. De días a
+  semanas.
+- [Los servidores](#los-servidores): los servidores de staging y de producción listos. 2–3 h por
+  servidor y entorno.
+- [El primer despliegue](#el-primer-despliegue): staging en marcha, el primer administrador, un
+  rollback ensayado. 1–2 h.
+- [La primera release](#la-primera-release): una versión con su tag y funcionando en producción.
+  1 h.
+  <!-- prometeo:begin mobile -->
+- [La app móvil: EAS y servicios](#la-app-móvil-eas-y-servicios): el proyecto de EAS, su
+  configuración y las credenciales de firma. 1–2 h.
+- [Las primeras builds en dispositivos reales](#las-primeras-builds-en-dispositivos-reales): builds
+  de desarrollo y de preview en teléfonos. 1–2 h.
+- [Las fichas de las tiendas](#las-fichas-de-las-tiendas): la app en Play Console y en App Store
+  Connect. Medio día.
+- [La primera publicación en las tiendas](#la-primera-publicación-en-las-tiendas): la versión 1 en
+  pruebas internas y después pública. 1–2 días, más la revisión.
+- [Actualizaciones over-the-air](#actualizaciones-over-the-air): un arreglo de JavaScript publicado
+  sin pasar por las tiendas; un rollback ensayado. 1 h.
+  <!-- prometeo:end mobile -->
+  <!-- prometeo:begin audit -->
+- [Conecta una aplicación a Audit Hub](#conecta-una-aplicación-a-audit-hub): un proyecto que envía
+  eventos, su heartbeat visible. 1–2 h.
+  <!-- prometeo:end audit -->
+- [Monitorización y alertas](#monitorización-y-alertas): los errores reportados, la disponibilidad
+  vigilada, alguien que recibe las alertas. 1–2 h.
+- [Antes de los usuarios reales](#antes-de-los-usuarios-reales): la checklist final firmada. Medio
+  día.
+- [El ciclo diario](#el-ciclo-diario) y [el calendario de mantenimiento](#el-calendario-de-mantenimiento):
+  cómo llega cada cambio a producción y qué se repite.
 
 ---
 
-## Fase 0. Información, decisiones y cuentas
+## Decisiones y cuentas
 
-### 0.1 Decide
+Todavía no hay nada que instalar. La mayoría de los retrasos vienen de una cuenta o de una decisión
+que nadie tenía cuando hacía falta: reúne esto primero.
 
-- [ ] **El nombre de la app** en las tiendas (hasta 30 caracteres) y en la pantalla de inicio
-      (corto).
-- [ ] **El identificador**: un dominio que sea tuyo, en notación DNS inversa (reverse DNS) y en
-      minúsculas, por ejemplo `com.acme.portal`. Es el paquete de Android y el bundle id de iOS, y
-      **no se puede cambiar después de la primera publicación en las tiendas**.
-- [ ] **El esquema de URL** (URL scheme) para los deep links, por ejemplo `acmeportal`
-      (`acmeportal://settings`).
-- [ ] **El backend**: la API incluida (`apps/api`), que amplías con tus funcionalidades, o la tuya;
-      y dónde va a funcionar, con sus URL HTTPS de staging y de producción. Mientras no funcione en
-      ningún sitio, la app funciona contra la API en tu máquina.
-- [ ] **Enlaces desde la web** (opcional): un dominio para universal links/App Links (que
-      `app.acme.com/app/settings` abra la app).
-- [ ] **Qué datos recoge la app** (para los formularios de privacidad de las tiendas) y si usa
-      analítica y notificaciones push.
-- [ ] **Quién** aprueba los builds y las actualizaciones de producción, quién revisa el código,
-      quién recibe los reportes de seguridad y las alertas.
-- [ ] **Contacto de soporte**, **URL de la política de privacidad** (las dos tiendas exigen una) y
-      las respuestas de la **clasificación por edad**.
+### Decide
 
-### 0.2 Solicita las cuentas (empieza hoy: algunas tardan días)
+- [ ] **Los nombres**: el del proyecto (el que ve la gente) y el del repositorio (en minúsculas,
+      con guiones: `acme-portal`).
+- [ ] **El perfil** ([monorepo.md](monorepo.md#profiles)): qué apps conserva el proyecto. Un
+      producto es `web`, `app` o `platform` (la app web, la app móvil o las dos, siempre con la API
+      y la landing); `web-audit`, `app-audit` y `platform-audit` le añaden su propio Audit Hub,
+      cuyos conectores auditan las apps del producto; `audit` es un Audit Hub solo, para
+      aplicaciones que están en otro sitio.
+- [ ] **Los dominios**, uno por servidor y entorno, con acceso a su configuración de DNS. Esta guía
+      usa los ejemplos de [Los servidores](#los-servidores); usa los tuyos.
+- [ ] **Dónde funciona.** El destino ya preparado es un servidor Linux por entorno con Docker, con
+      PostgreSQL y su copia de seguridad nocturna (o un PostgreSQL gestionado) y Redis
+      ([deploy-vps.md](deploy-vps.md#1-what-you-need)). Con una plataforma de contenedores, las
+      fases hasta los servidores son las mismas, y los servidores se sustituyen por los tuyos
+      ([ci-cd.md](ci-cd.md#deployment)).
+- [ ] **Quién** aprueba los despliegues en producción (alguien distinto del autor), quién revisa el
+      código (CODEOWNERS), quién recibe los reportes de seguridad y las alertas.
+- [ ] **Un proveedor de correo** (SMTP), con SPF, DKIM y DMARC en el dominio de envío: lo necesitan
+      las invitaciones, la recuperación de contraseña y los avisos.
+      <!-- prometeo:begin api -->
+- [ ] **Cómo consigue la gente una cuenta** en el producto: registro abierto (`SIGN_UP_ENABLED`) o
+      solo invitaciones de un administrador; los roles además de `member` y `admin`; el idioma y el
+      diseño.
+      <!-- prometeo:end api -->
+      <!-- prometeo:begin mobile -->
+- [ ] **El identificador de la app**: un dominio que sea tuyo en DNS inverso, en minúsculas
+      (`com.acme.portal`). Es el paquete de Android y el bundle id de iOS, y **no se puede cambiar
+      después de la primera publicación en las tiendas**. Su **esquema de URL** (`acmeportal`, para
+      `acmeportal://settings`).
+- [ ] **Qué datos recoge la app** (para los formularios de privacidad de las tiendas), si usa
+      analítica y notificaciones push; el **contacto de soporte**, la **URL de la política de
+      privacidad** y las respuestas de la **clasificación por edad**.
+      <!-- prometeo:end mobile -->
+      <!-- prometeo:begin audit -->
+- [ ] **Las personas de Audit Hub**: al menos dos administradores (nadie restablece su propio
+      segundo factor, y una acción de respuesta necesita la aprobación de un segundo
+      administrador), los auditores y los observadores y las aplicaciones que ve cada uno. Cada
+      persona configura una app de autenticación (TOTP).
+- [ ] **Las aplicaciones que se conectan**, una por backend y entorno
+      ([audit/connection-guide.md](audit/connection-guide.md#which-applications-to-register)), y
+      la primera: una aplicación de prueba o un entorno de staging.
+- [ ] **La retención**, los canales de alerta (Slack o Teams), la geolocalización de IP, dónde se
+      guardan fuera de Audit Hub los digests de los checkpoints de integridad, y el papel legal
+      ([audit/privacy/README.md](audit/privacy/README.md)).
+      <!-- prometeo:end audit -->
 
-| Cuenta                                        | Precio (comprueba los precios actuales)                                         | Plazo                                                                          | Notas                                                                                                                                                                                                                                                                   |
-| --------------------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Apple Developer Program**                   | unos USD 99 al año                                                              | como particular: alrededor de un día; **como organización: de días a semanas** | una organización necesita un **número D-U-N-S** de la entidad jurídica (gratuito, puede tardar días)                                                                                                                                                                    |
-| **Google Play Console**                       | unos USD 25, una sola vez                                                       | verificación de identidad: días                                                | las cuentas **personales** creadas después de noviembre de 2023 tienen que hacer una **prueba cerrada con al menos 12 testers durante 14 días** antes de publicar en producción (comprueba la regla vigente en Play Console); las cuentas de organización están exentas |
-| **Expo** (expo.dev)                           | plan gratuito para empezar; planes de pago para más builds o builds más rápidos | minutos                                                                        | crea una **organización** si un equipo va a compartir el proyecto                                                                                                                                                                                                       |
-| **GitHub**                                    | un repositorio privado necesita **Team** (organización) o **Pro**               | minutos                                                                        | en los repositorios privados, los entornos con revisores, los rulesets y la protección de ramas dependen del plan                                                                                                                                                       |
-| **Firebase** (para push en Android, opcional) | gratuito                                                                        | minutos                                                                        | un proyecto para emitir las credenciales de FCM                                                                                                                                                                                                                         |
-| **Sentry** (opcional)                         | plan gratuito para empezar                                                      | minutos                                                                        | informes de crashes y errores                                                                                                                                                                                                                                           |
-| Un **Mac** (opcional)                         | —                                                                               | —                                                                              | los builds de iOS se ejecutan en EAS; un Mac añade el simulador de iOS y los builds de iOS en local                                                                                                                                                                     |
-| Un **gestor de contraseñas**                  | —                                                                               | —                                                                              | una bóveda compartida para los secretos de esta guía                                                                                                                                                                                                                    |
+### Solicita las cuentas
+
+Empieza hoy: algunas tardan días.
+
+- **GitHub**, una organización mejor que una cuenta personal. Un repositorio **privado** necesita
+  **Team** (organización) o **Pro** (personal): de ello dependen los entornos con revisores
+  obligatorios, los rulesets y la protección de ramas.
+- **Un proveedor de nube o de VPS**: un servidor por API y entorno (2 vCPU, 4 GB de RAM, Ubuntu
+  24.04, una IPv4 pública); un PostgreSQL gestionado (16 o posterior, con copias de seguridad
+  automáticas y recuperación a un momento dado) si elegiste uno; almacenamiento para una copia de
+  las copias de seguridad fuera del servidor.
+- **El DNS del dominio**: registros `A` hacia los servidores.
+- **Un proveedor de correo** (Amazon SES, Postmark, Resend, Brevo…).
+- **Sentry** (opcional, plan gratuito para empezar): los reportes de errores.
+- **Un monitor de disponibilidad** (opcional, recomendado): una alerta cuando un sitio se cae.
+- **Un gestor de contraseñas**: una bóveda compartida para los secretos de esta guía.
+  <!-- prometeo:begin mobile -->
+- **Apple Developer Program**, unos USD 99 al año: como particular tarda alrededor de un día, como
+  **organización, de días a semanas**, y necesita un **número D-U-N-S**.
+- **Google Play Console**, unos USD 25 una sola vez: la verificación de identidad tarda días. Las
+  cuentas personales creadas después de noviembre de 2023 tienen que hacer una **prueba cerrada
+  con al menos 12 testers durante 14 días** antes de publicar (comprueba la regla vigente en Play
+  Console).
+- **Expo** (expo.dev): plan gratuito para empezar; una **organización** si un equipo comparte el
+  proyecto.
+- **Firebase** (gratuito): un proyecto para las credenciales de push de Android. Un **Mac**
+  (opcional): el simulador de iOS y las builds de iOS en local; EAS compila para iOS sin él.
+  <!-- prometeo:end mobile -->
+  <!-- prometeo:begin audit -->
+- **Slack o Microsoft Teams** (opcional): un webhook entrante o un workflow de Teams para las
+  alertas de Audit Hub. **Una app de autenticación** para cada persona que inicia sesión en Audit
+  Hub.
+  <!-- prometeo:end audit -->
 
 ### La hoja de trabajo
 
-| Dato                                                         | Valor                 | Fase |
-| ------------------------------------------------------------ | --------------------- | ---- |
-| Nombre de la app (tienda / pantalla de inicio)               |                       | 0    |
-| Identificador                                                | `com.<empresa>.<app>` | 0    |
-| Esquema de URL                                               |                       | 0    |
-| `OWNER/REPO` de GitHub                                       |                       | 0    |
-| Cuenta u organización de Expo                                |                       | 0    |
-| Apple Team ID                                                |                       | 0    |
-| URL de la API de staging / producción                        |                       | 6    |
-| Dominio de los enlaces (opcional)                            |                       | 6    |
-| Id del proyecto de EAS                                       |                       | 7    |
-| Token de acceso de Expo (`EXPO_TOKEN`)                       | gestor de contraseñas | 7    |
-| DSN, org, proyecto y auth token de Sentry                    | gestor de contraseñas | 7    |
-| Clave de la cuenta de servicio de Google (JSON)              | gestor de contraseñas | 9    |
-| Clave de API de App Store Connect (Key ID, Issuer ID, `.p8`) | gestor de contraseñas | 9    |
-| Id de la app en App Store Connect (numérico)                 |                       | 9    |
-| Cuenta de prueba para los revisores (email/contraseña)       | gestor de contraseñas | 9    |
-| URL de la política de privacidad, URL de soporte             |                       | 9    |
+Cópiala en tus notas y rellénala sobre la marcha; los secretos van solo en el gestor de
+contraseñas.
 
-**Comprobación:** las líneas de la fase 0 de la hoja de trabajo están rellenas, y las cuentas de
-Apple y de Google están, como mínimo, solicitadas.
+- El `OWNER/REPO` de GitHub, el perfil, las personas que aprueban y revisan.
+- Por servidor y entorno: el dominio, la IP del servidor, el host de la base de datos si es
+  gestionada, la clave SSH de despliegue (gestor de contraseñas).
+- El `MAIL_SMTP_URL` y el `MAIL_FROM` del proveedor de correo (gestor de contraseñas).
+- Los DSN de Sentry, uno por app (gestor de contraseñas para los tokens de autenticación).
+- `RELEASE_PLEASE_TOKEN` (opcional, gestor de contraseñas) y su fecha de caducidad.
+- El correo del primer administrador.
+  <!-- prometeo:begin mobile -->
+- El nombre de la app (tienda y pantalla de inicio), el identificador, el esquema de URL; la cuenta
+  u organización de Expo; el Apple Team ID; el id del proyecto de EAS; `EXPO_TOKEN` (gestor de
+  contraseñas).
+- La clave de la cuenta de servicio de Google (JSON) y la clave de la API de App Store Connect (Key
+  ID, Issuer ID, `.p8`), todo en el gestor de contraseñas; el id de la app en App Store Connect; la
+  cuenta de prueba para los revisores; las URL de la política de privacidad y de soporte.
+  <!-- prometeo:end mobile -->
+  <!-- prometeo:begin audit -->
+- Los administradores, auditores y observadores de Audit Hub con sus aplicaciones; las aplicaciones
+  que se conectan (nombre, slug, entorno); las variables `AUDIT_HUB_*` de cada una (gestor de
+  contraseñas, se muestran una sola vez); el webhook de Slack o de Teams; adónde van los digests de
+  los checkpoints.
+  <!-- prometeo:end audit -->
+
+**Comprobación:** las decisiones de arriba tienen respuesta, y cada cuenta existe o al menos está
+solicitada.
 
 ---
 
-## Fase 1. Tu equipo
+## Tu equipo
 
-### 1.1 Lo básico
+### Las herramientas básicas
 
-| Herramienta        | Instalación                                                                                     | Comprobar                                     | Resultado esperado                                                 |
-| ------------------ | ----------------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------ |
-| Git                | Windows: Git for Windows (incluye Git Bash); macOS: `xcode-select --install`                    | `git --version`                               | cualquier versión actual                                           |
-| Node.js 24         | nvm/fnm o el instalador oficial (24 LTS)                                                        | `node --version`                              | `v24.15.0` o posterior                                             |
-| pnpm               | `corepack enable` (Node.js 25 y posteriores no traen Corepack: antes `npm install -g corepack`) | `pnpm --version` (dentro del proyecto)        | `12.5.1`                                                           |
-| GitHub CLI         | cli.github.com                                                                                  | `gh auth status` (después de `gh auth login`) | `Logged in to github.com`                                          |
-| Docker             | Docker Desktop (Windows, macOS) o Docker Engine con el plugin de Compose (Linux)                | `docker compose version`                      | `Docker Compose version v2…`                                       |
-| EAS CLI            | `npm install -g eas-cli`                                                                        | `eas --version`                               | `eas-cli/…` (24 o posterior)                                       |
-| VS Code (sugerido) | code.visualstudio.com                                                                           |                                               | ofrece las extensiones recomendadas (Expo Tools, ESLint, Prettier) |
+| Herramienta        | Instalación                                                                                        | Comprobación             | Resultado esperado                               |
+| ------------------ | -------------------------------------------------------------------------------------------------- | ------------------------ | ------------------------------------------------ |
+| Git                | Windows: Git for Windows (incluye Git Bash y `openssl`); macOS: `xcode-select --install`           | `git --version`          | cualquiera actual                                |
+| Node.js 24         | nvm (`nvm install 24`), fnm o el instalador oficial (24 LTS)                                       | `node --version`         | `v24.15.0` o posterior                           |
+| pnpm               | `corepack enable` (Node.js 25 y posteriores vienen sin Corepack: antes, `npm install -g corepack`) | `pnpm --version`         | `12.5.1` (dentro del proyecto)                   |
+| Docker             | Docker Desktop (Windows, macOS) o Docker Engine con el plugin de Compose (Linux)                   | `docker compose version` | `Docker Compose version v2…`                     |
+| GitHub CLI         | cli.github.com                                                                                     | `gh --version`           | cualquiera actual                                |
+| VS Code (sugerido) | code.visualstudio.com                                                                              |                          | al arrancar, ofrece las extensiones recomendadas |
 
-### 1.2 Android Studio, el SDK y un emulador
+**Comprobación:** cada comando muestra el valor esperado, y Docker Desktop dice que está en marcha.
+
+**Si falla:** `node` muestra una versión anterior: `nvm use 24` (o `fnm use 24`) y una terminal
+nueva. No se encuentra `pnpm`: otra vez `corepack enable`, como administrador (Windows) o con
+`sudo`; sin Corepack, `npm install -g pnpm@12.5.1`.
+
+### Inicia sesión en GitHub y configura Git
+
+```
+gh auth login
+git config --global user.name "<Your Name>"
+git config --global user.email "<you@acme.com>"
+git config --global init.defaultBranch main
+```
+
+**Comprobación:** `gh auth status` dice `Logged in to github.com`; `git config --global --list`
+muestra los tres valores.
+<!-- prometeo:begin mobile -->
+
+### Android Studio, el SDK y un emulador
 
 1. Instala **Android Studio** (developer.android.com/studio). En el primer arranque, acepta la
    configuración estándar: instala el SDK de Android, las platform tools y un emulador.
-2. **SDK Manager** (More Actions → SDK Manager): en **SDK Platforms**, la última versión de Android;
-   en **SDK Tools**, _Android SDK Build-Tools_, _Android SDK Platform-Tools_, _Android Emulator_,
-   _NDK (Side by side)_, _CMake_.
-3. **Device Manager** (More Actions → Virtual Device Manager): **Create device** → un teléfono Pixel
-   → una imagen de sistema reciente con Google APIs → Finish. Arráncalo una vez con ▶.
-4. **JDK 17** (la versión que soporta React Native; el JDK propio de Android Studio es más nuevo):
+1. **SDK Manager** (More Actions → SDK Manager): en **SDK Platforms**, la última versión de
+   Android; en **SDK Tools**, _Android SDK Build-Tools_, _Android SDK Platform-Tools_, _Android
+   Emulator_, _NDK (Side by side)_, _CMake_.
+1. **Device Manager** (More Actions → Virtual Device Manager): **Create device** → un teléfono
+   Pixel → una imagen de sistema reciente con Google APIs → Finish. Arráncalo una vez con ▶.
+1. **JDK 17** (la versión que soporta React Native; el JDK propio de Android Studio es más nuevo):
    instala Temurin 17 (adoptium.net).
-5. Variables de entorno (Windows: System → Advanced → Environment Variables, con Windows en español
-   Sistema → Configuración avanzada del sistema → Variables de entorno; macOS/Linux: tu `~/.zshrc` o
-   `~/.bashrc`):
+1. Variables de entorno (Windows: Sistema → Configuración avanzada → Variables de entorno;
+   macOS/Linux: `~/.zshrc` o `~/.bashrc`): `ANDROID_HOME` (Windows
+   `C:\Users\<you>\AppData\Local\Android\Sdk`, macOS `~/Library/Android/sdk`, Linux
+   `~/Android/Sdk`), `JAVA_HOME` (la carpeta del JDK 17), y `$ANDROID_HOME/platform-tools` y
+   `$ANDROID_HOME/emulator` en el `PATH`.
+1. **Solo en Windows**, para las builds nativas de Android en tu máquina: los proyectos en una
+   carpeta de ruta corta (`C:\dev`); las rutas largas activadas (en un PowerShell de administrador:
+   `New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force`);
+   la variable de entorno de usuario `pnpm_config_node_linker` = `hoisted`
+   ([testing.md](testing.md#end-to-end) explica por qué). WSL 2 o las builds de EAS evitan las
+   tres cosas.
 
-   | Variable       | Valor                                                                                                           |
-   | -------------- | --------------------------------------------------------------------------------------------------------------- |
-   | `ANDROID_HOME` | Windows `C:\Users\<tu usuario>\AppData\Local\Android\Sdk`; macOS `~/Library/Android/sdk`; Linux `~/Android/Sdk` |
-   | `JAVA_HOME`    | la carpeta del JDK 17                                                                                           |
-   | `PATH`         | añade `$ANDROID_HOME/platform-tools` y `$ANDROID_HOME/emulator`                                                 |
+**Comprobación** (en una terminal nueva): `adb --version` muestra una versión; `emulator -list-avds`
+muestra tu dispositivo virtual; `java -version` muestra `17`.
 
-6. **Solo en Windows**, para los builds nativos de Android en tu equipo:
-   - pon tus proyectos en una carpeta de ruta corta (`C:\dev`), no en lo profundo de tu carpeta de
-     usuario;
-   - activa las rutas largas (en una PowerShell de administrador):
-     `New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force`;
-   - añade la variable de entorno de usuario `pnpm_config_node_linker` = `hoisted`.
-
-   (Por qué: [testing.md](testing.md#end-to-end). Como alternativa, compila en WSL 2, o deja que
-   compile EAS.)
-
-**Comprobación** (en una terminal nueva): `adb --version` imprime una versión; `emulator -list-avds`
-lista tu dispositivo virtual; `java -version` imprime `17`.
-
-### 1.3 Xcode (solo macOS)
+### Xcode (solo macOS)
 
 1. Instala **Xcode** desde la App Store, ábrelo una vez, acepta la licencia e instala el simulador
-   de iOS que te ofrece.
-2. `xcode-select --install` (herramientas de línea de comandos), y después
-   `sudo xcode-select -s /Applications/Xcode.app`.
-3. CocoaPods: `brew install cocoapods`.
+   de iOS que ofrece.
+1. `xcode-select --install`, y después `sudo xcode-select -s /Applications/Xcode.app`.
+1. CocoaPods: `brew install cocoapods`.
 
-**Comprobación:** `xcrun simctl list devices available` lista iPhones; `pod --version` imprime una
-versión.
+**Comprobación:** `xcrun simctl list devices available` muestra iPhones; `pod --version` muestra
+una versión.
 
-### 1.4 Maestro (tests end-to-end)
+### Maestro y EAS CLI
 
-- macOS/Linux: `curl -Ls "https://get.maestro.mobile.dev" | bash`
-- Windows: descarga `maestro.zip` de la página de releases de Maestro en GitHub, descomprímelo en
-  `C:\dev\maestro` y añade `C:\dev\maestro\bin` al `PATH` (usa el JDK 17 de 1.2).
+- Maestro, para los flujos end-to-end. macOS/Linux:
+  `curl -Ls "https://get.maestro.mobile.dev" | bash`. Windows: `maestro.zip` de las releases de
+  Maestro en GitHub, descomprimido en `C:\dev\maestro`, con `C:\dev\maestro\bin` en el `PATH` (usa
+  el JDK 17 de arriba).
+- EAS CLI: `npm install -g eas-cli`. Se ejecuta en `apps/mobile`, donde está `eas.json`.
 
-**Comprobación:** `maestro --version` imprime una versión.
+**Comprobación:** `maestro --version` muestra una versión; `eas --version` muestra `eas-cli/…`.
+<!-- prometeo:end mobile -->
 
 ---
 
-## Fase 2. Crea el proyecto
+## Crea el proyecto
 
-### 2.1 Tu repositorio a partir de la plantilla
+### Tu repositorio a partir de la plantilla
 
-En GitHub: el repositorio de la plantilla → **Use this template → Create a new repository**,
-propietario `OWNER`, nombre `REPO`, **Private**. Después (en Windows, dentro de `C:\dev`):
+En GitHub: el repositorio de Prometeo → **Use this template → Create a new repository**, owner
+`OWNER`, nombre `REPO`, privado o público. Después (en Windows, dentro de `C:\dev`):
 
 ```
 gh repo clone OWNER/REPO
 cd REPO
-```
-
-**Comprobación:** `ls` muestra `apps`, `docs` y `scripts`, y `ls apps` muestra `api`, `landing` y
-`mobile` (con `apps/mobile/app.config.ts` y `apps/mobile/eas.json`).
-
-### 2.2 La identidad de tu app
-
-Abre `apps/mobile/app.config.ts` y cambia el bloque `APP`:
-
-| Campo                   | Qué poner                                 |
-| ----------------------- | ----------------------------------------- |
-| `name`                  | el nombre de la pantalla de inicio        |
-| `slug`                  | un id corto en minúsculas (`acme-portal`) |
-| `identifier`            | tu identificador (`com.acme.portal`)      |
-| `scheme`                | tu esquema de URL (`acmeportal`)          |
-| `easProjectId`, `owner` | déjalos para la fase 8                    |
-| `linkDomain`            | déjalo vacío hasta la fase 6              |
-| `colors`                | déjalo para la fase 6 (marca)             |
-
-Después: el `package.json` de la raíz → `"name"`; `README.md` → el título y el primer párrafo;
-`SECURITY.md` → el contacto de seguridad y los plazos de respuesta; `.github/CODEOWNERS` → usuarios
-o equipos reales, sin comentar; `apps/mobile/.maestro/flows/*.yaml` y
-`apps/mobile/.maestro/stack/**/*.yaml` → `APP_ID: <identificador>.e2e` y `SCHEME: <esquema>-e2e`;
-`apps/landing/src/lib/site.ts` → `SITE_NAME` (el mismo que `name`) y `PRIVACY_EMAIL`.
-
-**Comprobación:** `git grep -n "com.example.templateapp"` solo lista documentación (`docs/`,
-`apps/mobile/.maestro/README.md`) y fixtures de tests (`*.spec.*`, `scripts/*.test.mjs`, `e2e/`);
-`git grep -n "REQUIERE CONFIGURACIÓN"` lista lo que queda para fases posteriores. (`templateapp` a secas sigue apareciendo en comentarios del código y en fixtures
-de los tests: es normal.)
-
----
-
-## Fase 3. Ejecútala en un emulador
-
-### 3.1 Instala
-
-```
-corepack enable        # Node.js 25 o posterior: antes npm install -g corepack
+corepack enable        # Node.js 25 o posterior: antes, npm install -g corepack
 pnpm install
 ```
 
-**Comprobación:** termina con `Done in …`; `git config core.hooksPath` imprime `.husky/_`.
+**Comprobación:** `ls apps` muestra `api`, `audit-api`, `audit-panel`, `landing`, `mobile` y `web`;
+`pnpm install` termina con `Done in …`.
 
-### 3.2 Configuración local
+### Dale la forma de su perfil
+
+```
+pnpm prometeo init --profile <profile> --name <repo> --dry-run
+pnpm prometeo init --profile <profile> --name <repo>
+```
+
+La ejecución de prueba (dry run) muestra lo que se elimina: las apps y las carpetas de los targets
+que el perfil deja fuera, los bloques de los ficheros compartidos marcados para ellos, sus scripts
+de la raíz. El segundo comando pregunta antes de cambiar nada, y después ejecuta `pnpm install`
+para actualizar el lockfile.
+
+**Comprobación:** termina con
+``The project is consistent. Next: `pnpm verify`, then commit the result.``;
+`pnpm prometeo status` muestra tu perfil y `Check:    consistent`; `ls apps` muestra solo las apps
+del perfil. Haz commit:
+`git add -A && git commit -m "chore: shape the project to the <profile> profile"`.
+
+**Si falla:** `the working tree has uncommitted changes`: primero haz commit de los cambios o
+guárdalos con stash. Una lista de `refers to apps/<app>, which was dropped`: esos ficheros todavía
+nombran una app eliminada; marca las líneas para su target o quítalas
+([monorepo.md](monorepo.md#rules-every-change-follows)), y después `pnpm prometeo check`.
+
+### La identidad de tu proyecto
+
+Cambia lo que lleva el nombre de la plantilla o un valor de ejemplo:
+
+- `README.md`: el título y el primer párrafo. El `package.json` de la raíz: `description`.
+- `SECURITY.md`: el contacto de seguridad y los tiempos de respuesta.
+- `.github/CODEOWNERS`: usuarios o equipos reales, sin comentar.
+- `LICENSE`: la licencia de tu proyecto en lugar de la MIT de Prometeo.
+  <!-- prometeo:begin api -->
+- `apps/api/src/openapi/openapi.ts`: el título de la API; después, `pnpm contract`.
+  <!-- prometeo:end api -->
+  <!-- prometeo:begin web -->
+- `apps/web/index.html`: el `<title>`, la meta description y `lang`.
+  <!-- prometeo:end web -->
+  <!-- prometeo:begin landing -->
+- `apps/landing/src/lib/site.ts`: `SITE_NAME` y `PRIVACY_EMAIL` (alguien tiene que leerlo).
+  <!-- prometeo:end landing -->
+  <!-- prometeo:begin mobile -->
+- `apps/mobile/.maestro/flows/*.yaml` y `apps/mobile/.maestro/stack/**/*.yaml`:
+  `APP_ID: <identifier>.e2e` y `SCHEME: <scheme>-e2e`.
+  <!-- prometeo:end mobile -->
+  <!-- prometeo:begin audit -->
+- Audit Hub conserva sus propios nombres (paquetes, títulos, la versión); solo cambian los
+  contactos de arriba.
+  <!-- prometeo:end audit -->
+  <!-- prometeo:begin mobile -->
+
+La identidad de la app, en el bloque `APP` de `apps/mobile/app.config.ts`:
+
+| Campo                   | Valor                                                             |
+| ----------------------- | ----------------------------------------------------------------- |
+| `name`                  | el nombre en la pantalla de inicio (el mismo que `SITE_NAME`)     |
+| `slug`                  | un id corto en minúsculas (`acme-portal`)                         |
+| `identifier`            | tu identificador (`com.acme.portal`)                              |
+| `scheme`                | tu esquema de URL (`acmeportal`)                                  |
+| `easProjectId`, `owner` | déjalos para [El proyecto de EAS](#el-proyecto-de-eas)            |
+| `linkDomain`            | déjalo vacío hasta que existan los servidores                     |
+| `colors`                | déjalo para [La marca de tu app móvil](#la-marca-de-tu-app-móvil) |
+
+Después, `git grep -n "com.example.templateapp"` muestra solo documentación y fixtures de tests.
+<!-- prometeo:end mobile -->
+
+**Comprobación:** `git grep -n "REQUIERE CONFIGURACIÓN"` muestra lo que resuelven las fases
+siguientes; `git status` muestra tus cambios. Haz commit de ellos.
+
+---
+
+## Ejecútalo en local
+
+### La configuración local
 
 ```
 cp .env.example .env
+```
+
+El `.env` de la raíz contiene los puertos que publica Docker Compose; los valores por defecto
+sirven. Después, el fichero de cada app.
+<!-- prometeo:begin api -->
+
+La API del producto, con su secreto de firma:
+
+```
 cp apps/api/.env.example apps/api/.env
-openssl rand -hex 32          # pégalo como JWT_ACCESS_SECRET en apps/api/.env
+openssl rand -hex 32          # pégalo después de JWT_ACCESS_SECRET= en apps/api/.env
+```
+
+**Comprobación:** `grep -cE '^JWT_ACCESS_SECRET=[0-9a-f]{64}$' apps/api/.env` muestra `1`.
+<!-- prometeo:end api -->
+<!-- prometeo:begin audit -->
+
+La API de Audit Hub, con su secreto de firma de tokens:
+
+```
+cp apps/audit-api/.env.example apps/audit-api/.env
+openssl rand -hex 32          # pégalo después de JWT_ACCESS_SECRET= en apps/audit-api/.env
+```
+
+**Comprobación:** `grep -cE '^JWT_ACCESS_SECRET=[0-9a-f]{64}$' apps/audit-api/.env` muestra `1`.
+<!-- prometeo:end audit -->
+<!-- prometeo:begin mobile -->
+
+La app móvil, apuntando a la API local (`http://localhost:3070`):
+
+```
 cp apps/mobile/.env.example apps/mobile/.env
 ```
 
-El `.env` de la raíz guarda los puertos que publica Docker Compose, `apps/api/.env` la
-configuración de la API, y `apps/mobile/.env` apunta la app a la API de este repositorio
-(`http://localhost:3010`, 3.3).
+**Comprobación:** `grep EXPO_PUBLIC_API_URL apps/mobile/.env` muestra
+`EXPO_PUBLIC_API_URL=http://localhost:3070`.
+<!-- prometeo:end mobile -->
 
-**Comprobación:** `git status` no lista ninguno de los tres `.env` (están ignorados: nunca hagas
-commit de ellos).
+**Comprobación:** `git status` no muestra ningún fichero `.env`: están ignorados y nunca se hace
+commit de ellos.
 
-### 3.3 Arranca la API (terminal 1, Docker arrancado)
+### Arranca los servicios y crea las bases de datos
 
-```
-pnpm services:up              # PostgreSQL, Redis y Mailpit
-pnpm db:migrate
-pnpm db:seed                  # las cuentas de ejemplo
-pnpm dev                      # la API y la landing: déjalo corriendo
-```
-
-**Comprobación:** `pnpm dev` muestra un recuadro con `API   http://127.0.0.1:3010/api`;
-`http://127.0.0.1:3010/api/health/ready` responde `"status":"ok"`; `http://localhost:4331` (la
-landing) y `http://localhost:8045` (Mailpit) se abren.
-
-**Si falla:** un puerto ocupado por otro proyecto (`port is already allocated`): otro puerto en el
-`.env` de la raíz y el mismo en `apps/api/.env`; la API se detiene al arrancar nombrando una
-variable: defínela en `apps/api/.env` ([environment.md](environment.md)). Más en
-[manual.es.md](manual.es.md#5-ejecutar-la-api).
-
-### 3.4 Compila y ejecuta la app (terminal 2)
-
-Arranca el emulador desde el Device Manager de Android Studio (o con `emulator -avd <nombre>`), y
-después:
+Con Docker en marcha:
 
 ```
-adb reverse tcp:3010 tcp:3010
+pnpm services:up              # PostgreSQL, Mailpit y Redis, según los necesiten las APIs
+```
+
+**Comprobación:** termina con cada contenedor `Healthy`.
+
+**Si falla:** `port is already allocated` (otro proyecto ocupa el puerto, o Windows lo tiene
+reservado): otro puerto en el `.env` de la raíz (`DB_PORT=5471`, por ejemplo) y el mismo puerto en
+el `DATABASE_URL` de cada API.
+<!-- prometeo:begin api -->
+
+La base de datos de la API del producto:
+
+```
+pnpm db:migrate --app api
+pnpm db:seed --app api
+```
+
+**Comprobación:** las migraciones se aplican, y el seed muestra:
+
+```
+Seeded:
+  admin   admin@example.com
+  member  member@example.com
+Their passwords: docs/manual.md#51-first-time.
+```
+
+Las contraseñas son `admin-password` y `member-password`: públicas, solo para esta máquina.
+<!-- prometeo:end api -->
+<!-- prometeo:begin audit -->
+
+La base de datos de Audit Hub:
+
+```
+pnpm db:migrate --app audit-api
+pnpm db:seed --app audit-api
+```
+
+**Comprobación:** el seed muestra las cuentas de desarrollo, una por rol, y su segundo factor:
+
+```
+Seeded:
+  admin   admin@example.com / admin-password
+  auditor auditor@example.com / auditor-password
+  viewer  viewer@example.com / viewer-password
+  member  member@example.com / member-password
+Second factor of every account (authenticator app, "enter a key"): JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP
+```
+
+Añade esa clave a una app de autenticación en tu teléfono ("enter a key", basada en el tiempo); sin
+teléfono, `pnpm dev:totp` en otra terminal muestra el código actual.
+<!-- prometeo:end audit -->
+
+### Arranca los servidores de desarrollo
+
+```
+pnpm dev
+```
+
+Déjalo en marcha (terminal 1). Muestra un recuadro con las direcciones debajo de los logs.
+<!-- prometeo:begin api -->
+
+**Comprobación, la API del producto:** el recuadro muestra `API http://127.0.0.1:3070/api`;
+`http://127.0.0.1:3070/api/health/ready` responde `"status":"ok"`;
+`http://127.0.0.1:3070/api/docs` muestra la documentación de la API; Mailpit se abre en
+`http://localhost:8070`.
+<!-- prometeo:end api -->
+<!-- prometeo:begin web -->
+
+**Comprobación, la app web**, en `http://localhost:5170/app/`:
+
+| Haz                                                        | Deberías ver                                                  |
+| ---------------------------------------------------------- | ------------------------------------------------------------- |
+| ábrela                                                     | la página de inicio de sesión                                 |
+| inicia sesión con `member@example.com` / `member-password` | **Welcome, Member**, y los enlaces **Account** y **Sign out** |
+| cierra la sesión e inicia sesión con `admin@example.com`   | también **Users** e **Invitations**                           |
+| **Forgot your password?** con la dirección del member      | el mensaje de restablecimiento llega a Mailpit                |
+
+El enlace de ese mensaje apunta a `APP_ORIGIN`; abre su ruta y su fragmento en
+`http://localhost:5170` para usarlo.
+<!-- prometeo:end web -->
+<!-- prometeo:begin landing -->
+
+**Comprobación, la landing:** `http://localhost:4370` abre la página de inicio, y
+`http://localhost:4370/es/` la de español.
+<!-- prometeo:end landing -->
+<!-- prometeo:begin audit -->
+
+**Comprobación, Audit Hub**, en `http://localhost:5171`:
+
+| Haz                                                                         | Deberías ver                                                     |
+| --------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| inicia sesión como `admin@example.com` / `admin-password`, y el código      | el Overview de las páginas de administración                     |
+| cierra la sesión, inicia sesión como `member@example.com` y un código nuevo | "Your account does not have administrative access to this panel" |
+| `http://127.0.0.1:3071/api/health/ready`                                    | una respuesta JSON con `"status":"ok"`                           |
+
+Las páginas siguen vacías hasta que una aplicación envía eventos. Para verlas llenas, ejecuta
+`pnpm dev:demo` una vez en otra terminal mientras `pnpm dev` está en marcha: tres aplicaciones de
+demostración, tres semanas de su actividad, y alertas en cinco minutos.
+<!-- prometeo:end audit -->
+
+**Si falla:** la API se detiene al arrancar y nombra una variable: ponla en el `.env` de esa API
+([environment.md](environment.md)); el recuadro avisa de un puerto que no coincide con el `.env` de
+la raíz: haz que coincidan. Más en [troubleshooting.md](troubleshooting.md).
+<!-- prometeo:begin mobile -->
+
+### Compila y ejecuta la app móvil
+
+Terminal 2. Arranca el emulador desde el Device Manager de Android Studio (o con
+`emulator -avd <name>`), y después:
+
+```
+adb reverse tcp:3070 tcp:3070
 pnpm android
 ```
 
-El primer build tarda 10–20 minutos (compila el código nativo); los siguientes son mucho más
-rápidos.
+La primera build tarda 10–20 minutos (compila el código nativo); las siguientes son mucho más
+rápidas.
 
 **Comprobación**, en el emulador:
 
@@ -281,68 +547,134 @@ rápidos.
 | la app se abre                                             | la pantalla **Welcome**                                |
 | toca **Get started**                                       | la pantalla **Sign in**                                |
 | inicia sesión con `member@example.com` / `member-password` | la pantalla de inicio: **Hello, Member**               |
-| pestaña **Settings**                                       | tu perfil, las opciones de tema, la versión y el build |
+| la pestaña **Settings**                                    | tu perfil, las opciones de tema, la versión y la build |
 | cambia el tema a Dark                                      | toda la app se vuelve oscura                           |
 | **Sign out** y confirma                                    | la pantalla Sign in                                    |
 
 **iOS (en un Mac):** `pnpm ios` en lugar de `pnpm android` (el simulador llega a la API
 directamente; sin `adb reverse`).
 
-**Si falla:**
+**Si falla:** "You seem to be offline" al iniciar sesión: `pnpm dev` en marcha, y otra vez
+`adb reverse tcp:3070 tcp:3070` (después de cada reinicio del emulador). `SDK location not found`:
+`ANDROID_HOME` no está definida; abre una terminal nueva. "A restricted method in java.lang.System
+has been called": `JAVA_HOME` tiene que ser el JDK 17. En Windows, `CMAKE_OBJECT_PATH_MAX` o
+"build.ninja still dirty": el paso de Windows de la configuración de Android Studio, y después
+`rm -rf node_modules apps/mobile/node_modules apps/mobile/android` y `pnpm install`.
 
-| Problema                                                    | Arreglo                                                                                                                                     |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| "You seem to be offline" al iniciar sesión                  | `pnpm dev` en marcha (3.3); vuelve a ejecutar `adb reverse tcp:3010 tcp:3010` (después de cada reinicio del emulador)                       |
-| `SDK location not found`                                    | `ANDROID_HOME` no está definida (1.2); abre una terminal nueva                                                                              |
-| "A restricted method in java.lang.System has been called"   | `JAVA_HOME` tiene que ser el JDK 17                                                                                                         |
-| Windows: `CMAKE_OBJECT_PATH_MAX`, "build.ninja still dirty" | 1.2 paso 6 (ruta corta, rutas largas, hoisted), después `rm -rf node_modules apps/mobile/node_modules apps/mobile/android` y `pnpm install` |
+A partir de ahora: `pnpm dev` (terminal 1) y `pnpm start` (terminal 2), y abre la app instalada.
+Después de un cambio nativo, `pnpm prebuild` y luego `pnpm android`: genera `apps/mobile/android/`
+solo cuando no existe.
+<!-- prometeo:end mobile -->
 
-A partir de ahora: `pnpm dev` (terminal 1) y `pnpm start` (terminal 2), y después abre la app
-instalada. Después de un cambio nativo, `pnpm prebuild` y luego `pnpm android`: `pnpm android` solo
-genera `apps/mobile/android/` cuando no existe.
+Detenlo con `Ctrl+C`; mañana basta con `pnpm dev`.
 
 ---
 
-## Fase 4. Comprueba que pasan todos los gates
+## Comprueba que pasan todas las puertas
 
-### 4.1 El gate principal
+Ejecútalas una vez ahora: si tu máquina pasa lo que ejecuta CI, un CI en rojo más adelante
+significa un problema real en un cambio, no un problema de configuración.
+
+### La puerta principal
 
 ```
 pnpm verify
 ```
 
-**Comprobación:** termina sin errores: los tests de la app y de la API pasados, la cobertura por
-encima de los umbrales de las dos, `expo-doctor` `21/21 checks passed`, las comprobaciones de
-seguridad OK, las cuatro líneas del presupuesto de bundle en `ok`.
+Ejecuta el formato, el lint, los tipos, los tests con cobertura, la build, los presupuestos y las
+comprobaciones de seguridad (vulnerabilidades, licencias, secretos). Unos minutos.
 
-### 4.2 Los tests de integración de la API (con los servicios arrancados)
+**Comprobación:** termina sin errores; aparece el resumen de cobertura de cada paquete y las líneas
+de los presupuestos dicen `ok`.
+<!-- prometeo:begin mobile -->
+
+expo-doctor termina con `checks passed`.
+<!-- prometeo:end mobile -->
+
+### Las suites de integración
+
+Con los servicios en marcha:
 
 ```
 pnpm test:integration
 ```
 
-**Comprobación:** pasan todos los ficheros; se ejecutan en la base de datos `app_test`, nunca en tus
-datos de desarrollo.
+**Comprobación:** pasan todos los ficheros; cada API se ejecuta sobre su base de datos de test
+(`<db>_test`), nunca sobre tus datos de desarrollo.
 
-### 4.3 Comprobaciones con Docker (Docker arrancado)
+### Las suites de navegador
+
+```
+pnpm exec playwright install chromium   # una vez por máquina
+pnpm test:e2e
+```
+
+Ejecuta todas las suites de navegador del proyecto sobre las apps compiladas (`pnpm verify` las
+compiló) y arranca los servidores que necesita cada una; `E2E_SUITES=<suite>` ejecuta una sola.
+Detén antes `pnpm dev`: las suites usan sus propios puertos, y las suites con API necesitan los
+servicios en marcha.
+
+**Comprobación:** `passed`, ningún `failed`.
+<!-- prometeo:begin mobile -->
+
+La suite `app-links` compila la imagen web pública la primera vez: unos minutos.
+<!-- prometeo:end mobile -->
+
+### Las comprobaciones con Docker
 
 ```
 pnpm sast
 pnpm lint:workflows
-pnpm exec playwright install chromium   # una vez
-pnpm --filter landing build
-pnpm test:e2e                           # la primera vez construye la imagen web: unos minutos
+pnpm observability:check
+pnpm iac:check
 ```
 
-**Comprobación:** `0 findings`; `No findings to report`; `12 passed` (la landing, y los enlaces de la
-app y sus archivos en la imagen web).
+**Comprobación:** Semgrep termina con `0 findings`; la comprobación de los workflows muestra
+`No findings to report`; la de observabilidad muestra una línea que empieza por `ok` y después el
+`SUCCESS` de promtool en cada paso; la de infraestructura termina sin errores. Las primeras
+ejecuciones descargan sus imágenes.
 
-### 4.4 Los flujos end-to-end (opcional ahora, recomendado)
+### Los stacks parecidos a producción
 
-Con el emulador arrancado y `pnpm dev` en la terminal 1. El build `e2e` habla con el proxy de e2e
-en `localhost:4010`, que `pnpm test:e2e:mobile` arranca delante de la API y detiene al terminar:
-pasa todas las peticiones a la API y solo falla a demanda lo que necesitan los flujos (un 429, un
-500, una conexión cortada, una sesión terminada):
+Las imágenes de producción, compiladas y ejecutadas en tu máquina, con sus propios secretos en el
+`.env` de la raíz.
+<!-- prometeo:begin api -->
+
+El producto: pega un `openssl rand -hex 32` nuevo después de `JWT_ACCESS_SECRET=` en el `.env` de
+la raíz, y después:
+
+```
+docker compose --profile stack up --build
+pnpm smoke --url http://localhost:8090       # en una segunda terminal
+```
+
+**Comprobación:** el smoke test termina con `Smoke test passed (public URL only).`, y
+`http://localhost:8090` muestra el producto como lo sirve producción.
+<!-- prometeo:end api -->
+<!-- prometeo:begin audit -->
+
+Audit Hub: tres `openssl rand -hex 32` nuevos, después de `AUDIT_JWT_ACCESS_SECRET=`,
+`AUDIT_SECRETS_KEY=` y `AUDIT_INTEGRITY_KEY=` en el `.env` de la raíz, y después:
+
+```
+docker compose --profile audit-stack up --build
+pnpm smoke --platform audit --url http://localhost:8091    # en una segunda terminal
+```
+
+**Comprobación:** el smoke test termina con `Smoke test passed (public URL only).`, y
+`http://localhost:8091` muestra la página de inicio de sesión; las cuentas de desarrollo también
+inician sesión allí.
+<!-- prometeo:end audit -->
+
+Detenlo con `Ctrl+C`, y después `docker compose --profile <profile> down`.
+<!-- prometeo:begin mobile -->
+
+### Los flujos end-to-end en un emulador
+
+Opcional por ahora, recomendado. Con el emulador en marcha y `pnpm dev` en la terminal 1. La build
+`e2e` habla con el proxy de e2e en `localhost:4010`, que `pnpm test:e2e:mobile` arranca delante de
+la API y detiene al final; deja pasar todas las peticiones y solo hace fallar, a demanda, lo que
+necesitan los flujos (un 429, un 500, una conexión cortada, una sesión terminada):
 
 ```
 APP_VARIANT=e2e EXPO_PUBLIC_APP_ENV=development EXPO_PUBLIC_API_URL=http://localhost:4010 pnpm --filter mobile exec expo prebuild --platform android --clean --no-install
@@ -354,59 +686,59 @@ adb shell settings put secure stylus_handwriting_enabled 0
 adb shell settings put global hide_error_dialogs 1
 adb shell 'am force-stop "$(cmd package resolve-activity --brief -c android.intent.category.HOME -a android.intent.action.MAIN | tail -n 1 | cut -d/ -f1)"'
 adb install -r apps/mobile/android/app/build/outputs/apk/release/app-release.apk
-pnpm db:seed                  # las cuentas de ejemplo, restablecidas
+pnpm db:seed --app api        # las cuentas de desarrollo, restablecidas
 pnpm test:e2e:mobile
 ```
 
 **Comprobación:** `7/7 Flows Passed`. CI ejecuta lo mismo en cada pull request. El log del proxy
 está en `apps/mobile/.maestro/results/e2e-proxy.log`.
 
-Después, los flujos que necesitan correo, leído de Mailpit, con el mismo build y la misma
-preparación:
+Después, los flujos que necesitan correo, leído desde Mailpit, con la misma build y la misma
+configuración: `pnpm test:e2e:mobile:stack`.
 
-```
-pnpm test:e2e:mobile:stack
-```
-
-**Comprobación:** `1/1 Flow Passed`: los recorridos de cuenta (alta, cambio de correo, recuperación
-de contraseña, borrado de cuenta).
-
-`apps/mobile/android/` contiene ahora la variante `e2e`: ejecuta `pnpm prebuild` antes de volver a
-`pnpm android`.
+**Comprobación:** `1/1 Flow Passed`: los recorridos de la cuenta (registro, cambio de correo,
+recuperación de contraseña, borrado de la cuenta). `apps/mobile/android/` contiene ahora la
+variante `e2e`: ejecuta `pnpm prebuild` antes de volver a `pnpm android`.
+<!-- prometeo:end mobile -->
 
 ---
 
-## Fase 5. Súbela a GitHub
+## Súbelo a GitHub
 
-### 5.1 Primer push
+### El primer push
 
 ```
-git add -A
-git commit -m "chore: start from the mobile template"
 git push --no-verify -u origin main
 ```
 
-(`--no-verify` solo esta vez: a partir de ahora el hook rechaza los pushes a `main`.)
+`--no-verify` solo esta vez, antes de que existan las reglas: a partir de ahora el hook rechaza los
+push a `main`.
 
-**Comprobación:** GitHub → **Actions** muestra **CI** y **E2E (Android)** ejecutándose en `main` y
-terminando en verde.
+**Comprobación:** GitHub → **Actions** muestra **CI** ejecutándose en `main` y terminando en verde.
 
-### 5.2 Ajustes del repositorio
+### Los ajustes del repositorio
 
 GitHub → **Settings**:
 
-1. **General → Pull Requests**: solo **squash merging**, mensaje por defecto **Pull request
+1. **General → Pull Requests**: solo **squash merging**, el mensaje por defecto **Pull request
    title**, **Automatically delete head branches**.
-2. **Actions → General → Workflow permissions**: **Read repository contents and packages
+1. **Actions → General → Workflow permissions**: **Read repository contents and packages
    permissions**, y marca **Allow GitHub Actions to create and approve pull requests** (el
    workflow **Release** abre el pull request de release con el token del workflow).
-3. **Environments → New environment** `preview`: en deployment branches, **Selected branches** →
-   `main`.
-4. **Environments → New environment** `production`: lo mismo, más **Required reviewers** (marca
-   **Prevent self-review**).
-5. **Code security**: alertas y actualizaciones de seguridad de Dependabot, secret scanning con push
-   protection (si está disponible), reporte privado de vulnerabilidades.
-6. **Rules → Rulesets** (plan Team o repositorio público):
+1. **Environments → New environment**, cada uno con las ramas de despliegue **Selected branches**
+   → `main`, y los de producción con **Required reviewers** (marca **Prevent self-review**).
+   <!-- prometeo:begin api -->
+   El servidor del producto: `staging` y `production`.
+   <!-- prometeo:end api -->
+   <!-- prometeo:begin mobile -->
+   Los workflows de EAS de la app móvil: `preview` y `production` (el mismo `production`).
+   <!-- prometeo:end mobile -->
+   <!-- prometeo:begin audit -->
+   El servidor de Audit Hub: `audit-staging` y `audit-production`.
+   <!-- prometeo:end audit -->
+1. **Code security**: las alertas y las actualizaciones de seguridad de Dependabot, el secret
+   scanning con push protection (si tu plan lo tiene), el reporte privado de vulnerabilidades.
+1. **Rules → Rulesets** (un repositorio público o GitHub Team):
 
    ```
    gh api repos/OWNER/REPO/rulesets --method POST --input .github/rulesets/main.json
@@ -415,223 +747,285 @@ GitHub → **Settings**:
 
    Con GitHub Pro, en su lugar: una regla de protección de rama en `main` (un pull request, una
    aprobación, los checks **CI passed** y **Conventions**). En el plan Free con un repositorio
-   privado no hay ninguna de las dos, ni los revisores de los entornos: `main-guard.yml` avisa
-   entonces de un push a `main` que no es un pull request mergeado, y `dependabot-auto-merge.yml`
-   comprueba él mismo la aprobación y el CI, pero nada reemplaza a los revisores
-   ([ci-cd.md](ci-cd.md#required-check)).
+   privado no existe ninguna de las dos, ni los revisores de los entornos: `main-guard.yml`
+   informa entonces de un push a `main` que no sea un pull request fusionado, y
+   `dependabot-auto-merge.yml` comprueba por sí mismo la aprobación y CI, pero nada sustituye a
+   los revisores ([ci-cd.md](ci-cd.md#required-check)).
 
-   El ruleset pide una aprobación de alguien distinto de la última persona que hizo push: un pull
-   request necesita a un segundo miembro del equipo. Si trabajas solo, pon
-   `required_approving_review_count` a `0` y `require_code_owner_review` y
-   `require_last_push_approval` a `false` en `main.json` antes de importarlo; los pull requests,
-   **CI passed**, **Conventions**, el historial lineal y los squash merges siguen siendo
-   obligatorios.
+   El ruleset pide una aprobación de alguien distinto de la última persona que hizo push. Si
+   trabajas solo, pon `required_approving_review_count` a `0` y `require_code_owner_review` y
+   `require_last_push_approval` a `false` en `main.json` antes de importarlo; siguen siendo
+   obligatorios los pull requests, **CI passed**, **Conventions**, el historial lineal y los
+   squash merges.
 
-7. Opcional, el token de release: sin él, el workflow **Release** lanza él mismo el CI y
-   **Conventions** en el pull request de release. Con un token de una GitHub App o un
-   **fine-grained personal access token** (tu avatar → Settings → Developer settings) limitado a
-   `REPO`, con lectura y escritura en **Contents**, **Pull requests** e **Issues**, guardado con
-   `gh secret set RELEASE_PLEASE_TOKEN`, el pull request de release ejecuta todos los workflows de
-   pull request, como el de una persona ([ci-cd.md](ci-cd.md#release-pull-requests)).
+1. **CodeQL y dependency review** (un repositorio público, o GitHub Advanced Security):
+   `gh variable set ENABLE_CODEQL --body true` y
+   `gh variable set ENABLE_DEPENDENCY_REVIEW --body true`. Un repositorio privado sin Advanced
+   Security las deja sin definir; Semgrep se ejecuta en CI de todas formas.
+1. **Las imágenes**: `gh variable set IMAGE_PREFIX --body ghcr.io/<owner>/<repo>` (en minúsculas).
 
-**Comprobación:** Settings → Environments lista `preview` y `production` limitados a `main`; la
-regla de `main` existe; si configuraste el token de release, `gh secret list` muestra
-`RELEASE_PLEASE_TOKEN`.
+**Comprobación:** Settings → Environments muestra todos los entornos de arriba, limitados a `main`;
+la regla para `main` existe; `gh variable list` muestra `IMAGE_PREFIX`.
 
-### 5.3 Comprueba el flujo de pull request
+### El token de los pull requests de release
+
+Opcional. Sin él, el workflow **Release** arranca **CI** y **Conventions** en el propio pull request
+de release. Con un token de una GitHub App o un **fine-grained personal access token** (tu avatar →
+Settings → Developer settings → Fine-grained tokens) limitado a `REPO`, con **Contents**, **Pull
+requests** e **Issues** de lectura y escritura, el pull request de release ejecuta todos los
+workflows de pull request, como el de una persona ([ci-cd.md](ci-cd.md#release-pull-requests)):
+
+```
+gh secret set RELEASE_PLEASE_TOKEN
+```
+
+**Comprobación:** `gh secret list` muestra `RELEASE_PLEASE_TOKEN`; su fecha de caducidad está en la
+hoja de trabajo.
+
+### Comprueba el flujo de pull requests
 
 ```
 git switch -c chore/check-pipeline
-printf '\nBuilt from the mobile template.\n' >> README.md
+printf '\nBuilt from Prometeo.\n' >> README.md
 git commit -am "docs: check the pipeline"
 git push -u origin HEAD
 gh pr create --fill
 gh pr checks --watch
 ```
 
-**Comprobación:** **CI passed** y **Conventions** en verde; una segunda persona lo aprueba; mergea
-con **Squash and merge**. Un cambio `docs` o `chore` no publica nada, así que aún no aparece ningún
-pull request de release: el workflow **Release** abre uno cuando el primer `feat` o `fix` llega a
-`main`, y lanza el CI y **Conventions** en él (los dos en verde en ese pull request unos minutos
-después). Déjalo abierto hasta la fase 11.
+**Comprobación:** **CI passed** y **Conventions** en verde; una segunda persona lo aprueba; fusiona
+con **Squash and merge**. Un cambio `docs` o `chore` no publica nada: el workflow **Release** abre
+un pull request de release en cuanto `main` tiene un `feat` o un `fix` que ninguna release incluye,
+y arranca en él CI y **Conventions**. Déjalo abierto hasta
+[La primera release](#la-primera-release).
 
 ---
 
-## Fase 6. Hazla tuya
+## Haz tuya cada app
 
-Todo cambio a partir de aquí pasa por [el ciclo diario](#fase-15-el-ciclo-diario).
+Todo cambio a partir de aquí pasa por [el ciclo diario](#el-ciclo-diario): una rama, un pull
+request, CI, revisión, merge. Los primeros suelen ser estos.
+<!-- prometeo:begin api -->
 
-### 6.1 Tu backend
+### Tus funcionalidades
 
-La API incluida es el backend de la app: tus funcionalidades le añaden módulos, y el contrato los
-sigue (`pnpm contract`, [openapi/README.md](../openapi/README.md)).
+La API del producto solo trae la identidad: tu dominio le añade tablas y módulos siguiendo las
+recetas de [how-to.md](how-to.md) (una tabla, un módulo de la API, un endpoint, un rol, una
+variable de entorno), y el contrato las sigue (`pnpm contract`). Cómo se crean las cuentas: inicio
+de sesión, sesiones, los roles `member` y `admin`, recuperación y cambio de contraseña, cambio de
+correo, invitaciones de los administradores (con correo), y un registro público opcional
+confirmado por correo (`SIGN_UP_ENABLED`): ajústalo a lo que decidiste. El primer administrador, y
+todas las cuentas mientras el correo está desactivado, se crean con el comando `create-user`
+([Crea el primer administrador](#crea-el-primer-administrador)).
 
-1. Ponla a funcionar donde la alcancen tus usuarios, detrás de HTTPS, con su configuración de
-   producción: el servidor de la [fase 7](#fase-7-el-servidor-la-api-y-el-sitio-público), primero
-   staging (puedes hacerlo ahora y volver), o tu propia plataforma ([deploy-vps.md](deploy-vps.md)
-   dice qué tiene que hacer cualquier destino). **REQUIERE CONFIGURACIÓN**.
-2. Apunta tu `apps/mobile/.env` local a staging
-   (`EXPO_PUBLIC_API_URL=https://staging.acme.com`: la imagen web reenvía `/api` a la API) y prueba
-   la app contra ella; los flujos end-to-end siguen funcionando contra la API en tu máquina.
-3. Crea allí el primer administrador (7.10).
+**Comprobación, en cada cambio:** `pnpm verify` y `pnpm test:integration` pasan en local, y **CI
+passed** está en verde en su pull request.
+<!-- prometeo:end api -->
+<!-- prometeo:begin web -->
 
-**Otro backend en su lugar:** pon su documento OpenAPI en `openapi/api.json`, haz que
-`pnpm contract` solo regenere los tipos de la app (`pnpm --filter mobile api:types`) y quita
-`apps/api` con sus scripts y sus jobs de CI. Tiene que ofrecer los endpoints de sesión de
-[openapi/README.md](../openapi/README.md) (un inicio de sesión que devuelve un access token y un
-refresh token, la renovación con el refresh token **en el cuerpo de la petición**, rotación);
-`pnpm typecheck` lista cada sitio de la app que ya no coincide.
+### Tu app web
 
-**Comprobación:** el inicio de sesión, las listas y los formularios funcionan contra staging;
-`pnpm verify` pasa.
+`apps/web/src/index.css` contiene estilos provisionales y los textos de las páginas están en
+`apps/web/src`: sustitúyelos por el diseño y el idioma del producto. Una página por funcionalidad,
+con sus datos a través del cliente tipado ([how-to.md](how-to.md)). Los reportes de errores y las
+Web Vitals se activan por despliegue ([Monitorización y alertas](#monitorización-y-alertas)).
 
-### 6.2 Tu marca
+**Comprobación:** la app web muestra tu diseño en `http://localhost:5170/app/`; `pnpm verify` pasa.
+<!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
+
+### La marca de tu app móvil
 
 1. Sustituye las cinco imágenes de `apps/mobile/assets/images/` por las de tu diseñador, con los
-   tamaños de [README.md](../README.md#branding) (icono de iOS sin transparencia; icono adaptativo
-   de Android con el logo dentro del 66 % central; icono de notificación blanco sobre transparente).
-2. Colores: `apps/mobile/src/ui/theme/tokens.ts` (la paleta y los colores claros/oscuros) y
-   `APP.colors` en `apps/mobile/app.config.ts`. `pnpm test` comprueba el contraste del texto en los
-   dos temas.
-3. Los textos de las pantallas (`apps/mobile/src/features/*`), los puntos del onboarding, el nombre
+   tamaños de [README.md](../README.md#branding) (el icono de iOS sin transparencia; el icono
+   adaptativo de Android con el logo dentro del 66 % central; el icono de notificación blanco sobre
+   transparente).
+1. Los colores: `apps/mobile/src/ui/theme/tokens.ts` (la paleta, clara y oscura) y `APP.colors` en
+   `apps/mobile/app.config.ts`. `pnpm test` comprueba el contraste del texto en los dos temas.
+1. Los textos de las pantallas (`apps/mobile/src/features/*`), los puntos del onboarding, el nombre
    de la app.
-4. Los iconos y el splash son nativos: `pnpm prebuild` y después `pnpm android` / `pnpm ios` para
+1. Una pantalla por funcionalidad: [how-to.md](how-to.md#add-a-screen-to-the-mobile-app). Los flujos de
+   Maestro esperan `Hello, Member` en la pantalla de inicio después de iniciar sesión: apúntalos a
+   la tuya cuando la sustituyas.
+1. Los iconos y la splash son nativos: `pnpm prebuild`, y después `pnpm android` / `pnpm ios`, para
    verlos.
 
-**Comprobación:** el icono, el splash y los colores en el emulador son los tuyos; `pnpm test` pasa
-(contraste).
+**Comprobación:** el icono, la splash y los colores en el emulador son los tuyos; `pnpm test` pasa
+(el contraste).
 
-### 6.3 Tus funcionalidades
+### Piezas opcionales de la app móvil
 
-Añade cada una siguiendo
-[mobile-architecture.md](mobile-architecture.md#adding-a-feature): el módulo de la API (esquemas,
-servicio, controlador, migración, tests: [architecture.md](architecture.md)) → `pnpm contract` →
-hooks de datos → pantalla → ruta → tests → un flujo de Maestro para un recorrido crítico. Los flujos
-esperan `Hello, Member` en la pantalla de inicio (`apps/mobile/src/features/home/HomeScreen.tsx`)
-después del inicio de sesión: apúntalos a la tuya cuando la sustituyas.
+- **Enlaces desde tu dominio:** `APP.linkDomain` (el dominio del `APP_ORIGIN` de la API), las rutas
+  de `apps/mobile/src/lib/links.ts`, y la identidad de la app en la imagen web (`APPLE_TEAM_ID`,
+  `IOS_BUNDLE_ID`, `ANDROID_PACKAGE`, `ANDROID_SHA256_CERT_FINGERPRINTS`,
+  [environment.md](environment.md#web-variables)), que entonces sirve los ficheros que reclaman
+  `/app/*` ([mobile-architecture.md](mobile-architecture.md#deep-links)). Compruébalos con
+  `pnpm smoke --url https://<domain> --require-app-links`.
+- **Los enlaces a las tiendas de la pantalla de actualización:** en cuanto existan las páginas de
+  las tiendas, `EXPO_PUBLIC_STORE_URL_IOS` y `EXPO_PUBLIC_STORE_URL_ANDROID` en cada entorno de
+  EAS; los `MOBILE_MIN_VERSION_*` de la API deciden quién la ve
+  ([releases.md](releases.md#minimum-supported-version)).
+- **Las notificaciones push:** la app registra cada teléfono en la API por sí sola; la API las
+  envía en cuanto `PUSH_ENABLED` y `EXPO_ACCESS_TOKEN` están definidas en el servidor, y los
+  teléfonos necesitan las credenciales de
+  [Los servicios de push y de reporte de errores](#los-servicios-de-push-y-de-reporte-de-errores).
+  Una notificación propia: [how-to.md](how-to.md#send-a-push-notification).
+- **La analítica:** un proveedor en `apps/mobile/src/lib/analytics/providers.ts`.
 
-### 6.4 Piezas opcionales
+**Comprobación:** lo que hayas activado funciona contra la API en tu máquina; `pnpm verify` pasa.
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin landing -->
 
-- **Deep links desde tu dominio:** `APP.linkDomain` (el dominio del `APP_ORIGIN` de la API: los
-  enlaces de sus correos apuntan ahí a `/app/…`), las rutas de `apps/mobile/src/lib/links.ts`, y la
-  identidad de la app en la imagen web (`APPLE_TEAM_ID`, `IOS_BUNDLE_ID`, `ANDROID_PACKAGE`,
-  `ANDROID_SHA256_CERT_FINGERPRINTS`), que entonces sirve `/.well-known/apple-app-site-association`
-  y `/.well-known/assetlinks.json` reclamando `/app/*`
-  ([environment.md](environment.md#web-variables),
-  [mobile-architecture.md](mobile-architecture.md#deep-links)). Compruébalos con
-  `pnpm smoke --url https://<dominio> --require-app-links`.
-- **La landing:** el nombre, la dirección de privacidad, las fichas de las tiendas, los textos, el
-  texto legal de la política de privacidad, la imagen compartida
-  ([manual.es.md](manual.es.md#57-la-landing)).
-- **Los enlaces a la tienda de la pantalla de actualizar:** cuando existan las fichas de las
-  tiendas, `EXPO_PUBLIC_STORE_URL_IOS` y `EXPO_PUBLIC_STORE_URL_ANDROID` en cada entorno de EAS
-  ([releases.md](releases.md#environment-variables)); los `MOBILE_MIN_VERSION_*` de la API deciden
-  quién la ve ([releases.md](releases.md#minimum-supported-version)).
-- **Notificaciones push:** la app registra cada teléfono en la API por sí sola
-  ([mobile-architecture.md](mobile-architecture.md#notifications)); la API las envía en cuanto
-  `PUSH_ENABLED` y `EXPO_ACCESS_TOKEN` están configurados (7.6), y los teléfonos necesitan las
-  credenciales de FCM y APNs de 8.4. Una notificación propia:
-  [how-to.md](how-to.md#send-a-push-notification).
-- **Analítica:** un proveedor en `apps/mobile/src/lib/analytics/providers.ts`.
+### Tu landing
+
+El nombre, la dirección de privacidad, los textos en los dos idiomas, el texto legal de la política
+de privacidad, los colores, el icono y la imagen para compartir
+([manual.es.md](manual.es.md#la-landing), [how-to.md](how-to.md#change-the-landing)).
+
+**Comprobación:** `http://localhost:4370` y `/es/` muestran tu sitio; `pnpm --filter landing build`
+pasa.
+<!-- prometeo:end landing -->
+<!-- prometeo:begin audit -->
+
+### Prepara tu instancia de Audit Hub
+
+1. **Los documentos legales.** [audit/privacy/](audit/privacy/README.md) contiene plantillas, no
+   asesoramiento legal: el contrato de encargado del tratamiento, los párrafos que cada aplicación
+   conectada añade a su aviso de privacidad, una evaluación de impacto y el procedimiento ARCO.
+   Rellena cada valor de ejemplo con el papel que decidiste y entrégalos a tu asesor legal
+   ([Before using them](audit/privacy/README.md#before-using-them)). Los propios usuarios de Audit
+   Hub también necesitan un aviso de privacidad tuyo.
+1. **Cómo se crean las cuentas.** Inicio de sesión con segundo factor para todas las cuentas, los
+   roles `member` (que no puede iniciar sesión), `viewer`, `auditor` y `admin`, invitaciones de los
+   administradores, recuperación y cambio de contraseña, cambio de correo. No hay registro público
+   (`SIGN_UP_ENABLED=true` detiene el arranque).
+1. **Cambios en Audit Hub** (opcional; la mayoría de las instancias lo ejecutan tal cual). Los
+   umbrales de las reglas de detección son puntos de partida, que se ajustan con tráfico real
+   ([audit/security.md](audit/security.md#detection-rules)).
+
+**Comprobación:** los documentos están en manos del asesor legal; en cada cambio tuyo, `pnpm verify`
+pasa y **CI passed** está en verde en su pull request.
+<!-- prometeo:end audit -->
+
+Prepara pronto los servidores y el primer despliegue: así cada cambio fusionado se puede probar en
+un servidor real.
 
 ---
 
-## Fase 7. El servidor: la API y el sitio público
+## Los servidores
 
-La parte de servidor de la app, la API y la imagen web (la landing, los enlaces de la app y sus
-ficheros), va en un servidor Linux por entorno y la despliega el workflow **Deploy**
-([deploy-vps.md](deploy-vps.md) explica cada pieza). Haz del 7.0 al 7.7 dos veces: una para
-**staging** y otra para **producción**. Los comandos usan `app.acme.com`; usa el dominio del entorno
-que estás configurando: el de producción es el dominio de los enlaces de la app (`APP.linkDomain`,
-fase 2.2), el de staging otro (`staging.acme.com`).
+Cada API del proyecto funciona con sus imágenes en un servidor Linux propio por entorno, desplegada
+por su propio workflow ([deploy-vps.md](deploy-vps.md) explica cada pieza). Haz esta fase una vez
+por servidor y entorno: primero staging, después producción. Los valores que cambian entre
+servidores:
+<!-- prometeo:begin api -->
 
-Los pasos 7.1 a 7.5 construyen el servidor y la base de datos a mano, con cualquier proveedor. En
-DigitalOcean, Terraform puede construir el mismo servidor y una base de datos gestionada: haz el
-7.0, sáltate del 7.1 al 7.5 y sigue en el 7.6.
+**El servidor del producto**: el dominio `app.acme.com` (producción) o `staging.acme.com`; los
+ficheros en `deploy/vps`, en el servidor en `/srv/app`; la base de datos `app`; los entornos de
+GitHub `staging` y `production`; el workflow `deploy.yml`.
+<!-- prometeo:end api -->
+<!-- prometeo:begin audit -->
 
-### 7.0 En DigitalOcean, del 7.1 al 7.5 con Terraform (opcional)
+**El servidor de Audit Hub**: el dominio `audit.acme.com` (producción) o `audit-staging.acme.com`;
+los ficheros en `deploy/audit-vps`, en el servidor en `/srv/audit-hub`; la base de datos `audit`;
+los entornos de GitHub `audit-staging` y `audit-production`; el workflow `deploy-audit.yml`.
+<!-- prometeo:end audit -->
+
+Más abajo, `<domain>`, `<folder>` y `<database>` son los del servidor y el entorno que estás
+preparando, y `<env>` es `staging` o `production`. Los pasos desde
+[Crea el servidor](#crea-el-servidor) hasta [Crea la base de datos](#crea-la-base-de-datos)
+preparan a mano el servidor y la base de datos, con cualquier proveedor; en DigitalOcean, Terraform
+puede hacerlo en su lugar.
+
+### En DigitalOcean, con Terraform (opcional)
 
 Qué crea Terraform, cuánto cuesta y por qué:
 [deploy-vps.md](deploy-vps.md#provision-with-terraform-digitalocean). Necesitas Terraform 1.17
-([developer.hashicorp.com/terraform/install](https://developer.hashicorp.com/terraform/install);
-`terraform version` imprime `Terraform v1.17.` y cualquier número de parche) y un token de la API
-de DigitalOcean con permiso de escritura (**API → Tokens**).
-
-En tu equipo, la clave de despliegue de este entorno (como en el 7.4) y después el fichero de
-ajustes:
+(`terraform version` muestra `Terraform v1.17.`) y un token de la API de DigitalOcean con permiso
+de escritura (**API → Tokens**). En tu equipo, la clave de despliegue de este servidor, y después
+su fichero de ajustes:
 
 ```
-ssh-keygen -t ed25519 -N "" -C "github-deploy-production" -f deploy_production
+ssh-keygen -t ed25519 -N "" -C "github-deploy-<env>" -f deploy_<env>
 cd infra/terraform/digitalocean
-cp terraform.tfvars.example production.tfvars
+cp terraform.tfvars.example <env>.tfvars
 ```
 
-Edita `production.tfvars`: `project_name`, `environment`, `domain`, tu clave pública SSH
-(`admin_ssh_public_key`, el contenido de tu `~/.ssh/id_ed25519.pub`), el contenido de
-`deploy_production.pub` (`deploy_ssh_public_key`) y `alert_emails` (miembros verificados de tu
-equipo de DigitalOcean). Deja `admin_cidrs = ["0.0.0.0/0"]`: los runners de GitHub se conectan por
-SSH desde direcciones que cambian. Después (pega el token cuando `read` espere, y pulsa Enter):
+Edita `<env>.tfvars`: `project_name`, `environment`, `domain`, tu clave pública SSH
+(`admin_ssh_public_key`, el contenido de `~/.ssh/id_ed25519.pub`), el contenido de
+`deploy_<env>.pub` (`deploy_ssh_public_key`) y `alert_emails` (miembros verificados de tu equipo
+de DigitalOcean). Deja `admin_cidrs = ["0.0.0.0/0"]`: los runners de GitHub se conectan por SSH
+desde direcciones que cambian. Un estado de Terraform por servidor: un proyecto con dos servidores
+los mantiene separados ([deploy-vps.md](deploy-vps.md#state)).
+<!-- prometeo:begin audit -->
+
+Para el servidor de Audit Hub, también `deploy_path = "/srv/audit-hub"` y
+`database_name = "audit"`.
+<!-- prometeo:end audit -->
+
+Después créalo (pega el token cuando `read` espere, y pulsa Enter):
 
 ```
 read -rs DIGITALOCEAN_TOKEN && export DIGITALOCEAN_TOKEN
 terraform init
-terraform workspace new production
-terraform plan -var-file=production.tfvars -out=production.tfplan
-terraform apply production.tfplan
-rm production.tfplan
+terraform workspace new <env>
+terraform plan -var-file=<env>.tfvars -out=<env>.tfplan
+terraform apply <env>.tfplan
+rm <env>.tfplan
 ssh "$(terraform output -raw ssh_admin)" cloud-init status --wait
 ```
 
-La primera conexión SSH pregunta si confías en la clave del servidor: compara su huella con la que
+La primera conexión SSH pregunta si confiar en la clave del servidor: compara su huella con la que
 muestra el servidor en la **Droplet Console** de DigitalOcean (entra como `ops` y ejecuta
 `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`). Después apunta el dominio al servidor, salvo
-que lo haya hecho `manage_dns = true`: el registro que muestra `terraform output dns_record`, en
-tu proveedor de DNS. Por último, los roles de la base de datos y la clave del servidor para GitHub:
+que lo haya hecho `manage_dns = true`: el registro que muestra `terraform output dns_record`, en tu
+proveedor de DNS. Por último, los roles de la base de datos y la clave del servidor para GitHub:
 
 ```
 cd ../../..
 pnpm iac:database
-ssh-keyscan -t ed25519 app.acme.com > known_hosts_production
+ssh-keyscan -t ed25519 <domain> > known_hosts_<env>
 ```
 
-**Comprobación:** `cloud-init status --wait` termina con `status: done`; `pnpm iac:database` termina
-con `Done: the database app (owner app_migrator) and the role app_runtime.`;
-`ssh -i deploy_production deploy@app.acme.com 'docker ps'` imprime una tabla vacía (solo las
-cabeceras); `ssh-keygen -lf known_hosts_production` muestra la huella que comparaste.
+**Comprobación:** `cloud-init status --wait` termina con `status: done`; `pnpm iac:database`
+termina con
+`Done: the database <database> (owner app_migrator) and the role app_runtime.`;
+`ssh -i deploy_<env> deploy@<domain> 'docker ps'` muestra una tabla vacía (solo las cabeceras);
+`ssh-keygen -lf known_hosts_<env>` muestra la huella que comparaste. Sigue en
+[Copia los ficheros de despliegue al servidor](#copia-los-ficheros-de-despliegue-al-servidor).
 
-**Si falla:**
+**Si falla:** `401` o `Unable to authenticate you`: `DIGITALOCEAN_TOKEN` no está exportada en esta
+terminal, o el token no tiene permiso de escritura. `Invalid value for variable`: el valor que
+nombra (`variables.tf` dice qué acepta cada uno). `SSH Key is already in use on your account`: una
+clave de despliegue por servidor y entorno, o borra la antigua (**Settings → Security**).
+`Provider produced inconsistent result after apply`: la IP reservada apareció tarde;
+`terraform import -var-file=<env>.tfvars digitalocean_reserved_ip.app <address>`, y después plan y
+apply otra vez. `The workspace (...) is not the environment (...)`:
+`terraform workspace select <env>`. `status: error`: `/var/log/cloud-init-output.log` en el
+servidor nombra el comando que falló. `pnpm iac:database`: `Permission denied (publickey)`: tu
+clave SSH no es `admin_ssh_public_key`.
 
-| Mensaje                                              | Causa y solución                                                                                                                                                                                                                          |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `401`, `Unable to authenticate you`                  | `DIGITALOCEAN_TOKEN` no está exportado en esta terminal, o el token no puede escribir                                                                                                                                                     |
-| `Invalid value for variable`                         | el valor que nombra en `production.tfvars`; `variables.tf` dice qué acepta cada uno                                                                                                                                                       |
-| `SSH Key is already in use on your account`          | esta clave de despliegue ya está en DigitalOcean (otro entorno, un intento anterior): una clave de despliegue por entorno, o borra la antigua allí (**Settings → Security**)                                                              |
-| `Provider produced inconsistent result after apply`  | la nueva IP reservada tardó en aparecer en la API de DigitalOcean: `terraform import -var-file=production.tfvars digitalocean_reserved_ip.app <dirección>` (la dirección en **Networking → Reserved IPs**), después plan y apply de nuevo |
-| `The workspace (...) is not the environment (...)`   | `terraform workspace select production`                                                                                                                                                                                                   |
-| `status: error`                                      | `/var/log/cloud-init-output.log` en el servidor dice qué comando falló                                                                                                                                                                    |
-| `pnpm iac:database`: `Permission denied (publickey)` | tu clave SSH no es la de `admin_ssh_public_key`                                                                                                                                                                                           |
-
-### 7.1 Crea el servidor
+### Crea el servidor
 
 En la consola de tu proveedor: un servidor con **Ubuntu 24.04 LTS**, 2 vCPU y 4 GB de RAM o más,
 una IPv4 pública y tu clave pública SSH personal para el primer acceso. Si el proveedor tiene
-firewall, permite TCP 22, 80 y 443, y UDP 443.
+cortafuegos, permite TCP 22, 80 y 443, y UDP 443.
 
-**Comprobación:** `ssh root@<IP del servidor>` (o el usuario que indique el proveedor) abre una shell
-en el servidor.
+**Comprobación:** `ssh root@<server IP>` (o el usuario que indique el proveedor) abre una shell en
+el servidor.
 
-### 7.2 Apunta el dominio al servidor
+### Apunta el dominio al servidor
 
-En tu proveedor de DNS: un registro **A** `app.acme.com` → la IPv4 del servidor. Ningún registro
-**AAAA**: el despliegue sirve solo IPv4 ([deploy-vps.md](deploy-vps.md#2-create-the-server) explica
+En tu proveedor de DNS: un registro **A** `<domain>` → la IPv4 del servidor. Ningún registro
+**AAAA**: el despliegue solo sirve IPv4 ([deploy-vps.md](deploy-vps.md#2-create-the-server) explica
 por qué).
 
-**Comprobación**, después de unos minutos: `nslookup app.acme.com` responde con la dirección del
+**Comprobación**, al cabo de unos minutos: `nslookup <domain>` responde con la dirección del
 servidor.
 
-### 7.3 Instala Docker y cierra el firewall
+### Instala Docker y cierra el cortafuegos
 
-Conectado al servidor, copia estas líneas, un bloque cada vez:
+Conectado al servidor, un bloque cada vez:
 
 ```
 sudo apt-get update
@@ -654,61 +1048,60 @@ sudo apt-get install -y unattended-upgrades
 sudo dpkg-reconfigure --priority=low unattended-upgrades
 ```
 
-**Comprobación:** `docker compose version` imprime `Docker Compose version v2` o posterior;
-`sudo ufw status` lista OpenSSH, 80 y 443 como `ALLOW`.
+**Comprobación:** `docker compose version` muestra `Docker Compose version v2` o posterior;
+`sudo ufw status` muestra OpenSSH, 80 y 443 como `ALLOW`.
 
-### 7.4 Crea el usuario de despliegue
+### Crea el usuario de despliegue
 
 En el servidor:
 
 ```
 sudo adduser --disabled-password --gecos "" deploy
 sudo usermod -aG docker deploy
-sudo install -d -m 755 -o deploy -g deploy /srv/app
+sudo install -d -m 755 -o deploy -g deploy <folder>
 sudo install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
 ```
 
-En **tu equipo**, una clave para que GitHub se conecte (una por entorno; sin frase de contraseña):
+En **tu equipo**, una clave con la que se conecta GitHub (una por servidor y entorno; sin frase de
+paso):
 
 ```
-ssh-keygen -t ed25519 -N "" -C "github-deploy-production" -f deploy_production
-scp deploy_production.pub <tu usuario>@app.acme.com:/tmp/deploy.pub
-ssh <tu usuario>@app.acme.com 'sudo install -m 600 -o deploy -g deploy /tmp/deploy.pub /home/deploy/.ssh/authorized_keys && rm /tmp/deploy.pub'
-ssh-keyscan -t ed25519 app.acme.com > known_hosts_production
+ssh-keygen -t ed25519 -N "" -C "github-deploy-<env>" -f deploy_<env>
+scp deploy_<env>.pub <your user>@<domain>:/tmp/deploy.pub
+ssh <your user>@<domain> 'sudo install -m 600 -o deploy -g deploy /tmp/deploy.pub /home/deploy/.ssh/authorized_keys && rm /tmp/deploy.pub'
+ssh-keyscan -t ed25519 <domain> > known_hosts_<env>
 ```
 
-**Comprobación:** `ssh -i deploy_production deploy@app.acme.com 'docker ps'` imprime una tabla vacía
-(solo las cabeceras). Compara la clave de `known_hosts_production` con la clave de host que muestra
-la consola de tu proveedor (o ejecuta `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` en el
-servidor y `ssh-keygen -lf known_hosts_production` en tu equipo: las huellas tienen que coincidir).
+**Comprobación:** `ssh -i deploy_<env> deploy@<domain> 'docker ps'` muestra una tabla vacía (solo
+las cabeceras). `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` en el servidor y
+`ssh-keygen -lf known_hosts_<env>` en tu equipo muestran la misma huella.
 
-### 7.5 Crea la base de datos
+### Crea la base de datos
 
-**En el servidor** (por defecto): aquí no hay nada que hacer. El 7.6 deja `COMPOSE_PROFILES=db` en
-`server.env`, y el primer despliegue arranca PostgreSQL allí y crea la base de datos `app` y sus
-roles, con las contraseñas que genera el 7.6 ([deploy-vps.md](deploy-vps.md#on-this-server)).
+**En el servidor** (la opción por defecto): aquí no hay nada que hacer. Los ficheros de despliegue
+mantienen `COMPOSE_PROFILES=db` en `server.env`, y el primer despliegue arranca allí PostgreSQL y
+crea la base de datos y sus roles, con las contraseñas generadas en el paso siguiente
+([deploy-vps.md](deploy-vps.md#on-this-server)).
 
 **Una base de datos gestionada:** en la consola de tu proveedor, un **PostgreSQL 16 o posterior**
-gestionado: en la misma región que el servidor, con **backups automáticos** y **point-in-time
-recovery** activados, **protección contra borrado** (deletion protection) activada, y acceso solo
-desde la IP del servidor (o una red privada). Apunta su nombre de host.
-
-Genera dos contraseñas (`openssl rand -hex 24`, dos veces) y guárdalas en el gestor de contraseñas.
-Después, conectado como el administrador del proveedor
-(`psql "<cadena de conexión del administrador>"`):
+gestionado: la región del servidor, las **copias de seguridad automáticas** y la **recuperación a
+un momento dado** activadas, la **protección contra el borrado** activada, acceso solo desde la IP
+del servidor (o desde una red privada). Genera dos contraseñas (`openssl rand -hex 24`, dos veces)
+y guárdalas en el gestor de contraseñas. Después, conectado como el administrador del proveedor
+(`psql "<admin connection string>"`):
 
 ```sql
-CREATE ROLE app_migrator LOGIN PASSWORD '<contraseña de app_migrator>';
+CREATE ROLE app_migrator LOGIN PASSWORD '<migrator password>';
 GRANT app_migrator TO CURRENT_USER;
-CREATE DATABASE app OWNER app_migrator;
-CREATE ROLE app_runtime LOGIN PASSWORD '<contraseña de app_runtime>' CONNECTION LIMIT 50;
+CREATE DATABASE <database> OWNER app_migrator;
+CREATE ROLE app_runtime LOGIN PASSWORD '<runtime password>' CONNECTION LIMIT 50;
 ```
 
-Después, conectado **como `app_migrator`** a la base de datos `app`
-(`psql "postgresql://app_migrator:<contraseña de app_migrator>@<host>:5432/app?sslmode=require"`):
+Después, conectado **como `app_migrator`** a esa base de datos
+(`psql "postgresql://app_migrator:<migrator password>@<host>:5432/<database>?sslmode=require"`):
 
 ```sql
-GRANT CONNECT ON DATABASE app TO app_runtime;
+GRANT CONNECT ON DATABASE <database> TO app_runtime;
 GRANT USAGE ON SCHEMA public TO app_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_runtime;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app_runtime;
@@ -716,48 +1109,31 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO app_runtime;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO app_runtime;
 ```
 
-**Comprobación:** cada sentencia responde `CREATE ROLE`, `GRANT ROLE`, `CREATE DATABASE`, `GRANT` o
-`ALTER DEFAULT PRIVILEGES`, sin errores. Sin `GRANT app_migrator TO CURRENT_USER`, PostgreSQL 16 y
-posteriores rechazan `CREATE DATABASE` (`must be able to SET ROLE "app_migrator"`): los
-administradores de los proveedores no son superusuarios. El migrador será el propietario del
-esquema y quien lo cambie; la API se conecta como `app_runtime`, que solo lee y escribe datos (no
-el historial de migraciones: las migraciones del primer despliegue le retiran sus derechos sobre
-él).
+**Comprobación:** cada sentencia responde `CREATE ROLE`, `GRANT ROLE`, `CREATE DATABASE`, `GRANT`
+o `ALTER DEFAULT PRIVILEGES`, sin errores. Sin `GRANT app_migrator TO CURRENT_USER`, PostgreSQL 16
+y posteriores rechazan `CREATE DATABASE` (`must be able to SET ROLE "app_migrator"`). El migrador
+es el dueño del esquema y lo cambia; la API se conecta como `app_runtime`, que solo lee y escribe
+datos.
 
-### 7.6 Copia los ficheros de despliegue al servidor
+### Copia los ficheros de despliegue al servidor
 
-Desde la carpeta del proyecto en tu equipo:
+Desde la carpeta del proyecto en tu equipo, y después en el servidor como `deploy`
+(`ssh -i deploy_<env> deploy@<domain>`), cada fichero a partir de su ejemplo. Con una base de datos
+gestionada, sáltate `db.env` y `backup.env` y sus líneas de abajo. Los secretos se generan en el
+servidor y se escriben en cada fichero que los necesita; nunca aparecen en la pantalla.
+<!-- prometeo:begin api -->
+
+**El servidor del producto:**
 
 ```
-scp deploy/vps/* deploy@app.acme.com:/srv/app/
+scp deploy/vps/* deploy@<domain>:/srv/app/
 ```
-
-Más adelante, cuando una release cambie alguno de estos ficheros (Dependabot actualiza las imágenes
-de Caddy, PostgreSQL y Redis en `deploy/vps`), el workflow Deploy se detiene en **Check the server's
-deploy files** hasta que los vuelvas a copiar
-([deploy-vps.md](deploy-vps.md#update-the-server-files)).
-
-En el servidor, como `deploy` (`ssh -i deploy_production deploy@app.acme.com`), cada fichero
-desde su ejemplo (con una base de datos gestionada, sáltate `db.env` y `backup.env`):
 
 ```
 cd /srv/app
 chmod 755 deploy.sh rollback.sh db-init.sh backup.sh
-cp server.env.example server.env
-cp api.env.example api.env
-cp migrate.env.example migrate.env
-cp web.env.example web.env
-cp redis.env.example redis.env
-cp db.env.example db.env
-cp backup.env.example backup.env
+for f in server api migrate web redis db backup; do cp "$f.env.example" "$f.env"; done
 chmod 600 *.env
-```
-
-Después, los secretos: se generan en el servidor y se escriben en cada fichero que los necesita, sin
-aparecer nunca en pantalla (con una base de datos gestionada, quita las líneas de `db.env` y
-`backup.env`):
-
-```
 migrator=$(openssl rand -hex 24) runtime=$(openssl rand -hex 24) backup=$(openssl rand -hex 24) redis=$(openssl rand -hex 24)
 sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|; s|^APP_MIGRATOR_PASSWORD=.*|APP_MIGRATOR_PASSWORD=$migrator|; s|^APP_RUNTIME_PASSWORD=.*|APP_RUNTIME_PASSWORD=$runtime|; s|^APP_BACKUP_PASSWORD=.*|APP_BACKUP_PASSWORD=$backup|" db.env
 sed -i "s|^PGPASSWORD=.*|PGPASSWORD=$backup|" backup.env
@@ -767,205 +1143,328 @@ sed -i "s|<APP_MIGRATOR_PASSWORD>|$migrator|" migrate.env
 unset migrator runtime backup redis
 ```
 
-Edita cada fichero (`nano <fichero>`, guarda con `Ctrl+O`, sal con `Ctrl+X`):
+Después edita cada fichero (`nano <file>`, guarda con `Ctrl+O`, sal con `Ctrl+X`):
 
-| Fichero       | Define                                                                                                                                                                                                                                           |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `server.env`  | `APP_DOMAIN=app.acme.com`; deja `COMPOSE_PROFILES=db` (la base de datos en el servidor), o borra esa línea (una base de datos gestionada)                                                                                                        |
-| `api.env`     | `APP_ENVIRONMENT=production` (o `staging`), `APP_ORIGIN=https://app.acme.com`; con una base de datos gestionada, también `DATABASE_URL=postgresql://app_runtime:<contraseña de app_runtime>@<host de la base de datos>:5432/app?sslmode=require` |
-| `migrate.env` | nada, con la base de datos en el servidor; con una gestionada, `DATABASE_URL=postgresql://app_migrator:<contraseña de app_migrator>@<host de la base de datos>:5432/app?sslmode=require`                                                         |
-| `web.env`     | nada todavía: la identidad de la app llega en las fases 8 y 10 (abajo)                                                                                                                                                                           |
+| Fichero       | Qué poner                                                                                                                                                                                       |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `server.env`  | `APP_DOMAIN=<domain>`; deja `COMPOSE_PROFILES=db` (la base de datos en el servidor), o borra esa línea (una base de datos gestionada)                                                           |
+| `api.env`     | `APP_ENVIRONMENT=<env>`, `APP_ORIGIN=https://<domain>`; con una base de datos gestionada, también `DATABASE_URL=postgresql://app_runtime:<runtime password>@<db host>:5432/app?sslmode=require` |
+| `migrate.env` | nada con la base de datos en el servidor; con una gestionada, `DATABASE_URL=postgresql://app_migrator:<migrator password>@<db host>:5432/app?sslmode=require`                                   |
+| `web.env`     | los ajustes de la imagen web pública: más abajo                                                                                                                                                 |
 
-Con Terraform (7.0), los dos valores de `DATABASE_URL` ya están completos: en
-`infra/terraform/digitalocean` en tu equipo, `terraform output -raw database_runtime_url`
-(`api.env`) y `terraform output -raw database_migrator_url` (`migrate.env`).
+**El correo** (lo necesitan el registro, la recuperación de contraseña, las invitaciones y los
+cambios de correo): en `api.env`,
+`MAIL_SMTP_URL=smtps://<user>:<password, percent-encoded>@<provider host>:465` y
+`MAIL_FROM="Acme <no-reply@acme.com>"`, con SPF, DKIM y DMARC en el proveedor
+([manual.es.md](manual.es.md#correo)).
+<!-- prometeo:end api -->
+<!-- prometeo:begin web -->
 
-Con una base de datos gestionada en DigitalOcean o Amazon RDS, cuyos certificados vienen de la CA
-propia del proveedor, termina las dos URL con `?sslmode=require&uselibpqcompat=true` (las salidas de
-Terraform ya lo hacen): si no, la API rechaza el certificado (un error de certificado como
-`self-signed certificate in certificate chain`,
-[deploy-vps.md](deploy-vps.md#6-the-files-on-the-server)).
+**La app web** (`web.env`): `APP_ENVIRONMENT=<env>`; su DSN de Sentry llega en
+[Monitorización y alertas](#monitorización-y-alertas).
+<!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
 
-**Correo** (opcional, pero el registro, la recuperación de contraseña, las invitaciones y los
-cambios de email de la app lo necesitan): en `api.env`,
-`MAIL_SMTP_URL=smtps://<usuario>:<contraseña, codificada con %>@<host del proveedor>:465` y
-`MAIL_FROM="Acme <no-reply@acme.com>"` de tu proveedor de correo (Amazon SES, Postmark, Resend,
-Brevo...), y en el proveedor, SPF, DKIM y DMARC para `acme.com` ([manual](manual.es.md#53-correo)).
-Tras el primer despliegue (7.8),
-`docker compose --env-file server.env --env-file release.env run --rm -T api node dist/infrastructure/mail/mail.cli.js test --to <tú>`
-debe imprimir `Delivered`. Si termina en `connection` o se agota el tiempo, puede que el servidor no
-tenga permitido enviar SMTP (DigitalOcean bloquea los puertos 25, 465 y 587 en muchas cuentas): usa
-el puerto 2525 del proveedor (`smtp://<usuario>:<contraseña>@<host del proveedor>:2525`, STARTTLS) o
-pide al soporte de DigitalOcean que lo desbloquee.
-
-**Notificaciones push** (opcional): en `api.env`, `PUSH_ENABLED=true` y
+**Las notificaciones push** (opcional): en `api.env`, `PUSH_ENABLED=true` y
 `EXPO_ACCESS_TOKEN=<token>`, un token de acceso de tu cuenta de Expo (expo.dev → **Settings →
-Access tokens** → crea uno), con la seguridad reforzada de push activada en esa misma página
-([manual](manual.es.md#59-notificaciones-push)). Los teléfonos necesitan las credenciales de 8.4.
-Tras el primer despliegue (7.8),
-`docker compose --env-file server.env --env-file release.env run --rm -T api node dist/infrastructure/push/push.cli.js status`
-debe imprimir `Push is on.`
-
-**La identidad de la app** (`web.env`), cuando la tengas: el Team ID de Apple y el identificador del
-bundle (fase 8.3, cuando EAS registra la app), y el application id de Android con la huella SHA-256
-de la clave de firma de Google (fase 10, cuando Play App Signing la custodia): descomenta las cuatro
-líneas de `web.env`, rellénalas y vuelve a crear el contenedor web
+Access tokens**), con la seguridad reforzada de push activada en esa página
+([manual.es.md](manual.es.md#notificaciones-push)). **La identidad de la app** (`web.env`), cuando
+la tengas: el Apple Team ID y el bundle identifier (cuando EAS registre la app, en
+[Las credenciales de firma](#las-credenciales-de-firma)), el application id de Android y la huella
+SHA-256 de la clave de firma de apps de Google (cuando Play App Signing la tenga, en
+[Las fichas de las tiendas](#las-fichas-de-las-tiendas)): descomenta las cuatro líneas y
+rellénalas, y después vuelve a crear el contenedor web
 (`docker compose --env-file server.env --env-file release.env up -d --wait web`). Hasta entonces,
-los enlaces de los correos abren la página open-in-app en vez de la app
-([deploy-vps.md](deploy-vps.md#6-the-files-on-the-server)).
+los enlaces de los correos se abren en el navegador.
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin audit -->
 
-**Comprobación:** `ls -l /srv/app` muestra cada fichero `.env` como `-rw-------` (solo `deploy` puede
-leerlos), y `grep -nE '^[^#].*(<|example\.com)|^[A-Z_]+=$' *.env` no imprime nada (no queda ningún
-marcador, dominio de ejemplo ni valor vacío).
+**El servidor de Audit Hub:**
 
-### 7.7 Dale a GitHub los datos del servidor
+```
+scp deploy/audit-vps/* deploy@<domain>:/srv/audit-hub/
+```
 
-Una vez para el repositorio:
+```
+cd /srv/audit-hub
+chmod 755 deploy.sh rollback.sh db-init.sh backup.sh
+for f in server api migrate panel redis db backup; do cp "$f.env.example" "$f.env"; done
+chmod 600 *.env
+migrator=$(openssl rand -hex 24) runtime=$(openssl rand -hex 24) backup=$(openssl rand -hex 24) redis=$(openssl rand -hex 24)
+sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|; s|^APP_MIGRATOR_PASSWORD=.*|APP_MIGRATOR_PASSWORD=$migrator|; s|^APP_RUNTIME_PASSWORD=.*|APP_RUNTIME_PASSWORD=$runtime|; s|^APP_BACKUP_PASSWORD=.*|APP_BACKUP_PASSWORD=$backup|" db.env
+sed -i "s|^PGPASSWORD=.*|PGPASSWORD=$backup|" backup.env
+sed -i "s|^REDIS_PASSWORD=.*|REDIS_PASSWORD=$redis|" redis.env
+sed -i "s|<APP_RUNTIME_PASSWORD>|$runtime|; s|<REDIS_PASSWORD>|$redis|; s|^JWT_ACCESS_SECRET=.*|JWT_ACCESS_SECRET=$(openssl rand -hex 32)|; s|^AUDIT_SECRETS_KEY=.*|AUDIT_SECRETS_KEY=$(openssl rand -hex 32)|; s|^AUDIT_INTEGRITY_KEY=.*|AUDIT_INTEGRITY_KEY=$(openssl rand -hex 32)|" api.env
+sed -i "s|<APP_MIGRATOR_PASSWORD>|$migrator|" migrate.env
+unset migrator runtime backup redis
+```
+
+Guarda también `AUDIT_SECRETS_KEY` y `AUDIT_INTEGRITY_KEY` en el gestor de contraseñas
+(`grep -E '^AUDIT_(SECRETS|INTEGRITY)_KEY=' api.env`): perder la primera es perder los secretos que
+guarda Audit Hub, y la segunda firma los sellos del registro de auditoría. Después edita cada
+fichero (`nano <file>`):
+
+| Fichero       | Qué poner                                                                                                                                                                                         |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `server.env`  | `APP_DOMAIN=<domain>`; deja `COMPOSE_PROFILES=db`, o borra esa línea (una base de datos gestionada)                                                                                               |
+| `api.env`     | `APP_ENVIRONMENT=<env>`, `APP_ORIGIN=https://<domain>`; con una base de datos gestionada, también `DATABASE_URL=postgresql://app_runtime:<runtime password>@<db host>:5432/audit?sslmode=require` |
+| `migrate.env` | con una base de datos gestionada, `DATABASE_URL=postgresql://app_migrator:<migrator password>@<db host>:5432/audit?sslmode=require`                                                               |
+| `panel.env`   | `APP_ENVIRONMENT=<env>`                                                                                                                                                                           |
+
+**El correo** (lo necesitan las invitaciones, la recuperación de contraseña y los correos de
+alerta): `MAIL_SMTP_URL` y `MAIL_FROM` en `api.env`, como en cualquier API
+([audit/operations.md](audit/operations.md#email)). **Los canales de alerta** (opcional):
+`AUDIT_SLACK_WEBHOOK_URL` o `AUDIT_TEAMS_WEBHOOK_URL`
+([audit/operations.md](audit/operations.md#alert-notifications)). **La geolocalización de IP**
+(opcional): los ficheros y las variables `GEOIP_*` de
+[audit/operations.md](audit/operations.md#ip-geolocation).
+<!-- prometeo:end audit -->
+
+Con Terraform, los dos valores de `DATABASE_URL` ya están completos: en
+`infra/terraform/digitalocean`, `terraform output -raw database_runtime_url` (`api.env`) y
+`terraform output -raw database_migrator_url` (`migrate.env`). Con una base de datos gestionada en
+DigitalOcean o en Amazon RDS, termina las dos URL con `?sslmode=require&uselibpqcompat=true` en su
+lugar (las salidas de Terraform ya lo hacen), o la API rechaza el certificado del proveedor
+([deploy-vps.md](deploy-vps.md#6-the-files-on-the-server)). Si una prueba de correo después del
+primer despliegue termina en un timeout, puede que el servidor no tenga permitido enviar SMTP
+(DigitalOcean bloquea los puertos 25, 465 y 587 en muchas cuentas): usa el puerto 2525 del
+proveedor o pregunta a su soporte.
+
+Más adelante, cuando una release cambie uno de estos ficheros (Dependabot actualiza las imágenes de
+Caddy, PostgreSQL y Redis), el despliegue se detiene en **Check the server's deploy files** hasta
+que vuelvas a copiarlos ([deploy-vps.md](deploy-vps.md#update-the-server-files)).
+
+**Comprobación:** `ls -l <folder>` muestra cada fichero `.env` como `-rw-------`, y
+`grep -nE '^[^#].*(<|example\.com)|^[A-Z_]+=$' *.env` no muestra nada (no queda ningún valor de
+ejemplo, ningún dominio de ejemplo ni ningún valor vacío).
+
+### Dale a GitHub los datos del servidor
+
+Para el entorno que estás preparando. Guarda `deploy_<env>` en el gestor de contraseñas, y después
+bórralo de tu equipo junto con `known_hosts_<env>`.
+<!-- prometeo:begin api -->
+
+**El servidor del producto** (`<env>` es `staging` o `production`):
 
 ```
 gh variable set DEPLOY_TARGET --body vps
-gh variable set IMAGE_PREFIX --body ghcr.io/<owner>/<repo>
+gh variable set DEPLOY_HOST --env <env> --body <domain>
+gh variable set PUBLIC_URL --env <env> --body https://<domain>
+gh secret set DEPLOY_SSH_KEY --env <env> < deploy_<env>
+gh secret set DEPLOY_KNOWN_HOSTS --env <env> < known_hosts_<env>
 ```
 
-(`IMAGE_PREFIX` en minúsculas: `ghcr.io/acme/acme-app`.)
+**Comprobación:** **Settings → Environments → `<env>`** muestra `DEPLOY_HOST`, `PUBLIC_URL`,
+`DEPLOY_SSH_KEY` y `DEPLOY_KNOWN_HOSTS`; las variables del repositorio muestran `DEPLOY_TARGET`.
+<!-- prometeo:end api -->
+<!-- prometeo:begin audit -->
 
-Los entornos `staging` y `production` (Settings → Environments → New environment; ramas de
-despliegue: solo `main`; producción con revisores obligatorios, como ya tiene `production` para
-EAS, [ci-cd.md](ci-cd.md#environments)). Para el entorno que estás configurando (aquí `production`;
-`staging` la otra vez):
-
-```
-gh variable set DEPLOY_HOST --env production --body app.acme.com
-gh variable set PUBLIC_URL --env production --body https://app.acme.com
-gh secret set DEPLOY_SSH_KEY --env production < deploy_production
-gh secret set DEPLOY_KNOWN_HOSTS --env production < known_hosts_production
-```
-
-Guarda `deploy_production` en el gestor de contraseñas, y después bórralo de tu equipo junto con
-`known_hosts_production`.
-
-**Comprobación:** **Settings → Environments → production** lista las variables `DEPLOY_HOST`,
-`PUBLIC_URL` y los secretos `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` (junto a `EXPO_TOKEN`);
-**Settings → Secrets and variables → Actions → Variables** lista `DEPLOY_TARGET` e `IMAGE_PREFIX`.
-
-Ahora repite el 7.0 o del 7.1 al 7.5, y después el 7.6 y el 7.7, para el otro entorno.
-
-### 7.8 Despliega en staging
+**El servidor de Audit Hub** (los entornos `audit-staging` y `audit-production`):
 
 ```
-gh workflow run deploy.yml --ref main -f environment=staging -f ref=main
+gh variable set AUDIT_DEPLOY_TARGET --body vps
+gh variable set DEPLOY_HOST --env audit-<env> --body <domain>
+gh variable set PUBLIC_URL --env audit-<env> --body https://<domain>
+gh secret set DEPLOY_SSH_KEY --env audit-<env> < deploy_<env>
+gh secret set DEPLOY_KNOWN_HOSTS --env audit-<env> < known_hosts_<env>
+```
+
+**Comprobación:** **Settings → Environments → `audit-<env>`** muestra los mismos cuatro; las
+variables del repositorio muestran `AUDIT_DEPLOY_TARGET`.
+<!-- prometeo:end audit -->
+
+Ahora repite la fase para el otro entorno, y para el otro servidor si el proyecto tiene uno.
+
+---
+
+## El primer despliegue
+
+### Despliega en staging
+
+```
+gh workflow run <workflow> --ref main -f environment=staging -f ref=main
 gh run watch
 ```
 
-Tarda 15–25 minutos la primera vez. Los jobs, en orden: Resolve the commit → Gates → Publish
-api / api-migrate / web → Release to staging (server).
+`<workflow>` es el del servidor ([Los servidores](#los-servidores) lo nombra). La primera vez tarda
+15–25 minutos. Los jobs, en orden: Resolve the commit → Gates → Publish (uno por imagen) → Release
+to the environment (server).
 
-**Comprobación:** la ejecución termina en verde; su resumen lista los tres digests de las imágenes; el
-último paso imprime `Smoke test passed (public URL only).`; https://staging.acme.com abre la landing
-con un certificado válido (el candado), y https://staging.acme.com/release.json nombra el commit
-desplegado.
+**Comprobación:** la ejecución termina en verde; su resumen muestra los tres digests de las
+imágenes; el último paso muestra `Smoke test passed (public URL only).`; `https://<domain>` se abre
+con un certificado válido (el candado).
+<!-- prometeo:begin api -->
 
-**Si falla:**
+En el servidor del producto, `https://staging.acme.com/release.json` nombra el commit desplegado.
+<!-- prometeo:end api -->
+<!-- prometeo:begin audit -->
 
-| Paso que falla                                                  | Causa y arreglo                                                                                                                                                                                                                       |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Gates                                                           | lo mismo que un CI en rojo: abre el log del job que falla                                                                                                                                                                             |
-| Publish: "The registry is ghcr.io"                              | `IMAGE_PREFIX` tiene que ser `ghcr.io/<owner>/<repo>` en minúsculas (7.7)                                                                                                                                                             |
-| Publish: "Scan the pushed image"                                | un aviso HIGH o CRITICAL con arreglo en la imagen publicada, como en el escaneo de imágenes de los gates: actualiza la imagen base o la dependencia ([security.md](security.md#container-images))                                     |
-| Environment settings                                            | falta una variable o un secreto del entorno (7.7)                                                                                                                                                                                     |
-| Deploy on the server: `Permission denied (publickey)`           | la clave pública no está en `/home/deploy/.ssh/authorized_keys`, o `DEPLOY_SSH_KEY` tiene la clave privada equivocada (7.4)                                                                                                           |
-| `Host key verification failed`                                  | `DEPLOY_KNOWN_HOSTS` no coincide con el servidor (7.4)                                                                                                                                                                                |
-| Check the server's deploy files: "Server files out of date"     | una release cambió un fichero de `deploy/vps`: vuelve a copiarlos ([deploy-vps.md](deploy-vps.md#update-the-server-files))                                                                                                            |
-| `server.env is missing` (o `redis.env`, `db.env`, `backup.env`) | el 7.6 no se hizo, o no entero, en ese servidor                                                                                                                                                                                       |
-| `the data services did not start`                               | PostgreSQL o Redis no arrancaron: sus logs en el servidor (`docker logs app-db-1`, `docker logs app-redis-1`) dicen la causa, normalmente una contraseña del 7.6 ([troubleshooting.md](troubleshooting.md#deployment-and-operations)) |
-| The migration failed                                            | `migrate.env`: contraseña o host equivocados, o la base de datos no es accesible desde el servidor (7.5)                                                                                                                              |
-| The rollout failed                                              | el log del paso termina con las últimas líneas de log de los contenedores nuevos, y después la release anterior vuelve a arrancar; normalmente es `api.env` (`DATABASE_URL`, `JWT_ACCESS_SECRET`)                                     |
-| Smoke test, errores de certificado                              | el DNS todavía no apunta al servidor, o los puertos 80/443 están cerrados (7.2, 7.3)                                                                                                                                                  |
+En el servidor de Audit Hub, `https://audit-staging.acme.com/app-config.json` lo muestra como
+`release`.
+<!-- prometeo:end audit -->
 
-### 7.9 Míralo
+**Si falla**, según el paso que falla:
 
-Abre https://staging.acme.com: la landing, en inglés, y en español en `/es/`;
-https://staging.acme.com/app/reset-password muestra la página open-in-app. Apunta tu
-`apps/mobile/.env` local a él (`EXPO_PUBLIC_API_URL=https://staging.acme.com` y después
-`pnpm start`): nadie puede iniciar sesión todavía, las bases de datos de producción no tienen
-cuentas.
+- **Gates**: lo mismo que un CI en rojo; abre el log del job que falla.
+- **Publish**, "The registry is ghcr.io": `IMAGE_PREFIX` tiene que ser `ghcr.io/<owner>/<repo>` en
+  minúsculas. "Scan the pushed image": un aviso HIGH o CRITICAL con arreglo; actualiza la imagen
+  base o la dependencia ([security.md](security.md#container-images)).
+- **Environment settings**: falta una variable o un secreto del entorno.
+- **Deploy on the server**, `Permission denied (publickey)`: la clave pública no está en
+  `/home/deploy/.ssh/authorized_keys`, o la clave privada de `DEPLOY_SSH_KEY` no es la correcta.
+  `Host key verification failed`: `DEPLOY_KNOWN_HOSTS` no coincide con el servidor.
+- **Check the server's deploy files**, "Server files out of date": vuelve a copiar los ficheros.
+- `server.env is missing` (u otro `.env`): no están todos los ficheros de despliegue en ese
+  servidor.
+- `the data services did not start`: PostgreSQL o Redis no arrancó; sus logs en el servidor
+  (`docker compose --env-file server.env ps`, y después `docker logs <container>`) nombran la causa,
+  normalmente una contraseña ([troubleshooting.md](troubleshooting.md#deployment-and-operations)).
+- **The migration failed**: `migrate.env` (contraseña, host), o la base de datos no es accesible.
+- **The rollout failed**: el log del paso termina con las últimas líneas de los contenedores
+  nuevos, y la release anterior vuelve a arrancar; normalmente es `api.env`.
+- **Smoke test**, errores de certificado: el DNS todavía no apunta al servidor, o los puertos 80 y
+  443 están cerrados.
 
-### 7.10 Crea el primer administrador
+El runbook de un despliegue fallido:
+[incident-response.md](incident-response.md#9-failed-deployment).
 
-En el servidor, como `deploy`:
+### Míralo
+
+Abre lo que sirve staging. Nadie puede iniciar sesión todavía: la base de datos de un servidor no
+tiene cuentas.
+<!-- prometeo:begin landing -->
+
+`https://staging.acme.com` abre la landing, y `/es/` la de español.
+<!-- prometeo:end landing -->
+<!-- prometeo:begin web -->
+
+`https://staging.acme.com/app/` abre la página de inicio de sesión de la app web.
+<!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
+
+`https://staging.acme.com/app/reset-password` muestra la página que abren los enlaces de la app en
+un navegador. Apunta tu `apps/mobile/.env` local a staging
+(`EXPO_PUBLIC_API_URL=https://staging.acme.com`: la imagen web reenvía `/api` a la API), y después
+`pnpm start`.
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin audit -->
+
+`https://audit-staging.acme.com` abre la página de inicio de sesión de Audit Hub.
+<!-- prometeo:end audit -->
+
+### Crea el primer administrador
+
+En el servidor, como `deploy`, en la carpeta del servidor (`cd <folder>`):
 
 ```
-cd /srv/app
 read -rs PASSWORD
 ```
 
-Escribe la contraseña (15 caracteres o más, unas cuantas palabras funcionan bien; no se muestra
-nada), pulsa Enter y después:
+Escribe la contraseña (15 caracteres o más; unas cuantas palabras funcionan bien; no se muestra
+nada), pulsa Enter, y después:
 
 ```
 printf '%s' "$PASSWORD" | docker compose --env-file server.env --env-file release.env \
   run --rm -T api node dist/users/create-user.cli.js \
-  --email <email del primer administrador> --name "<Nombre>" --role admin
+  --email <first admin email> --name "<Name>" --role admin
 unset PASSWORD
 ```
 
-**Comprobación:** imprime `Created the admin account <email> (<id>).`; inicia sesión desde la app con
-ese email y esa contraseña; Ajustes muestra **Administration**, desde donde se invita por email al
-resto del equipo.
+**Comprobación:** muestra `Created the admin account <email> (<id>).`
+<!-- prometeo:begin web -->
 
-### 7.11 Ensaya un rollback (staging)
+En el producto, inicia sesión en la app web con ese correo y esa contraseña: aparecen **Users** e
+**Invitations**, desde donde se invita por correo al resto del equipo.
+<!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
 
-Vuelve a desplegar staging con cualquier commit posterior de `main` (el 7.8 con `-f ref=main` tras
-el siguiente merge): el build del 7.8 pasa a ser la release anterior, la que un rollback vuelve a
-poner. En el servidor de staging:
+En el producto, inicia sesión desde la app móvil (apuntando a staging): Settings muestra
+**Administration**, desde donde se invita por correo al resto del equipo.
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin audit -->
+
+En Audit Hub, el primer inicio de sesión configura el segundo factor: escanea el código QR con tu
+app de autenticación (o escribe la clave que aparece bajo "Can't scan it?"), introduce su código y
+guarda los 10 códigos de recuperación que muestra una sola vez en un sitio que solo tú puedas
+abrir; cada uno inicia sesión una vez sin el teléfono.
+
+**Comprobación:** se abre el Overview (vacío hasta que se conecta una aplicación); el menú muestra
+Applications, Retention, Integrity, Users e Invitations; la cabecera dice **Live** en unos
+segundos. Invita a los demás desde **Invitations** (dirección y rol; los auditores y los
+observadores como Member, y después su rol y sus aplicaciones en **Users**), y a un segundo
+administrador. Sin correo, cada cuenta se crea con el mismo comando (`--role admin`, `auditor`,
+`viewer` o `member`) ([audit/operations.md](audit/operations.md#create-the-first-administrator)).
+<!-- prometeo:end audit -->
+
+### Ensaya un rollback (staging)
+
+Despliega staging una vez más con un commit posterior de `main` (después del siguiente merge): la
+build del primer despliegue pasa a ser la release anterior, la que vuelve a poner un rollback. En
+el servidor de staging, en su carpeta:
 
 ```
-cd /srv/app
 ./rollback.sh
 ```
 
-**Comprobación:** imprime `rollback: running <commit del 7.8>`; https://staging.acme.com/release.json
-nombra ese commit; el sitio y la app siguen funcionando. Tras un despliegue que solo volvió a
-desplegar la release que ya corría, `rollback.sh` se niega (salida 2) y nombra la release anterior:
-`./rollback.sh --previous` arranca esa. Si la release que vuelve a poner no arranca, imprime
-`rollback: release <commit> did not start`, vuelve a levantar la release que corría y sale con 1:
-nada queda a medias.
+**Comprobación:** muestra `rollback: running <commit of the first deployment>`, y el fichero de la
+release de [Despliega en staging](#despliega-en-staging) nombra ese commit; el sitio sigue
+funcionando. Después de un despliegue que solo volvió a desplegar la release que ya estaba en
+marcha, `rollback.sh` se niega (sale con 2) y nombra la release anterior a esa:
+`./rollback.sh --previous` arranca esa. Si la release que vuelve a poner no arranca, lo dice,
+vuelve a levantar la release que estaba en marcha y sale con 1: nada queda cambiado a medias.
 
-Después devuelve staging con el workflow, como cualquier despliegue:
+Después devuelve staging a su estado a través del workflow, como en cualquier despliegue
+(`gh workflow run <workflow> --ref main -f environment=staging -f ref=main`).
 
-```
-gh workflow run deploy.yml --ref main -f environment=staging -f ref=main
-gh run watch
-```
-
-**Comprobación:** la ejecución termina en verde y `release.json` vuelve a nombrar el commit más
-reciente. Hacer un rollback (una vuelta atrás) ya es algo que has hecho, no algo que has leído.
-
-### 7.12 Producción
-
-El mismo commit que ejecuta staging, ahora en producción (la ejecución espera a un revisor: ábrela
-en GitHub → **Review deployments** → **Approve and deploy**):
-
-```
-gh workflow run deploy.yml --ref main -f environment=production -f ref=<el commit o tag de staging>
-gh run watch
-```
-
-Después crea allí el primer administrador (7.10). A partir de la primera publicación en las
-tiendas, despliega su tag en staging y luego en producción antes de construir la app (fase 11.1).
-
-**Comprobación:** la ejecución termina en verde; producción no construye nada (su resumen lista los
-tres digests de la ejecución de staging, "built and scanned by run <su id>"); https://app.acme.com
-abre la landing, y https://app.acme.com/release.json nombra el mismo commit que staging.
+**Comprobación:** la ejecución termina en verde y el fichero de la release vuelve a nombrar el
+commit más reciente. Hacer un rollback es ahora algo que has hecho, no algo sobre lo que has leído.
 
 ---
 
-## Fase 8. EAS y servicios
+## La primera release
 
-Todos los comandos `eas` de esta guía, de aquí al calendario de mantenimiento, se ejecutan en
-`apps/mobile`, donde están `eas.json` y la configuración de la app: deja una terminal abierta allí.
+### Saca la versión
 
-### 8.1 El proyecto de EAS
+Fusiona el pull request de release, "chore(main): release <version>". La versión continúa a partir
+de `.github/.release-please-manifest.json` (`0.1.0` en un proyecto nuevo): antes de la 1.0.0, un
+`fix` genera el siguiente patch y un `feat` el siguiente minor. Para elegir la primera versión,
+fusiona antes un pull request con el pie `Release-As: 1.0.0` añadido a su mensaje de commit en el
+diálogo de **Squash and merge**. Si el pull request de release ofrece **Update branch**, púlsalo
+primero. El workflow **Release** crea el tag `v<version>` y publica la release de GitHub con el
+SBOM.
+
+**Comprobación:** `git fetch --tags && git tag` muestra `v<version>`; la página de la release tiene
+el SBOM.
+
+### Despliega la release en producción
+
+El mismo tag a staging y después a producción, en cada servidor:
+
+```
+gh workflow run <workflow> --ref main -f environment=staging -f ref=v<version>
+gh run watch
+gh workflow run <workflow> --ref main -f environment=production -f ref=v<version>
+```
+
+La ejecución de producción se detiene en **Release to …production (server)** esperando la
+aprobación: un revisor la abre en GitHub → **Review deployments** → **Approve and deploy**. Después
+crea también el primer administrador en producción
+([Crea el primer administrador](#crea-el-primer-administrador)).
+
+**Comprobación:** las dos ejecuciones terminan en verde; producción no compila nada (su resumen
+muestra los digests de la ejecución de staging, "built and scanned by run <its id>"); el fichero de
+la release de producción nombra el commit del tag. A partir de ahora, cada release se despliega
+así, primero en staging.
+<!-- prometeo:begin mobile -->
+
+---
+
+## La app móvil: EAS y servicios
+
+Todos los comandos `eas` a partir de aquí se ejecutan en `apps/mobile`, donde están `eas.json` y la
+configuración de la app: deja una terminal abierta allí.
+
+### El proyecto de EAS
 
 ```
 cd apps/mobile
@@ -973,22 +1472,18 @@ eas login
 eas init
 ```
 
-`eas init` crea el proyecto en tu cuenta de Expo (o en tu organización) e imprime su id; no puede
-editar `apps/mobile/app.config.ts` por sí mismo. Copia los valores en `APP`:
+`eas init` crea el proyecto en tu cuenta (u organización) de Expo y muestra su id; no puede editar
+`apps/mobile/app.config.ts` por sí mismo. Copia los valores en `APP`:
+`easProjectId: '<the id eas init printed>'` y `owner: '<your Expo account or organization>'`.
 
-```ts
-easProjectId: '<el id que imprimió eas init>',
-owner: '<tu cuenta u organización de Expo>',
-```
+**Comprobación:** `node scripts/check-eas-project.mjs` (en `apps/mobile`) muestra
+`EAS project <id>`. Haz commit a través de un pull request (`chore: link the EAS project`).
 
-**Comprobación:** `node scripts/check-eas-project.mjs` (en `apps/mobile`) imprime
-`EAS project <id>`. Haz commit mediante un pull request (`chore: link the EAS project`).
+### Las variables de entorno de EAS
 
-### 8.2 Las variables de entorno de EAS
-
-Para cada entorno de EAS (`development`, `preview`, `production`), la URL pública de la API: los
-servidores de la fase 7, staging para `development` y `preview` (la imagen web reenvía `/api` a la
-API, así que la URL es el origen del sitio):
+Para cada entorno de EAS, la URL pública de la API: los servidores del producto (la imagen web
+reenvía `/api` a la API, así que la URL es el origen del sitio), staging para `development` y
+`preview`:
 
 ```
 eas env:create --environment production --name EXPO_PUBLIC_API_URL --value https://app.acme.com --visibility plaintext
@@ -996,396 +1491,515 @@ eas env:create --environment preview --name EXPO_PUBLIC_API_URL --value https://
 eas env:create --environment development --name EXPO_PUBLIC_API_URL --value https://staging.acme.com --visibility plaintext
 ```
 
-Con Sentry (8.4), también por entorno: `EXPO_PUBLIC_SENTRY_DSN` (plaintext), `SENTRY_ORG` y
+Con Sentry, también por entorno: `EXPO_PUBLIC_SENTRY_DSN` (plaintext), `SENTRY_ORG` y
 `SENTRY_PROJECT` (plaintext), `SENTRY_AUTH_TOKEN` (`--visibility secret`).
 
-**Comprobación:** `eas env:list --environment production` lista las variables.
+**Comprobación:** `eas env:list --environment production` muestra las variables.
 
-### 8.3 Credenciales de firma
+### Las credenciales de firma
 
-EAS las crea y las guarda; nada va al repositorio. De forma interactiva, una vez por plataforma:
-
-```
-eas credentials -p android
-```
-
-Elige el perfil de build `production` → **Keystore → Set up a new keystore**; repite para
-`preview`.
-
-```
-eas credentials -p ios
-```
-
-Inicia sesión con tu Apple ID cuando te lo pida (registra los bundle ids y crea el certificado y
-los perfiles). Para cada uno de `production`, `preview` y `development`: **Build Credentials → Set
-up all the required credentials**.
-
-Los builds internos de iOS (`development`, `preview`) solo se instalan en iPhones registrados.
-Registra el dispositivo de cada tester:
-
-```
-eas device:create
-```
-
-Imprime un enlace o un código QR: ábrelo en el iPhone e instala el perfil que te ofrece.
+EAS las crea y las guarda; nada va al repositorio. `eas credentials -p android` → el perfil de
+build `production` → **Keystore → Set up a new keystore**; otra vez para `preview`.
+`eas credentials -p ios`: inicia sesión con tu Apple ID cuando te lo pida (registra los bundle ids
+y crea el certificado y los perfiles); para cada uno de `production`, `preview` y `development`,
+**Build Credentials → Set up all the required credentials**. Las builds internas de iOS solo se
+instalan en iPhones registrados: `eas device:create` muestra un enlace que se abre en el iPhone de
+cada tester.
 
 **Comprobación:** `eas credentials -p android` y `-p ios` muestran credenciales para cada perfil;
-`eas device:list` lista los iPhones registrados.
+`eas device:list` muestra los iPhones registrados. El Apple Team ID y el bundle identifier van
+ahora al `web.env` del servidor del producto
+([Copia los ficheros de despliegue al servidor](#copia-los-ficheros-de-despliegue-al-servidor)).
 
-### 8.4 Servicios de push y de reporte de errores (opcional)
+### Los servicios de push y de reporte de errores
 
-- **Push en Android:** consola de Firebase → tu proyecto → añade una app Android con tu
-  identificador → descarga `google-services.json` (nunca lo hagas commit). Guárdalo como variable de
-  EAS de tipo fichero, por entorno:
-  `eas env:create --environment production --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --visibility secret`
-  (`apps/mobile/app.config.ts` la lee). Después Project settings → Service accounts → genera una
-  clave privada (JSON); `eas credentials -p android` → `production` → **Google Service Account →
-  Manage your Google Service Account Key for Push Notifications (FCM V1)** → súbela.
+Opcional.
+
+- **Push en Android:** la consola de Firebase → tu proyecto → añade una app Android con tu
+  identificador → descarga `google-services.json` (nunca hagas commit de él) y guárdalo como
+  variable de EAS de tipo fichero, por entorno:
+  `eas env:create --environment production --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --visibility secret`.
+  Después Project settings → Service accounts → genera una clave privada (JSON);
+  `eas credentials -p android` → `production` → **Google Service Account → Manage your Google
+  Service Account Key for Push Notifications (FCM V1)** → súbela.
 - **Push en iOS:** `eas credentials -p ios` → `production` → **Push Notifications** → configura una
-  clave (EAS la crea con tu cuenta de Apple).
-- **Push desde la API:** lo mismo para el perfil `preview`, cuyo identificador termina en
-  `.preview`: una segunda app Android en el mismo proyecto de Firebase (así un solo
-  `google-services.json` sirve para las dos; guárdalo también en el entorno `preview`) y su clave
-  FCM V1; en iOS, la clave APNs de tu equipo seleccionada para `preview`. Con `PUSH_ENABLED` y
-  `EXPO_ACCESS_TOKEN` en staging (7.6), en un teléfono con un build preview (9.2): permite las
-  notificaciones en Ajustes y cambia la contraseña. Llega el aviso ("Your password was changed") y
-  al tocarlo se abre Ajustes; `push status` en el servidor lo muestra `delivered` unos 15 minutos
-  después.
-- **Sentry:** crea un proyecto **React Native**; su DSN, el slug de tu org, el slug del proyecto y
-  un auth token (Sentry → Settings → Auth Tokens, con scopes para releases y source maps) van a las
-  variables de EAS de 7.2. Para los source maps de OTA, además:
-  `gh variable set SENTRY_ORG --body <org>`, `gh variable set SENTRY_PROJECT --body <proyecto>`, y
+  clave.
+- **Las builds `preview`**, cuyo identificador termina en `.preview`: una segunda app Android en el
+  mismo proyecto de Firebase (un `google-services.json` sirve para las dos; guárdalo también en el
+  entorno `preview`) y su clave de FCM V1; en iOS, la clave de APNs de tu equipo seleccionada para
+  `preview`. Con `PUSH_ENABLED` y `EXPO_ACCESS_TOKEN` en staging, en un teléfono con una build de
+  preview: permite las notificaciones en Settings y después cambia la contraseña. Llega el aviso
+  ("Your password was changed") y al tocarlo se abre Settings.
+- **Sentry:** un proyecto **React Native**; su DSN, el slug de tu organización, el slug del
+  proyecto y un token de autenticación (con permisos para releases y source maps) van en las
+  variables de EAS de arriba. Para los source maps de las actualizaciones OTA, además:
+  `gh variable set SENTRY_ORG --body <org>`, `gh variable set SENTRY_PROJECT --body <project>`, y
   `gh secret set SENTRY_AUTH_TOKEN --env production` (y `--env preview`).
 
-### 8.5 El token para GitHub
+**Comprobación:** en el servidor,
+`docker compose --env-file server.env --env-file release.env run --rm -T api node dist/infrastructure/push/push.cli.js status`
+muestra `Push is on.`, y la notificación de prueba aparece en él como `delivered`.
+
+### El token para GitHub
 
 expo.dev → tu cuenta u organización → **Settings → Access tokens**: crea un token (para una
-organización, mejor un **robot user** con el rol Developer que un token personal; cuando el canal
-de producción esté protegido, 11.4, el de `production` necesita el rol Release Manager). Después:
+organización, un **robot user** con el rol Developer; en cuanto el canal de producción esté
+protegido, el de `production` necesita el rol Release Manager). Después:
 
 ```
 gh secret set EXPO_TOKEN --env preview
 gh secret set EXPO_TOKEN --env production
 ```
 
-**Comprobación:** Settings → Environments → `production` lista `EXPO_TOKEN`.
+**Comprobación:** Settings → Environments → `production` muestra `EXPO_TOKEN`.
 
 ---
 
-## Fase 9. Primeros builds en dispositivos reales
+## Las primeras builds en dispositivos reales
 
-### 9.1 Un build de desarrollo para tu teléfono
+### Una build de desarrollo para tu teléfono
 
 ```
 eas build --profile development --platform android
 eas build --profile development --platform ios
 ```
 
-Cada uno imprime un enlace y un código QR al terminar (unos 15–30 minutos). Ábrelo en el teléfono e
-instálalo. Después, en tu equipo, `pnpm start` y abre la app instalada: se conecta al servidor de
+Cada una muestra un enlace y un código QR al terminar (unos 15–30 minutos): ábrelo en el teléfono
+e instálala. Después, en tu equipo, `pnpm start` y abre la app instalada: se conecta al servidor de
 desarrollo de tu equipo (en la misma red Wi-Fi).
 
-**Comprobación:** la app se abre en el teléfono, y el menú de desarrollo aparece cuando lo agitas.
+**Comprobación:** la app se abre en el teléfono, y el menú de desarrollo aparece al agitarlo.
 
-### 9.2 Un build de preview para los testers
-
-GitHub → **Actions → EAS build → Run workflow** (desde `main`): perfil `preview`, plataforma `all`,
-ref `main`. O bien:
+### Una build de preview para los testers
 
 ```
 gh workflow run eas-build.yml --ref main -f profile=preview -f platform=all -f ref=main
 gh run watch
 ```
 
-El workflow ejecuta todos los gates sobre ese commit y después pone los builds en cola en EAS;
-síguelos en expo.dev → tu proyecto → Builds.
+El workflow ejecuta todas las puertas sobre ese commit y después pone las builds en la cola de
+EAS; síguelas en expo.dev → tu proyecto → Builds.
 
-**Comprobación:** los builds terminan; los testers los instalan desde el enlace de la página del
-build (Android: el APK; iPhone: solo dispositivos registrados) y la app habla con tu API de staging.
-Pruébala con la checklist de
-[definition-of-done.md](definition-of-done.md#devices-and-platforms).
+**Comprobación:** las builds terminan; los testers las instalan desde la página de la build
+(Android: el APK; iPhone: solo los dispositivos registrados) y la app habla con staging. Pruébala
+con [definition-of-done.md](definition-of-done.md#devices-and-platforms).
 
-**Si falla:**
-
-| Mensaje                                           | Arreglo                          |
-| ------------------------------------------------- | -------------------------------- |
-| `No EAS project`                                  | falta el commit de 8.1 en `main` |
-| `Invalid app configuration: EXPO_PUBLIC_API_URL…` | 8.2 para ese entorno             |
-| errores de credenciales                           | 8.3 para ese perfil              |
-| `EXPO_TOKEN` vacío o no autorizado                | 8.5 para ese entorno             |
+**Si falla:** `No EAS project`: [El proyecto de EAS](#el-proyecto-de-eas) todavía no está en
+`main`. `Invalid app configuration: EXPO_PUBLIC_API_URL…`: la variable de EAS de ese entorno.
+Errores de credenciales: [Las credenciales de firma](#las-credenciales-de-firma) de ese perfil.
+`EXPO_TOKEN` vacío o sin autorización: [El token para GitHub](#el-token-para-github) de ese
+entorno.
 
 ---
 
-## Fase 10. Las fichas en las tiendas
+## Las fichas de las tiendas
 
-### 10.1 Google Play
+### Google Play
 
-1. Play Console → **Create app**: nombre, idioma por defecto, App, Free o Paid, acepta las
+1. Play Console → **Create app**: el nombre, el idioma por defecto, App, Free o Paid, las
    declaraciones.
-2. **Dashboard → Set up your app**, todas las tareas: URL de la política de privacidad, **app
-   access** (dale al equipo de revisión una cuenta de prueba), anuncios, cuestionario de
-   clasificación de contenido, público objetivo, **data safety** (lo que recoge la app, de 0.1) y
-   las demás declaraciones.
-3. **Store listing**: descripción corta y descripción completa, el icono de 512×512, el feature
-   graphic de 1024×500, al menos dos capturas de pantalla de teléfono.
-4. **Cuenta de servicio para los envíos automáticos:** consola de Google Cloud → el proyecto
-   vinculado a Play Console → IAM → **Service accounts → Create** → **Keys → Add key → JSON**
-   (descárgala). En Play Console → **Users and permissions → Invite new users** → el email de la
-   cuenta de servicio → permisos para gestionar las releases de esta app. Después:
+1. **Dashboard → Set up your app**, todas las tareas: la URL de la política de privacidad, **app
+   access** (una cuenta de prueba para el equipo de revisión), los anuncios, la clasificación del
+   contenido, el público objetivo, **data safety** (lo que recoge la app), las demás declaraciones.
+1. **Store listing**: la descripción corta y la completa, el icono de 512×512, el gráfico de
+   funciones de 1024×500, al menos dos capturas de pantalla de teléfono.
+1. **Una cuenta de servicio para los envíos automáticos:** la consola de Google Cloud → el proyecto
+   vinculado a Play Console → IAM → **Service accounts → Create** → **Keys → Add key → JSON**. En
+   Play Console → **Users and permissions → Invite new users** → el correo de la cuenta de servicio
+   → permisos para gestionar las releases de esta app. Después `eas credentials -p android` →
+   `production` → **Google Service Account → Upload a Google Service Account Key** para los envíos.
 
-   ```
-   eas credentials -p android
-   ```
+**Comprobación:** el panel muestra hechas las tareas de configuración; `eas credentials -p android`
+muestra la clave de envío. En cuanto Play App Signing tenga la clave de firma de la app (después de
+la primera subida), su huella SHA-256 y el application id van al `web.env` del servidor del
+producto.
 
-   → `production` → **Google Service Account → Upload a Google Service Account Key** para los
-   envíos → el fichero JSON.
+### App Store
 
-**Comprobación:** el Dashboard muestra hechas las tareas de configuración;
-`eas credentials -p android` muestra la clave de envío.
-
-### 10.2 App Store
-
-1. App Store Connect → **Apps → + → New App**: iOS, nombre, idioma principal, el bundle id
-   registrado en 8.3 (tu identificador, sin sufijo), un SKU.
-2. **App Information**: categoría, derechos de contenido, clasificación por edad. **Pricing and
-   Availability**. **App Privacy**: los tipos de datos (de 0.1) y la URL de la política de
+1. App Store Connect → **Apps → + → New App**: iOS, el nombre, el idioma principal, el bundle id
+   que registró EAS (tu identificador, sin sufijo), un SKU.
+1. **App Information**: la categoría, los derechos del contenido, la clasificación por edad.
+   **Pricing and Availability**. **App Privacy**: los tipos de datos y la URL de la política de
    privacidad.
-3. **Clave de API de App Store Connect**: Users and Access → **Integrations → App Store Connect API
-   → Generate API Key** (rol **App Manager**); descarga el `.p8` (solo se puede una vez), apunta el
-   Key ID y el Issuer ID. Después `eas credentials -p ios` → `production` → **App Store Connect:
-   Manage your API Key** → configúrala con esos valores.
-4. Copia el **Apple ID** numérico de la app (App Information) en `apps/mobile/eas.json`, para que
-   los envíos automáticos sepan a qué app subir (no es un secreto):
+1. **La clave de la API de App Store Connect**: Users and Access → **Integrations → App Store
+   Connect API → Generate API Key** (rol **App Manager**); descarga el `.p8` (solo se puede una
+   vez), apunta el Key ID y el Issuer ID. Después `eas credentials -p ios` → `production` → **App
+   Store Connect: Manage your API Key**.
+1. El **Apple ID** numérico de la app (App Information) en `apps/mobile/eas.json`, en
+   `submit.production.ios.ascAppId`, para que los envíos automáticos sepan qué app es (no es un
+   secreto). Haz commit a través de un pull request.
 
-   ```json
-   "submit": {
-     "production": {
-       "android": { "track": "internal", "releaseStatus": "draft" },
-       "ios": { "ascAppId": "<Apple ID numérico>" }
-     }
-   }
-   ```
-
-   Haz commit mediante un pull request.
-
-**Comprobación:** la ficha de la app existe en App Store Connect; `eas credentials -p ios` muestra
-la clave de API; `apps/mobile/eas.json` tiene el `ascAppId`.
+**Comprobación:** la ficha de la app existe; `eas credentials -p ios` muestra la clave de la API;
+`apps/mobile/eas.json` tiene el `ascAppId`.
 
 ---
 
-## Fase 11. La primera publicación en las tiendas
+## La primera publicación en las tiendas
 
-### 11.1 Crea la versión
+La release tiene su tag y su parte de servidor ya está en producción
+([La primera release](#la-primera-release)): la build de producción habla con la API de
+producción, que sirve el contrato de esa release.
 
-Mergea el pull request de release, "chore(main): release <versión>". La versión sale de los commits
-desde el `0.1.0` de la plantilla: el primer `fix` la convierte en 0.1.1, el primer `feat` en 0.2.0.
-Para empezar en 1.0.0, mergea antes un pull request añadiendo el pie `Release-As: 1.0.0` a su
-mensaje de commit en el diálogo de **Squash and merge**. El workflow **Release** crea el tag de la
-versión (`v<versión>`).
+### La primera subida de Android
 
-Después, la parte de servidor de ese tag, antes que la app: el build de producción habla con la API
-de producción, que ya tiene que servir el contrato de la release (7.8, 7.12):
+Google exige que la primera subida se haga a mano. Compila sin enviar:
 
 ```
-gh workflow run deploy.yml --ref main -f environment=staging -f ref=v<versión>
-gh run watch
-gh workflow run deploy.yml --ref main -f environment=production -f ref=v<versión>
+gh workflow run eas-build.yml --ref main -f profile=production -f platform=android -f ref=v<version>
 ```
 
-**Comprobación:** las dos ejecuciones terminan en verde, y https://app.acme.com/release.json nombra
-el commit del tag.
+Un revisor aprueba la ejecución (**Review deployments**). Cuando la build termine en expo.dev,
+descarga el `.aab`. Play Console → **Testing → Internal testing → Create new release** → súbelo,
+las notas de la versión → **Save → Review release → Start rollout to Internal testing**. Añade a tus
+testers en la pestaña **Testers** y comparte el enlace de participación.
 
-### 11.2 La primera subida de Android es manual (regla de Google)
+**Comprobación:** los testers la instalan desde el enlace de participación, y funciona contra la
+API de producción.
 
-Compila sin enviar:
-
-```
-gh workflow run eas-build.yml --ref main -f profile=production -f platform=android -f ref=v<versión>
-```
-
-Un revisor aprueba la ejecución (**Review deployments**). Cuando el build termine en expo.dev,
-descarga el `.aab`. Play Console → **Testing → Internal testing → Create new release** → sube el
-`.aab`, las notas de la versión → **Save → Review release → Start rollout to Internal testing**.
-Añade los emails de tus testers en la pestaña **Testers** y comparte el enlace de inscripción
-(opt-in).
-
-### 11.3 Cada build posterior: envío automático
+### Cada build posterior: envío automático
 
 ```
 gh workflow run eas-build.yml --ref main -f profile=production -f platform=all -f ref=<tag> -f submit=true
 ```
 
-Después de la aprobación y del build, EAS hace el envío: Android al track interno **como borrador**
-(draft; abre Play Console → Internal testing → el borrador → **Start rollout**), iOS a
-**TestFlight** (los testers internos lo reciben después del procesamiento de Apple, 10–30 minutos).
+Después de la aprobación y de la build, EAS hace el envío: Android a la pista interna **como
+borrador** (Play Console → Internal testing → el borrador → **Start rollout**), iOS a
+**TestFlight** (los testers internos la reciben después del procesamiento de Apple, 10–30
+minutos). Para la primera versión, ejecútalo para iOS: `-f platform=ios -f submit=true`.
 
-Para la primera versión, ejecútalo para iOS: `-f platform=ios -f submit=true`.
+**Comprobación:** la build aparece en las pruebas internas de Play Console y en TestFlight; los
+testers la instalan y funciona contra la API de producción.
 
-**Comprobación:** el build aparece en Internal testing de Play Console y en TestFlight; los testers
-lo instalan y funciona contra la API de producción.
+### Protege el canal de actualizaciones de producción
 
-### 11.4 Protege el canal de actualizaciones de producción
+La primera build de producción creó el canal `production`. Si la cuenta tiene canales protegidos
+(una beta privada del plan Enterprise de Expo; sin ellos, sáltate este paso: el revisor del entorno
+`production` sigue siendo la puerta), permite publicar en él solo a un Release Manager o superior:
+`eas channel:protect` (elige `production`).
 
-El primer build de producción creó el canal `production`. Permite publicar en él solo a un
-Release Manager o superior, si la cuenta tiene canales protegidos (una beta privada del plan
-Enterprise de Expo; sin ellos, sáltate este paso: el revisor del entorno `production` sigue siendo
-el control):
+**Comprobación:** `eas channel:view production` lo muestra protegido. A partir de ahora, el
+`EXPO_TOKEN` del entorno `production` tiene que pertenecer a un Release Manager.
 
-```
-eas channel:protect
-```
+### Publica la app
 
-(elige `production`). **Comprobación:** `eas channel:view production` lo muestra protegido. Desde
-ahora el `EXPO_TOKEN` del entorno `production` debe ser de un Release Manager (8.5): con el rol
-Developer, los workflows EAS update y EAS rollback ya no pueden publicar en producción.
+- **Google Play:** desde las pruebas internas, **promociona** la release a las pruebas cerradas
+  (cuentas personales: los 12 testers durante 14 días), y después a **Production** con un
+  **lanzamiento escalonado** (staged rollout; el 10 %, por ejemplo), subiéndolo mientras se
+  mantenga la tasa sin crashes (Android vitals).
+- **App Store:** la página de la versión → la build de TestFlight, **What's New**, las capturas de
+  pantalla, las notas para la revisión con la cuenta de prueba → **Add for Review → Submit**. Elige
+  **phased release**. La revisión suele tardar uno o dos días.
 
-### 11.5 Hazla pública
-
-- **Google Play:** desde Internal testing, **promociona** la release a pruebas cerradas (Closed
-  testing; cuentas personales: los 12 testers durante 14 días de 0.2), y después a **Production**
-  con un **staged rollout** (despliegue gradual; por ejemplo, al 10 %), que vas ampliando mientras
-  se mantenga la tasa sin crashes (Android vitals).
-- **App Store:** la página de la versión → añade el build de TestFlight, **What's New**, las
-  capturas de pantalla, las notas para la revisión con la cuenta de prueba → **Add for Review →
-  Submit**. Elige **phased release** para las actualizaciones automáticas. La revisión suele tardar
-  uno o dos días.
-
-**Comprobación:** la app se puede descargar de las dos tiendas; Settings → About, en una
-instalación desde la tienda, muestra tu versión y tu build.
+**Comprobación:** la app se descarga de las dos tiendas; Settings → About en una instalación desde
+la tienda muestra tu versión y tu build. Después rellena las páginas de las tiendas en la landing
+(`apps/landing/src/lib/stores.ts`) y los enlaces a las tiendas de la pantalla de actualización
+(variables de EAS).
 
 ---
 
-## Fase 12. Actualizaciones OTA
+## Actualizaciones over-the-air
 
-### 12.1 Publica un cambio de JavaScript
+### Publica un cambio de JavaScript
 
-1. Un cambio de JavaScript pequeño y visible (un texto) mediante un pull request, mergeado.
-2. Primero, en preview:
-
-   ```
-   gh workflow run eas-update.yml --ref main -f channel=preview -f ref=main -f message="Fix the settings text" -f rollout=100
-   ```
-
-3. En un build de preview: abre la app, ciérrala del todo y vuelve a abrirla (la actualización se
+1. Un cambio de JavaScript pequeño y visible (un texto) a través de un pull request, fusionado.
+1. Primero a preview:
+   `gh workflow run eas-update.yml --ref main -f channel=preview -f ref=main -f message="Fix the settings text" -f rollout=100`.
+1. En una build de preview: abre la app, ciérrala del todo y vuelve a abrirla (la actualización se
    descarga en segundo plano y se aplica en el siguiente arranque). Settings → About muestra el
    nuevo id de **Update**.
-4. Después producción, empezando por poco:
-
-   ```
-   gh workflow run eas-update.yml --ref main -f channel=production -f ref=main -f message="Fix the settings text" -f rollout=10
-   ```
-
+1. Después producción, empezando por poco:
+   `gh workflow run eas-update.yml --ref main -f channel=production -f ref=main -f message="Fix the settings text" -f rollout=10`.
    Tras un día sin errores nuevos: `eas update:edit` → súbelo al 100 %.
 
-Solo JavaScript y assets se pueden publicar así; un cambio nativo necesita un build nuevo
+Solo el JavaScript y los assets se publican así; un cambio nativo necesita una build nueva
 ([releases.md](releases.md#what-can-ship-as-an-ota-update)).
 
-### 12.2 Ensaya un rollback (preview)
+### Ensaya el rollback de una actualización (preview)
+
+`eas update:list --branch preview`: apunta el group id de la actualización anterior a la última, y
+después:
 
 ```
-eas update:list --branch preview
-```
-
-Apunta el group id de la penúltima actualización, y después:
-
-```
-gh workflow run eas-rollback.yml --ref main -f channel=preview -f target=earlier-update -f group=<id del grupo> -f message="Rollback rehearsal"
+gh workflow run eas-rollback.yml --ref main -f channel=preview -f target=earlier-update -f group=<group id> -f message="Rollback rehearsal"
 ```
 
 **Comprobación:** después de dos reinicios, la app de preview muestra el id de la actualización
 anterior en Settings → About.
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin audit -->
 
 ---
 
-## Fase 13. Monitorización
+## Conecta una aplicación a Audit Hub
 
-1. **Sentry:** reglas de alerta para issues nuevos y para un pico de errores; comprueba que le llega
-   un error de prueba (desde un build de preview).
-2. **Play Console → Android vitals** y **App Store Connect → TestFlight / Xcode Organizer**: crashes
-   y ANRs/hangs por versión.
-3. **EAS:** después de cada actualización, `eas update:insights` (arranques, crashes y tamaño de un
-   grupo de actualizaciones) o la página **Updates** del proyecto en expo.dev.
-4. **El servidor:** las comprobaciones de disponibilidad de
-   [observability.md](observability.md#uptime-monitoring) (`/healthz`, la API, los ficheros de
-   enlaces de la app; con Terraform, la primera ya existe), los dashboards y las reglas de alerta de
-   `observability/` cargados en tu backend
-   ([observability.md](observability.md#use-them-with-your-backend)), sus notificaciones enrutadas
-   por severidad ([alerting.md](alerting.md)) y la tabla de contactos de
-   [incident-response.md](incident-response.md#roles-and-contacts) rellena.
-5. Quién mira, con qué frecuencia, y quién responde a las reseñas de las tiendas.
+Audit Hub está en marcha; ahora una aplicación le envía sus eventos. Empieza por la primera que
+elegiste y por el staging de Audit Hub; después, los mismos pasos para producción, como un registro
+nuevo. El procedimiento completo, con cada variable y los flujos que hay que registrar:
+[audit/connection-guide.md](audit/connection-guide.md).
 
-**Comprobación:** alguien del equipo recibe las alertas de Sentry y las del servidor (para la API de
-staging unos minutos: salta la comprobación de disponibilidad).
+### Registra la aplicación
+
+Con la sesión iniciada en Audit Hub como administrador: **Applications → Register an application**,
+con su nombre, su slug y su entorno, y su URL de webhook (opcional:
+`https://<the project's host>/api/audit/webhooks`, para las alertas, "Was it you?" y las acciones
+de respuesta). Te pide tu contraseña y un código nuevo. La página siguiente muestra las variables
+de la aplicación **una sola vez** (`AUDIT_HUB_URL`, `AUDIT_HUB_APP`, `AUDIT_HUB_KEY_ID`,
+`AUDIT_HUB_KEY_SECRET`, `AUDIT_HUB_PSEUDONYM_KEY`, `AUDIT_HUB_WEBHOOK_SECRET`): cópialas al gestor
+de contraseñas antes de salir de ella. Después, si así lo decidiste, **Retention** → los días de
+cada clase, y **Users** → las aplicaciones que ve cada auditor u observador.
+
+**Comprobación:** **Applications** la muestra; `AUDIT_HUB_URL` es la dirección del propio Audit
+Hub.
+
+### Instala el conector
+
+Desde esta copia del repositorio, en un tag de release, con las dependencias del proyecto
+instaladas. `--target` es la raíz del proyecto: otra copia (`--target ../my-project`), o este mismo
+repositorio cuando también contiene el producto (`--target .`):
+
+```
+pnpm connector add --target <project>
+```
+
+Después, en el proyecto: su migración de base de datos (`pnpm db:migrate`), `pnpm contract`, y los
+flujos que hay que registrar ([Integration points](audit/connection-guide.md#integration-points)).
+Su app web y su app móvil reciben sus propios conectores con `--kind spa` y `--kind expo`
+([audit/connection-guide.md](audit/connection-guide.md#the-mobile-app)). Haz commit de
+`audit-connector.json` y de `.audit-connector/` con lo demás, a través del pull request del
+proyecto.
+
+**Comprobación:** el `pnpm verify` del proyecto pasa; `pnpm connector status --target <project>`
+muestra la versión instalada.
+
+### Actívalo
+
+Pon las variables del registro en el entorno del proyecto (su almacén de secretos, o el `api.env`
+de su servidor) y vuelve a desplegar el proyecto.
+
+**Comprobación**, en Audit Hub: en un minuto, el **Overview** muestra la aplicación con su último
+heartbeat; un inicio de sesión en el proyecto (una contraseña incorrecta también cuenta) aparece en
+**Events**; con una URL de webhook, la página de la aplicación → **Webhooks** → **Send a test**
+muestra `delivered`; la **SOC view** muestra la fuente como **Active**. Detén el proyecto: pasado
+el tiempo límite de su heartbeat, la fuente pasa a **Disconnected** y se abre una alerta
+`source_silent`; vuelve a arrancarlo y la alerta se resuelve sola.
+
+**Si falla:** que no haya heartbeat después de unos minutos significa que el proyecto no llega a
+Audit Hub o que Audit Hub lo rechaza. Comprueba que todas las variables están definidas, sin nada
+cortado; con las métricas del proyecto activadas, `app_audit_hub_requests_total` dice cómo terminan
+sus peticiones ([Observability](audit/connection-guide.md#observability)).
+<!-- prometeo:end audit -->
 
 ---
 
-## Fase 14. Antes de los usuarios reales
+## Monitorización y alertas
+
+### Los reportes de errores (Sentry)
+
+Un proyecto de Sentry por app; cada DSN va donde lo lee su app. Después de cambiar los ficheros
+`.env` de un servidor, vuelve a crear allí sus contenedores:
+`docker compose --env-file server.env --env-file release.env up -d --wait`.
+<!-- prometeo:begin api -->
+
+**La API del producto:** un proyecto **Node.js**; `SENTRY_DSN=<DSN>` en el `api.env` de cada
+servidor del producto. **Comprobación:** la primera línea del log de la API dice
+`error tracking on` (`docker compose --env-file server.env --env-file release.env logs api | head`).
+<!-- prometeo:end api -->
+<!-- prometeo:begin web -->
+
+**La app web:** un proyecto **Browser JavaScript**; `WEB_SENTRY_DSN=<DSN>` en `web.env`.
+**Comprobación:** `https://app.acme.com/app/app-config.json` muestra el DSN.
+<!-- prometeo:end web -->
+<!-- prometeo:begin mobile -->
+
+**La app móvil:** su proyecto React Native se configura en las variables de EAS
+([Los servicios de push y de reporte de errores](#los-servicios-de-push-y-de-reporte-de-errores)).
+**Comprobación:** un error de prueba desde una build de preview llega a Sentry.
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin audit -->
+
+**Audit Hub:** un proyecto **Node.js** para su API (`SENTRY_DSN` en `api.env`) y uno **Browser
+JavaScript** para su panel (`WEB_SENTRY_DSN` en `panel.env`). **Comprobación:**
+`https://audit.acme.com/app-config.json` muestra el DSN del panel; el log de la API dice
+`error tracking on`.
+<!-- prometeo:end audit -->
+
+En Sentry, reglas de alerta para las incidencias nuevas y para un pico de errores
+([alerting.md](alerting.md)).
+
+### La disponibilidad
+
+En tu monitor de disponibilidad, comprobaciones cada minuto desde varias regiones, con alertas a
+las personas que vigilan (correo y una notificación en el teléfono):
+<!-- prometeo:begin api -->
+
+**El producto:** `https://app.acme.com/healthz` (el servidor web) y
+`https://app.acme.com/release.json` (se sirve la release); con Terraform, la primera ya existe.
+<!-- prometeo:end api -->
+<!-- prometeo:begin mobile -->
+
+Con la app móvil, también `https://app.acme.com/.well-known/assetlinks.json` en cuanto la
+identidad de la app esté configurada.
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin audit -->
+
+**Audit Hub:** `https://audit.acme.com/healthz` y `https://audit.acme.com/app-config.json`.
+<!-- prometeo:end audit -->
+
+**Comprobación:** cada comprobación aparece como "up"; la notificación de prueba del monitor llega
+a todas las personas de la lista. Detén una API de staging unos minutos: la comprobación salta.
+
+### Dashboards, alertas y logs
+
+Los dashboards y las reglas de alerta de `observability/`, cargados en tu backend
+([observability.md](observability.md#use-them-with-your-backend)), sus notificaciones enrutadas
+por severidad ([alerting.md](alerting.md)), y la tabla de contactos de
+[incident-response.md](incident-response.md#roles-and-contacts) rellena. Los logs de los
+contenedores se quedan en cada servidor (`docker compose … logs`), rotados: cinco ficheros de 10 MB
+por contenedor; para más de un servidor, o para buscar en ellos, un servicio de logs
+([observability.md](observability.md)).
+<!-- prometeo:begin mobile -->
+
+**La app móvil:** Play Console → Android vitals y App Store Connect → TestFlight / Xcode Organizer
+(crashes, ANR y bloqueos por versión); después de cada actualización, `eas update:insights`; quién
+responde a las reseñas de las tiendas.
+<!-- prometeo:end mobile -->
+
+**Comprobación:** alguien del equipo recibe las alertas de Sentry y las de los servidores.
+
+---
+
+## Antes de los usuarios reales
+
+Repasa [production-readiness.md](production-readiness.md) con el equipo y marca cada línea con su
+evidencia. Las que esta guía todavía no ha cubierto:
 
 - [ ] [definition-of-done.md](definition-of-done.md) se cumple en cada funcionalidad publicada.
-- [ ] Probada en un teléfono Android pequeño/antiguo y en un iPhone reciente, con el tamaño de letra
-      más grande, modo oscuro, TalkBack y VoiceOver, y modo avión en mitad de una petición.
+- [ ] **Un simulacro de restauración** de cada base de datos: con la base de datos en el servidor,
+      la última copia de seguridad nocturna en una base de datos nueva allí y la copia fuera del
+      servidor en su sitio
+      ([disaster-recovery.md](disaster-recovery.md#the-servers-own-database)); con una gestionada,
+      la última copia de seguridad en una instancia nueva. Apunta cuánto tardó.
+- [ ] **Un rollback ensayado** en staging
+      ([Ensaya un rollback (staging)](#ensaya-un-rollback-staging)).
+- [ ] **Las alertas y los SLO** acordados ([alerting.md](alerting.md)); los contactos de
+      [incident-response.md](incident-response.md) rellenos.
+- [ ] **Lo legal**: la política de privacidad, los términos, el aviso de cookies, según exija tu
+      mercado.
+- [ ] **La aprobación de producción** en GitHub tiene al menos un revisor que no es el autor.
+      <!-- prometeo:begin api -->
+- [ ] `pnpm smoke --url https://app.acme.com` pasa contra producción.
+      <!-- prometeo:end api -->
+      <!-- prometeo:begin mobile -->
+- [ ] Probada en un teléfono Android pequeño o antiguo y en un iPhone reciente, con el tamaño de
+      letra más grande, el modo oscuro, TalkBack y VoiceOver, y el modo avión en mitad de una
+      petición ([accessibility.md](accessibility.md#manual-testing)).
 - [ ] Los formularios de privacidad de las tiendas (data safety, App Privacy) coinciden con lo que
-      recogen la app y sus SDK.
-- [ ] Si la app permite a los usuarios crear cuentas, también les permite **borrar su cuenta** desde
-      la app (requisito de la App Store).
-- [ ] La cuenta de prueba de los revisores funciona en producción.
-- [ ] Los cambios de backend que necesita la app están en producción y son compatibles con todas las
-      versiones que siguen instaladas.
-- [ ] El servidor de producción: una restauración ensayada
-      ([disaster-recovery.md](disaster-recovery.md#restore-testing)), sus backups copiados fuera de
-      él, un rollback ensayado en staging (7.11) y
-      `pnpm smoke --url https://app.acme.com --require-app-links` pasando.
-- [ ] Los builds y las actualizaciones de producción requieren un revisor (entorno de GitHub) y el
-      canal de producción está protegido donde la cuenta lo permite (11.4).
-- [ ] El objetivo de sesiones sin crashes, acordado (por ejemplo, el 99.5 % de las sesiones) y
+      recogen la app y sus SDK; [store-compliance.md](store-compliance.md) se cumple en las dos
+      tiendas.
+- [ ] Las cuentas se pueden borrar desde la app (un requisito de la App Store); la cuenta de prueba
+      de los revisores funciona en producción.
+- [ ] `pnpm smoke --url https://app.acme.com --require-app-links` pasa; las builds y las
+      actualizaciones de producción requieren un revisor, y el canal de producción está protegido
+      donde la cuenta lo permite.
+- [ ] El objetivo de sesiones sin crashes acordado (por ejemplo, el 99,5 % de las sesiones) y
       vigilado.
-- [ ] [production-readiness.md](production-readiness.md) firmado, con
-      [store-compliance.md](store-compliance.md) para las dos tiendas y la revisión manual de
-      [accessibility.md](accessibility.md#manual-testing) (documentos en inglés).
+      <!-- prometeo:end mobile -->
+      <!-- prometeo:begin audit -->
+- [ ] Audit Hub: el asesor legal ha revisado los documentos de
+      [audit/privacy/](audit/privacy/README.md) y el contrato de encargado del tratamiento está
+      firmado con cada cliente; la retención de cada aplicación definida; una aplicación de prueba
+      conectada de principio a fin; los canales de alerta probados con una alerta real (diez
+      contraseñas incorrectas para una cuenta de la aplicación de prueba disparan
+      `brute_force_account` en cinco minutos).
+- [ ] Audit Hub: el último digest del checkpoint de integridad se guarda fuera de él: la página
+      **Integrity**, o en el servidor de producción
+      `docker compose --env-file server.env --env-file release.env run --rm -T api node dist/integrity/audit.cli.js checkpoint`,
+      que muestra `Checkpoint <id>: <digest>`.
+      <!-- prometeo:end audit -->
+
+**Comprobación:** el bloque de firma al final de production-readiness.md está rellenado.
 
 ---
 
-## Fase 15. El ciclo diario
+## El ciclo diario
 
-| Paso                                              | Haz                                                                                                                                                                                 | Comprobación                                         |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| 1. Empieza                                        | `git switch main && git pull && pnpm install`, `pnpm dev`, `pnpm start`                                                                                                             | la app funciona                                      |
-| 2. Rama                                           | `git switch -c feat/<descripción>`                                                                                                                                                  |                                                      |
-| 3. Cambio                                         | código y tests ([mobile-architecture.md](mobile-architecture.md#adding-a-feature)); `pnpm contract` si cambió la API; `pnpm --filter mobile exec expo install` para una dependencia | funciona en Android y en iOS                         |
-| 4. Verifica                                       | `pnpm verify`; `pnpm test:integration` si cambió la API                                                                                                                             | en verde                                             |
-| 5. Pull request                                   | `git commit`, `git push -u origin HEAD`, `gh pr create --fill`; marca el impacto en la release (OTA o build nuevo)                                                                  | **CI passed** y **E2E (Android)** en verde, aprobado |
-| 6. Merge                                          | **Squash and merge**                                                                                                                                                                |                                                      |
-| 7a. Cambio solo de JavaScript                     | EAS update a `preview`, prueba, después `production` con un despliegue gradual                                                                                                      | el nuevo id de actualización en los dispositivos     |
-| 7b. Cambio nativo, o una versión para las tiendas | mergea el pull request de release → tag; EAS build `preview`, prueba; EAS build `production` con submit; promociona en las tiendas                                                  | la nueva versión en las tiendas                      |
-| 8. Vigila                                         | Sentry, Android vitals, feedback de TestFlight                                                                                                                                      | sin crashes nuevos                                   |
+Cada cambio, por el mismo camino:
+
+| Paso                   | Haz                                                                                                                                                         | Comprobación                            |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| 1. Empieza             | `git switch main && git pull && pnpm install`, `pnpm db:migrate --app <api>` cuando llegó una migración, `pnpm dev`                                         | las apps funcionan en local             |
+| 2. Rama                | `git switch -c feat/<short-description>` (o `fix/…`, `chore/…`)                                                                                             | `git branch` la muestra                 |
+| 3. Cambio              | el código y los tests juntos ([how-to.md](how-to.md)); un cambio de esquema: `pnpm db:migrate --app <api> --name <name>`; un cambio de API: `pnpm contract` | hace lo que pide la issue               |
+| 4. Verifica            | `pnpm verify`; `pnpm test:integration` para los cambios de API, `pnpm test:e2e` para los flujos de usuario                                                  | todo en verde                           |
+| 5. Commit              | `git add -A && git commit -m "feat(<area>): <what>"`                                                                                                        | los hooks pasan                         |
+| 6. Push y pull request | `git push -u origin HEAD && gh pr create --fill`; el impacto en la release, en la plantilla                                                                 | **CI passed** en verde                  |
+| 7. Revisión            | un compañero lo revisa; responde a cada comentario                                                                                                          | aprobado                                |
+| 8. Merge               | **Squash and merge**                                                                                                                                        | el pull request de release se actualiza |
+| 9. Release             | fusiona el pull request de release cuando quieras una versión                                                                                               | un tag `vX.Y.Z`                         |
+| 10. Despliegue         | el tag a staging, probado, y después a producción (con aprobación), en cada servidor                                                                        | el smoke test en verde en los dos       |
+| 11. Vigila             | Sentry y el monitor de disponibilidad durante la hora siguiente                                                                                             | ningún error nuevo                      |
+
+Si producción falla después de un despliegue: `./rollback.sh` en el servidor, y después corrige
+hacia delante con un pull request nuevo ([deploy-vps.md](deploy-vps.md#roll-back)).
+<!-- prometeo:begin mobile -->
+
+La app móvil se publica después del paso 9 de una de dos maneras: un cambio solo de JavaScript,
+como una actualización de EAS a `preview`, probada, y después a `production` con un lanzamiento
+escalonado; un cambio nativo, o una versión para las tiendas, como una build de EAS de `preview`,
+probada, y después de `production` con envío, promocionada en las tiendas.
+<!-- prometeo:end mobile -->
 
 ---
 
-## Fase 16. El calendario de mantenimiento
+## El calendario de mantenimiento
 
-| Cuándo                              | Qué hacer                                                                                                                                                                                                                                                                                 |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Cada semana                         | Aprueba los pull requests de Dependabot: los patch y minor se mergean solos cuando el CI está en verde; las majors y las de workflows las mergeas a mano.                                                                                                                                 |
-| Cada release                        | Build de preview, prueba en dispositivos, build de producción, pruebas internas, despliegue gradual.                                                                                                                                                                                      |
-| Cada SDK de Expo (unos tres al año) | Actualiza, un SDK cada vez ([releases.md](releases.md#expo-sdk-upgrades)).                                                                                                                                                                                                                |
-| Cada trimestre                      | Revisa `audit.ignore` y los `overrides` de seguridad en `pnpm-workspace.yaml`; las versiones fijadas de EAS CLI, Maestro, Node.js y pnpm, y TypeScript ([ci-cd.md](ci-cd.md#keeping-the-stack-current)); la caducidad de `EXPO_TOKEN`, y la de `RELEASE_PLEASE_TOKEN` si lo configuraste. |
-| Cada año                            | Renueva la membresía de Apple Developer y el certificado de distribución (`eas credentials -p ios`) antes de que caduquen.                                                                                                                                                                |
-| Cada agosto                         | La fecha límite de Google Play para el target API level: publica antes un build con un SDK de Expo actual.                                                                                                                                                                                |
-| Una major de PostgreSQL o Redis     | A mano, junto con `docker-compose.yml`, el `deploy/vps/compose.yaml` del servidor y las imágenes de CI; los datos de PostgreSQL se exportan y se restauran entre majors ([ci-cd.md](ci-cd.md#postgresql-and-redis)).                                                                      |
-| Cada mes (el servidor)              | Borra las imágenes viejas y reinicia cuando haga falta ([deploy-vps.md](deploy-vps.md#keep-the-server-healthy)).                                                                                                                                                                          |
-| Cada trimestre (el servidor)        | Un simulacro de restauración ([disaster-recovery.md](disaster-recovery.md#restore-testing)), una alerta de prueba por el enrutado, comprobar la copia de los backups fuera del servidor.                                                                                                  |
+| Cuándo                                   | Haz                                                                                                                                                                                                                                                                                               |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cada semana                              | Aprueba los pull requests de Dependabot (los de patch y minor se fusionan solos cuando CI está en verde; los major y las actualizaciones de workflows, a mano); lee los resultados de DAST (los lunes); con la base de datos en un servidor, las copias de seguridad sanas y copiadas fuera de él |
+| Cada mes                                 | En cada servidor: `docker image prune`, y `docker image rm` de las imágenes de release que no nombran `release.env` ni `release.previous.env`; reinicia si existe `/var/run/reboot-required` ([deploy-vps.md](deploy-vps.md#keep-the-server-healthy))                                             |
+| Cada trimestre                           | Un simulacro de restauración; revisa las alertas; la caducidad de `RELEASE_PLEASE_TOKEN`, si está definido; lo que Dependabot nunca propone: las versiones major LTS de Node.js (cada octubre), pnpm, y las major de PostgreSQL y Redis ([ci-cd.md](ci-cd.md#keeping-the-stack-current))          |
+| Cuando un secreto puede haberse filtrado | Rótalo de inmediato ([security.md](security.md#secret-rotation))                                                                                                                                                                                                                                  |
+| Después de cada incidente                | Un postmortem breve; actualiza el runbook y las alertas                                                                                                                                                                                                                                           |
+
+Esto vale para todos los servidores del proyecto.
+<!-- prometeo:begin mobile -->
+
+La app móvil añade: en cada release, una build de preview probada en dispositivos antes de
+producción; en cada SDK de Expo (unos tres al año), la actualización, un SDK cada vez
+([releases.md](releases.md#expo-sdk-upgrades)); cada trimestre, la caducidad de `EXPO_TOKEN`; cada
+año, la membresía de Apple Developer y el certificado de distribución (`eas credentials -p ios`)
+renovados antes de que caduquen; cada agosto, el plazo del nivel de API objetivo de Google Play
+cumplido con una build de un SDK de Expo actual.
+<!-- prometeo:end mobile -->
+<!-- prometeo:begin audit -->
+
+Audit Hub añade: cada mes, los nuevos ficheros de geolocalización de IP en cada servidor; según lo
+decidido, el último digest de checkpoint copiado a su sitio fuera de Audit Hub.
+<!-- prometeo:end audit -->
 
 ---
 
 ## Cuando algo no está en esta guía
 
-| Situación                                                            | Dónde                                                                                                                                            |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Un mensaje de error                                                  | [troubleshooting.md](troubleshooting.md), [testing.md](testing.md#end-to-end)                                                                    |
-| Un cambio habitual (una pantalla, un endpoint, un enlace, un correo) | [how-to.md](how-to.md) (en inglés)                                                                                                               |
-| El servidor, sus backups, un incidente                               | [deploy-vps.md](deploy-vps.md), [disaster-recovery.md](disaster-recovery.md), [incident-response.md](incident-response.md)                       |
-| Cómo funciona algo                                                   | [manual.es.md](manual.es.md)                                                                                                                     |
-| La API: módulos, convenciones, datos, errores                        | [architecture.md](architecture.md), [api-conventions.md](api-conventions.md), [database.md](database.md), [error-handling.md](error-handling.md) |
-| Builds, versiones, tiendas y actualizaciones en detalle              | [releases.md](releases.md)                                                                                                                       |
-| Workflows y ajustes de GitHub                                        | [ci-cd.md](ci-cd.md)                                                                                                                             |
-| Seguridad                                                            | [SECURITY.md](../SECURITY.md), la de la API: [security.md](security.md)                                                                          |
+- Un mensaje de error: [troubleshooting.md](troubleshooting.md) (busca unas palabras del mensaje).
+- Cómo funciona algo, todos los comandos: [manual.es.md](manual.es.md).
+- Un cambio que haces a menudo (una tabla, un endpoint, una página, una pantalla, una variable):
+  [how-to.md](how-to.md).
+- Los servidores, sus copias de seguridad, un incidente: [deploy-vps.md](deploy-vps.md),
+  [disaster-recovery.md](disaster-recovery.md), [incident-response.md](incident-response.md).
+- Los workflows y los ajustes de GitHub: [ci-cd.md](ci-cd.md). La seguridad:
+  [SECURITY.md](../SECURITY.md), [security.md](security.md).
+  <!-- prometeo:begin api -->
+- La API del producto: [architecture.md](architecture.md), [api-conventions.md](api-conventions.md),
+  [database.md](database.md), [error-handling.md](error-handling.md).
+  <!-- prometeo:end api -->
+  <!-- prometeo:begin mobile -->
+- Las builds, las versiones, las tiendas y las actualizaciones en detalle:
+  [releases.md](releases.md); los flujos end-to-end: [testing.md](testing.md#end-to-end).
+  <!-- prometeo:end mobile -->
+  <!-- prometeo:begin audit -->
+- Audit Hub: [audit/operations.md](audit/operations.md); conectar una aplicación, su app web o su
+  app móvil: [audit/connection-guide.md](audit/connection-guide.md); una solicitud de privacidad,
+  alguien que se va, el final de una aplicación:
+  [audit/operations.md](audit/operations.md#privacy-requests-accounts-and-the-end-of-an-application).
+  <!-- prometeo:end audit -->

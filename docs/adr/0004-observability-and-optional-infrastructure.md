@@ -7,9 +7,14 @@
 ## Context
 
 This is the web template's ADR 0002 (`project-template-web` 2.0), adopted for the API
-(`apps/api`), which was ported from it. The app's own error tracking, Sentry for React Native, was
+(`apps/api`), which was ported from it.
+<!-- prometeo:begin mobile -->
+
+The app's own error tracking, Sentry for React Native, was
 chosen in [ADR 0001](0001-stack.md) and stays as it is. The web template's Web Vitals endpoint is
 not part of this API: it has no browser client.
+
+<!-- prometeo:end mobile -->
 
 The API has structured logs, request ids, health probes and graceful shutdown. Production needs
 more: error tracking, traces and metrics, and, for several instances, a shared store for rate
@@ -30,12 +35,19 @@ process, or the device, through these channels.
    non-OSI license, into production); `@sentry/node-core` 10 (previous major); **`@sentry/core`
    11** (the base of every Sentry SDK, one dependency) with an explicit client: no
    auto-instrumentation, capture where the error filter and the crash handlers decide.
+
+<!-- prometeo:begin mobile -->
+
 3. **Error tracking, app:** settled by [ADR 0001](0001-stack.md): **`@sentry/react-native`** with
    Expo's config plugin (JavaScript and native crashes, the release, build and OTA update of each
    event). Its CLI (FSL-1.1-MIT) runs at build time only, to upload source maps and native debug
    symbols, and is a recorded license exception (`scripts/dependency-policy.json`). The DSN is a
    build-time value (`EXPO_PUBLIC_SENTRY_DSN`, an EAS environment variable), public like every
    `EXPO_PUBLIC_*` value: it only allows sending events.
+
+<!-- prometeo:end mobile -->
+<!-- 2026-12-12: option 3 is the mobile app's; a project without the app drops it (docs/monorepo.md#target-markers), and this comment keeps the options after it numbered as decided. -->
+
 4. **Redis client:** ioredis (maintenance mode); **node-redis** (`@redis/client`, official,
    OpenTelemetry metrics built in). Rate limit store: a community package; **our own store** with a
    Lua script that replicates the throttler's algorithm, falling back to memory.

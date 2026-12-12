@@ -133,12 +133,12 @@ Imprime los pasos que faltan. Después, en el proyecto: `pnpm db:migrate`.
 
 ## Conectarlo
 
-En un proyecto creado desde Prometeo, `add` hace las ediciones 1 a 3 por sí mismo (y registra la
+En un proyecto creado desde Prometeo, `add` hace las ediciones 1 a 3 y 5 por sí mismo (y registra la
 plantilla del push, [Notificaciones push](#notificaciones-push)) y lista los archivos que editó: la
 API queda conectada, y `pnpm contract` lleva al contrato las rutas del
 conector (`--no-wire` te las deja a ti). Las hace todas o ninguna: en un proyecto cuyos archivos no
 están donde Prometeo los tiene (uno de las antiguas plantillas, o uno que los movió), lo dice e
-imprime los pasos, y haces estas cuatro ediciones a mano:
+imprime los pasos, y haces estas ediciones a mano:
 
 1. `src/env/env.schema.ts`: agrega las variables del conector al schema (con spread) y valídalas
    juntas:
@@ -159,6 +159,24 @@ imprime los pasos, y haces estas cuatro ediciones a mano:
 3. `src/openapi/openapi.spec.ts`: `/api/audit/webhooks` en las rutas públicas (Audit Hub la firma;
    no tiene usuario).
 4. `.env.example` de la API: las variables de abajo, comentadas.
+5. `src/auth/auth.module.ts`, en una API con el puerto de eventos de autenticación
+   (`src/auth/auth-events.ts`; la de Prometeo desde el conector 0.5.0): el `AuditAuthEvents` del
+   conector como `AUTH_EVENTS`, en lugar de `noAuthEvents`, para que se registren los inicios y
+   cierres de sesión ([Puntos de integración](#puntos-de-integración)):
+
+   ```ts
+   import { AuditAuthEvents } from '../audit/auth-events.service.js';
+   import { AUTH_EVENTS, type AuthEvents } from './auth-events.js';
+   // en providers:
+   {
+     provide: AUTH_EVENTS,
+     useFactory: (events: AuditAuthEvents): AuthEvents => events,
+     inject: [AuditAuthEvents],
+   },
+   ```
+
+   Una API sin ese puerto (una anterior a él, o de las antiguas plantillas) los registra a mano,
+   como dice la sección siguiente.
 
 ## Variables
 
@@ -233,14 +251,37 @@ evento; no se acepta nada fuera de los campos declarados.
 
 ## Puntos de integración
 
-Dónde registrar los flujos de la plantilla (catálogo base, `catalog/base-catalog.ts`), bajo el
-`src/` de la API. `AuditService` es el último parámetro del constructor de cada servicio.
+Los inicios y cierres de sesión llegan al conector por el puerto propio de la API del producto,
+`src/auth/auth-events.ts` (`AuthEvents`, provisto como `AUTH_EVENTS` en `AuthModule`; por defecto
+`noAuthEvents`, que no registra nada). Conectado como arriba (edición 5), `AuditAuthEvents`
+registra, igual para la sesión de un navegador (`/api/auth/*`) que para la de la app móvil
+(`/api/mobile/*`):
+
+- `signedIn(tx, …)`, desde `SessionsService.create` en la transacción que escribe la sesión (un
+  inicio con contraseña, la confirmación de un registro, una invitación aceptada; no un cambio de
+  contraseña): `auth.session.signed_in` con `method` (`password`, `sign_up`, `invitation`), en esa
+  transacción (`record`).
+- `signInFailed(…)`, desde `AuthService.signIn` antes de su 401 (una dirección sin cuenta, con la
+  dirección; una contraseña incorrecta o cambiada entretanto, con el id del usuario; nunca la
+  contraseña): `auth.session.sign_in_failed`, resultado `failure`, motivo `invalid_credentials`
+  (`credentials_changed` para la cambiada), en su propia transacción (`recordAlone`); el actor es
+  anónimo con el seudónimo de la dirección, o el usuario.
+- `signedOut(tx, …)`, desde `SessionsService.retire` y `retireNamed` en la transacción del cierre,
+  cuando termina una sesión viva de su propio cliente (no un cierre reintentado, un token robado ni
+  un navegador que vuelve a iniciar sesión): `auth.session.signed_out`, en esa transacción.
+
+La dirección, la ruta y el cliente de cada uno salen de la petición (el ámbito de petición del
+conector, con `TRUST_PROXY` aplicado). El id de la sesión no se envía. La API de Prometeo no tiene
+una ruta que termine todas las sesiones de un usuario; `SessionsService.revokeAll`, cuando un
+proyecto añada una, registra `auth.session.revoked_all` a mano, como abajo.
+
+Dónde registrar el resto de los flujos de la plantilla (catálogo base, `catalog/base-catalog.ts`),
+bajo el `src/` de la API. `AuditService` es el último parámetro del constructor de cada servicio.
 
 | Archivo                                 | Evento                                                                                                 | Cómo                                                                                                                   |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| `auth/auth.service.ts`                  | `auth.session.sign_in_failed`                                                                          | `recordAlone` antes del 401, también para una dirección desconocida (actor anónimo con su correo)                      |
-|                                         | `auth.session.signed_in` (método `password`)                                                           | en la transacción de la sesión: `sessions.create(userId, hash, onCreated)`                                             |
-| `auth/sessions.service.ts`              | `auth.session.reuse_detected`, `auth.session.signed_out`, `auth.session.revoked_all`                   | en las transacciones de la rotación, del retiro y de `revokeAll`                                                       |
+| `auth/auth.service.ts`                  | `auth.session.sign_in_failed`, `auth.session.signed_in`                                                | por `AUTH_EVENTS` (arriba); a mano solo en una API sin ese puerto                                                      |
+| `auth/sessions.service.ts`              | `auth.session.reuse_detected`, `auth.session.revoked_all`                                              | en las transacciones de la rotación y de `revokeAll` (`auth.session.signed_out` por `AUTH_EVENTS`)                     |
 | `auth/password-reset.service.ts`        | `auth.password_reset.requested`, `auth.password_reset.completed`                                       | en sus transacciones; requested también para una dirección desconocida                                                 |
 | `auth/sign-up.service.ts`               | `auth.sign_up.requested`, `.confirmed`, `.confirm_failed`; `auth.session.signed_in` (método `sign_up`) | requested se revierte junto con un mensaje retenido                                                                    |
 | `invitations/invitations.service.ts`    | `iam.invitation.created`, `.revoked`, `.accepted`; `auth.session.signed_in` (método `invitation`)      | `revoke` corre en una transacción para ello                                                                            |
@@ -448,7 +489,8 @@ En un proyecto creado desde Prometeo (o desde las antiguas plantillas), cada pas
   ```
 
 - `audit.int.spec.ts` corre con la suite de integración del proyecto: un cambio revertido no envía
-  nada, una caída no pierde ni duplica nada, un `X-Forwarded-For` falsificado no cambia nada, los
+  nada, los inicios y cierres de sesión (por `AUTH_EVENTS`) llegan con su petición, una caída no
+  pierde ni duplica nada, un `X-Forwarded-For` falsificado no cambia nada, los
   webhooks y las preguntas funcionan de punta a punta, y sin variables todas las rutas responden 404.
 - Los umbrales de cobertura del proyecto se quedan como están. `audit.wiring.ts`, como el resto del
   wiring del proyecto, lo cubre el spec de integración.
@@ -466,6 +508,9 @@ pnpm connector update --target ../my-project
 lados. Nunca toca los adaptadores; `status` dice cuándo cambiaron sus plantillas, para que el
 proyecto compare a mano (el siguiente `update` registra las plantillas con las que ahora se
 comparan). `pnpm connector status --check` en la CI del proyecto falla con ediciones sin explicar.
+`update` tampoco conecta un punto de integración nuevo: tras actualizar a 0.5.0, una API creada
+desde Prometeo con el puerto de eventos de autenticación necesita la [edición 5](#conectarlo) a
+mano.
 
 Una versión que cambia las tablas del conector también actualiza sus modelos en `schema.prisma` y
 escribe la migración del cambio (`<stamp>_update_audit_connector`), con el SQL que Prisma no puede

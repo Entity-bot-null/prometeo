@@ -26,6 +26,7 @@ import { stripMarkers } from '../tooling/prometeo/markers.mjs';
 import { TARGET_NAMES } from '../tooling/prometeo/targets.mjs';
 import {
   add,
+  AUTH_EVENTS_PORT,
   adaptersOf,
   addModels,
   insertAt,
@@ -1056,6 +1057,8 @@ describe('insertAt', () => {
 
 /** The product API's push templates: a project without the mobile app has none. */
 const PUSH_TEMPLATES = `${PRODUCT.api}/src/infrastructure/push/push.templates.ts`;
+/** Where the API provides its authentication events (AUTH_EVENTS_PORT). */
+const AUTH_MODULE = `${PRODUCT.api}/src/auth/auth.module.ts`;
 
 describe('wireApi', () => {
   const hasApi = existsSync(join(REPO, `${PRODUCT.api}/package.json`));
@@ -1108,6 +1111,42 @@ describe('wireApi', () => {
     },
   );
 
+  test(
+    "this repository's sign-ins and sign-outs: the connector's recorder as AUTH_EVENTS",
+    { skip: !hasApi },
+    () => {
+      const authModule =
+        wireApi((path) => readFileSync(join(REPO, path), 'utf8')).get(AUTH_MODULE) ?? '';
+      assert.match(
+        authModule,
+        /^import \{ AuditAuthEvents \} from '\.\.\/audit\/auth-events\.service\.js';$/m,
+      );
+      assert.match(
+        authModule,
+        /^import \{ AUTH_EVENTS, type AuthEvents \} from '\.\/auth-events\.js';$/m,
+      );
+      assert.match(
+        authModule,
+        /^ {6}useFactory: \(events: AuditAuthEvents\): AuthEvents => events,\n {6}inject: \[AuditAuthEvents\],$/m,
+      );
+      // The default that records nothing is gone, not left to be overridden.
+      assert.doesNotMatch(authModule, /noAuthEvents/);
+    },
+  );
+
+  test(
+    'an API from before the authentication events port: wired without them',
+    { skip: !hasApi },
+    () => {
+      const files = wireApi(
+        (path) => readFileSync(join(REPO, path), 'utf8'),
+        (path) => path !== AUTH_EVENTS_PORT && existsSync(join(REPO, path)),
+      );
+      assert.equal(files.has(AUTH_MODULE), false);
+      assert.ok(files.has(`${PRODUCT.api}/src/app.module.ts`));
+    },
+  );
+
   test('an API without an anchor is refused', () => {
     assert.throws(
       () => wireApi(() => 'export const nothing = 1;\n'),
@@ -1122,6 +1161,7 @@ describe('wireProject, as add runs it', () => {
     `${PRODUCT.api}/src/env/env.schema.ts`,
     `${PRODUCT.api}/src/app.module.ts`,
     `${PRODUCT.api}/src/openapi/openapi.spec.ts`,
+    AUTH_MODULE,
   ];
   const WIRED = existsSync(join(REPO, PUSH_TEMPLATES))
     ? [...WITHOUT_PUSH, PUSH_TEMPLATES]
@@ -1130,7 +1170,7 @@ describe('wireProject, as add runs it', () => {
   /** A project with this repository's API files where the wiring goes. */
   function prometeoApi() {
     const dir = project();
-    for (const file of WIRED) write(dir, file, read(REPO, file));
+    for (const file of [...WIRED, AUTH_EVENTS_PORT]) write(dir, file, read(REPO, file));
     return dir;
   }
 
@@ -1173,7 +1213,7 @@ describe('wireProject, as add runs it', () => {
       // its mobile blocks gone (pnpm prometeo), and with them its push outbox.
       const target = project();
       const kept = new Set(TARGET_NAMES.filter((name) => name !== 'mobile'));
-      for (const file of WITHOUT_PUSH)
+      for (const file of [...WITHOUT_PUSH, AUTH_EVENTS_PORT])
         write(target, file, stripMarkers(read(REPO, file), kept).text);
       const result = add(target, 'api', { migration: false });
       assert.deepEqual(result.wiring, { wired: WITHOUT_PUSH });

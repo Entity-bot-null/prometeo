@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
+  Inject,
   Injectable,
   Logger,
   type OnModuleDestroy,
@@ -17,6 +18,13 @@ import {
   REFRESH_TOKEN_TTL_SEC,
   SESSION_SWEEP_INTERVAL_SEC,
 } from './auth.constants.js';
+import {
+  AUTH_EVENTS,
+  type AuthEvents,
+  type AuthEventsTx,
+  noAuthEvents,
+  type SignInMethod,
+} from './auth-events.js';
 import type { AuthUser } from './dto/auth.schemas.js';
 
 /**
@@ -109,7 +117,10 @@ interface Rotated {
 interface EndedFamily {
   userId: string;
   owner: SessionClient;
+  familyId: string;
   reused: boolean;
+  /** Sessions of the family it revoked: none when it had ended already. */
+  revoked: number;
 }
 
 // Sessions follow the refresh token rotation pattern with family revocation
@@ -141,7 +152,11 @@ export class SessionsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(SessionsService.name);
   private sweepTimer: NodeJS.Timeout | undefined;
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    // Sign-ins and sign-outs, reported in the transactions that make them.
+    @Inject(AUTH_EVENTS) private readonly events: AuthEvents = noAuthEvents,
+  ) {}
 
   // Expired rows are dead weight: swept at boot, then on an interval that
   // never keeps the process alive.
@@ -160,11 +175,15 @@ export class SessionsService implements OnModuleInit, OnModuleDestroy {
   // Starts a new family (a sign-in) for `client`. `verifiedPasswordHash` is the
   // hash the caller checked the password against: if it changed since (a
   // password change and revokeAll ran in between), no session is created, so
-  // a sign-in with the old password can never outlive the revocation.
+  // a sign-in with the old password can never outlive the revocation. With
+  // `signIn`, how the person signed in: reported as a sign-in
+  // (AuthEvents.signedIn) in the transaction that creates the session; a
+  // session that only replaces the caller's own (a password change) is not one.
   async create(
     userId: string,
     verifiedPasswordHash: string,
     client: SessionClient,
+    signIn?: SignInMethod,
   ): Promise<StartedSession> {
     const token = newToken();
     const familyId = randomUUID();
@@ -190,6 +209,9 @@ export class SessionsService implements OnModuleInit, OnModuleDestroy {
           expiresAt: sessionExpiresAt,
         },
       });
+      if (signIn !== undefined) {
+        await this.events.signedIn(tx, { userId, client, sessionId: familyId, method: signIn });
+      }
       return { expiresAt: sessionExpiresAt, securityVersion: user.securityVersion };
     }, SESSION_TRANSACTION);
     return { token, expiresAt, familyId, client, securityVersion };
@@ -339,11 +361,15 @@ export class SessionsService implements OnModuleInit, OnModuleDestroy {
   // of the presented token, whatever its state. Presenting a token rotated
   // earlier than the reuse window (or a superseded one) is also reported as
   // theft, naming where it was caught; so is a token of the other client.
-  // Idempotent; an unknown token is a no-op.
+  // Idempotent; an unknown token is a no-op. A logout that ends a live
+  // session of its own client is reported as a sign-out (signedOut).
   async retire(token: string, client: SessionClient, during: 'sign-in' | 'logout'): Promise<void> {
     const ended = await this.prisma.$transaction(async (tx) => {
       const current = await lockedSession(tx, hashRefreshToken(token));
-      return current === null ? null : endFamily(tx, current, Date.now());
+      if (current === null) return null;
+      const family = await endFamily(tx, current, Date.now());
+      if (during === 'logout') await this.reportSignOut(tx, family, client);
+      return family;
     }, SESSION_TRANSACTION);
     if (ended !== null) this.logEnded(ended, client, during);
   }
@@ -362,7 +388,9 @@ export class SessionsService implements OnModuleInit, OnModuleDestroy {
         const live = current.revokedAt === null && current.expiresAt.getTime() > now;
         return { retired: false as const, ...(live && { liveUntil: current.expiresAt }) };
       }
-      return { retired: true as const, ended: await endFamily(tx, current, now) };
+      const ended = await endFamily(tx, current, now);
+      await this.reportSignOut(tx, ended, 'browser');
+      return { retired: true as const, ended };
     }, SESSION_TRANSACTION);
     if (!outcome.retired) return outcome;
     this.logEnded(outcome.ended, 'browser', 'logout');
@@ -393,6 +421,22 @@ export class SessionsService implements OnModuleInit, OnModuleDestroy {
       this.logger.warn(`Session sweep failed: ${errorSummary(error)}`);
       return 0;
     }
+  }
+
+  // A sign-out is its own client ending a session that was live: a stolen or
+  // reused token presented at a logout is reported as such in the logs
+  // (logEnded), and a retried logout finds nothing left to end.
+  private async reportSignOut(
+    tx: AuthEventsTx,
+    ended: EndedFamily,
+    client: SessionClient,
+  ): Promise<void> {
+    if (ended.owner !== client || ended.reused || ended.revoked === 0) return;
+    await this.events.signedOut(tx, {
+      userId: ended.userId,
+      client,
+      sessionId: ended.familyId,
+    });
   }
 
   private logEnded(ended: EndedFamily, client: SessionClient, during: 'sign-in' | 'logout'): void {
@@ -458,8 +502,14 @@ async function endFamily(
   },
   now: number,
 ): Promise<EndedFamily> {
-  await revokeFamily(tx, current.familyId, now);
-  return { userId: current.userId, owner: current.client, reused: isReuse(current, now) };
+  const revoked = await revokeFamily(tx, current.familyId, now);
+  return {
+    userId: current.userId,
+    owner: current.client,
+    familyId: current.familyId,
+    reused: isReuse(current, now),
+    revoked,
+  };
 }
 
 /**
@@ -480,9 +530,11 @@ function isReuse(
   );
 }
 
-async function revokeFamily(tx: Tx, familyId: string, now: number): Promise<void> {
-  await tx.session.updateMany({
+/** Ends every session of a family still live; answers how many. */
+async function revokeFamily(tx: Tx, familyId: string, now: number): Promise<number> {
+  const { count } = await tx.session.updateMany({
     where: { familyId, revokedAt: null },
     data: { revokedAt: new Date(now) },
   });
+  return count;
 }

@@ -6,6 +6,7 @@ import {
   REFRESH_REUSE_LEEWAY_SEC,
   REFRESH_TOKEN_TTL_SEC,
 } from './auth.constants.js';
+import type { AuthEvents } from './auth-events.js';
 import { hashRefreshToken, SessionsService } from './sessions.service.js';
 // prometeo:begin web
 import { RefreshRaceLostException } from './sessions.service.js';
@@ -110,6 +111,15 @@ function fakePrisma(rows: Row[], storedPasswordHash = PASSWORD_HASH) {
     $transaction: <T>(work: (client: typeof tx) => Promise<T>) => work(tx),
   };
   return { prisma: prisma as unknown as PrismaService, session, $queryRaw };
+}
+
+/** AuthEvents that keep what they were told, with the transaction each came in. */
+function recordedEvents() {
+  return {
+    signedIn: vi.fn<AuthEvents['signedIn']>().mockResolvedValue(undefined),
+    signInFailed: vi.fn<AuthEvents['signInFailed']>().mockResolvedValue(undefined),
+    signedOut: vi.fn<AuthEvents['signedOut']>().mockResolvedValue(undefined),
+  };
 }
 
 function rowFor(token: string, overrides: Partial<Row> = {}): Row {
@@ -355,6 +365,95 @@ describe('SessionsService', () => {
   });
 
   // prometeo:end mobile
+  describe('reports sign-ins and sign-outs in their transactions', () => {
+    it('a sign-in, with how it happened, once its session row is written', async () => {
+      const rows: Row[] = [];
+      const { prisma, session } = fakePrisma(rows);
+      const events = recordedEvents();
+      const issued = await new SessionsService(prisma, events).create(
+        USER.id,
+        PASSWORD_HASH,
+        'browser',
+        'invitation',
+      );
+      expect(events.signedIn).toHaveBeenCalledWith(expect.objectContaining({ session }), {
+        userId: USER.id,
+        client: 'browser',
+        sessionId: issued.familyId,
+        method: 'invitation',
+      });
+      expect(session.create.mock.invocationCallOrder[0]).toBeLessThan(
+        events.signedIn.mock.invocationCallOrder[0] ?? 0,
+      );
+    });
+
+    it('no sign-in for a session that only replaces one (a password change), nor for one refused', async () => {
+      const events = recordedEvents();
+      await new SessionsService(fakePrisma([]).prisma, events).create(
+        USER.id,
+        PASSWORD_HASH,
+        'mobile',
+      );
+      await expect(
+        new SessionsService(fakePrisma([], '$argon2id$v=19$changed').prisma, events).create(
+          USER.id,
+          PASSWORD_HASH,
+          'mobile',
+          'password',
+        ),
+      ).rejects.toThrow('Invalid email or password');
+      expect(events.signedIn).not.toHaveBeenCalled();
+    });
+
+    it('a logout that ends a live session of its own client, once', async () => {
+      const rows = [rowFor('mine')];
+      const { prisma, session } = fakePrisma(rows);
+      const events = recordedEvents();
+      const service = new SessionsService(prisma, events);
+      await service.retire('mine', 'mobile', 'logout');
+      // Retried: nothing left to end.
+      await service.retire('mine', 'mobile', 'logout');
+      expect(events.signedOut).toHaveBeenCalledTimes(1);
+      expect(events.signedOut).toHaveBeenCalledWith(expect.objectContaining({ session }), {
+        userId: USER.id,
+        client: 'mobile',
+        sessionId: FAMILY,
+      });
+    });
+
+    it("no sign-out for a stolen token, the other client's, or a browser signing in again", async () => {
+      vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const events = recordedEvents();
+      const current = rowFor('current');
+      const stolen = fakePrisma([
+        current,
+        rotatedInto('stolen', REFRESH_REUSE_LEEWAY_SEC + 5, current),
+      ]);
+      await new SessionsService(stolen.prisma, events).retire('stolen', 'mobile', 'logout');
+      const other = fakePrisma([rowFor('phone')]);
+      await new SessionsService(other.prisma, events).retire('phone', 'browser', 'logout');
+      const again = fakePrisma([rowFor('cookie', { client: 'browser' })]);
+      await new SessionsService(again.prisma, events).retire('cookie', 'browser', 'sign-in');
+      expect(events.signedOut).not.toHaveBeenCalled();
+    });
+    // prometeo:begin web
+
+    it("a browser's logout of a session it names, and none it leaves alone", async () => {
+      const events = recordedEvents();
+      const rows = [rowFor('cookie', { client: 'browser' })];
+      const service = new SessionsService(fakePrisma(rows).prisma, events);
+      await service.retireNamed('cookie', [OTHER_FAMILY]);
+      expect(events.signedOut).not.toHaveBeenCalled();
+      await service.retireNamed('cookie', [FAMILY]);
+      expect(events.signedOut).toHaveBeenCalledWith(expect.anything(), {
+        userId: USER.id,
+        client: 'browser',
+        sessionId: FAMILY,
+      });
+    });
+    // prometeo:end web
+  });
+
   it('ignores an unknown token at logout', async () => {
     const rows = [rowFor('mine')];
     const { prisma } = fakePrisma(rows);

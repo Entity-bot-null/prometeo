@@ -362,6 +362,14 @@ routes of its own, each refusing what belongs to another.
 - **Routes for one client only** declare it (`@SessionClientOnly(<client>)`): the auth guard
   answers 403 to an access token of any other client, so a token taken from one client cannot act
   on another's routes. Every other route serves every client.
+- **Authentication events** (`auth/auth-events.ts`): the sessions report a sign-in (its method:
+  `password`, `sign_up`, `invitation`) in the transaction that writes the session, a sign-out in
+  the logout's that ends a live session of its own client, and `AuthService.signIn` a refused
+  sign-in before its 401 (an unknown address, a wrong password, a password changed meanwhile;
+  never the password), each naming the client. A port: `AUTH_EVENTS` in `AuthModule` is
+  `noAuthEvents`, which records nothing, until something that records them (an audit log) is
+  provided there instead. A receiver that writes in the transaction commits with the session or
+  not at all.
 
 <!-- prometeo:end api -->
 <!-- prometeo:begin web -->

@@ -158,7 +158,7 @@ export class SignUpService {
     // prometeo:end web
     return this.auth.sessionFor(
       user,
-      await this.sessions.create(user.id, signUp.passwordHash, start.client),
+      await this.sessions.create(user.id, signUp.passwordHash, start.client, 'sign_up'),
     );
   }
 

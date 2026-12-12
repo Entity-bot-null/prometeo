@@ -43,6 +43,8 @@ export interface TestClient {
   paths: { signIn: string; signUpConfirm: string; invitationAccept: string; password: string };
   /** The session a response of one of them started. */
   sessionOf(server: Server, res: request.Response): TestSession;
+  /** Ends that session through the client's own logout route: 204. */
+  signOut(server: Server, res: request.Response): request.Test;
 }
 
 // prometeo:begin mobile
@@ -89,6 +91,10 @@ export const MOBILE: TestClient = {
       refresh: () => request(server).post('/api/mobile/auth/refresh').send({ refreshToken }),
     };
   },
+  signOut: (server, res) =>
+    request(server)
+      .post('/api/mobile/auth/logout')
+      .send({ refreshToken: sessionOf(res).refreshToken }),
 };
 
 // prometeo:end mobile
@@ -155,6 +161,8 @@ export const BROWSER: TestClient = {
       refresh: () => request(server).post('/api/auth/refresh').set('Cookie', refreshCookie),
     };
   },
+  signOut: (server, res) =>
+    request(server).post('/api/auth/logout').set('Cookie', browserSessionOf(res).refreshCookie),
 };
 // prometeo:end web
 

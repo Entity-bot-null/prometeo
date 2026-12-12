@@ -616,14 +616,64 @@ jobs:
   # own product apps, each app's gates run there (docs/audit/adr/0017): a
   # change to a connector, or to a product app it plugs into, must keep them
   # installable. Each kind runs where its app exists; none without secrets.
+  # With the product API, its integration suite too, the connector's own
+  # spec included (src/audit/audit.int.spec.ts: the sign-ins and sign-outs it
+  # records through the API's AUTH_EVENTS), on the same services as
+  # integration-api.
   connectors:
     name: Connector check (Audit Hub's connectors in the product apps)
-    needs: plan
+    needs: [plan, tool-images]
     if: >-
       needs.plan.outputs.audit == 'true' || needs.plan.outputs.api == 'true' ||
       needs.plan.outputs.web == 'true' || needs.plan.outputs.mobile == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
+    env:
+      # The copy's API suite derives `<db>_test` from it.
+      DATABASE_URL: postgresql://app:app@localhost:5432/app
+      REDIS_TEST_URL: redis://localhost:6379
+      MAIL_TEST_SMTP_URL: smtp://localhost:1025
+      MAILPIT_TEST_URL: http://localhost:8025
+    services:
+      postgres:
+        # Digest-pinned: scripts/tool-image.mjs refuses a reference without one.
+        image: ${{ needs.tool-images.outputs.postgres }} # zizmor: ignore[unpinned-images]
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: app
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app -d app"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+      redis:
+        # Digest-pinned: scripts/tool-image.mjs refuses a reference without one.
+        image: ${{ needs.tool-images.outputs.redis }} # zizmor: ignore[unpinned-images]
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+      mailpit:
+        # Digest-pinned: scripts/tool-image.mjs refuses a reference without one.
+        image: ${{ needs.tool-images.outputs.mailpit }} # zizmor: ignore[unpinned-images]
+        env:
+          # Lets the outbox specs make it refuse messages (451, 550) on demand.
+          MP_ENABLE_CHAOS: 'true'
+          MP_SMTP_DISABLE_RDNS: 'true'
+        ports:
+          - 1025:1025
+          - 8025:8025
+        options: >-
+          --health-cmd "/mailpit readyz"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -631,8 +681,9 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       # The registry is reached for the Expo connector's expo-crypto, within
-      # the release-delay policy; no other network access.
-      - run: pnpm connector:check
+      # the release-delay policy; no other network access. One copy for every
+      # kind, the API's integration suite run in it (--integration).
+      - run: pnpm connector:check --integration
   # prometeo:end audit
 
   # ---- The server images --------------------------------------------------------

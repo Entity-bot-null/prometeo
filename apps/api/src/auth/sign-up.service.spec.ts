@@ -257,7 +257,7 @@ describe('SignUpService.confirm', () => {
       data: { email: 'ada@example.test', name: 'Ada Lovelace', role: 'member', passwordHash },
       select: { id: true, email: true, name: true, role: true },
     });
-    expect(sessions.create).toHaveBeenCalledWith('u9', passwordHash, 'mobile');
+    expect(sessions.create).toHaveBeenCalledWith('u9', passwordHash, 'mobile', 'sign_up');
     // The session the app adopts, for the new account.
     expect(auth.sessionFor).toHaveBeenCalledWith(expect.objectContaining({ id: 'u9' }), refresh);
     expect(result).toEqual({ accessToken: 'access' });
@@ -278,7 +278,7 @@ describe('SignUpService.confirm', () => {
       client: 'browser',
       previousToken: 'previous-token',
     });
-    expect(sessions.create).toHaveBeenCalledWith('u9', passwordHash, 'browser');
+    expect(sessions.create).toHaveBeenCalledWith('u9', passwordHash, 'browser', 'sign_up');
   });
 
   // prometeo:end web

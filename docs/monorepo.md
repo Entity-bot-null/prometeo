@@ -44,6 +44,7 @@ files, the blocks marked for it.
 | `mobile`  | `apps/mobile`, the EAS and Android E2E workflows                                                              | `api` |
 | `landing` | `apps/landing`, `e2e/landing`                                                                                 | —     |
 | `audit`   | `apps/audit-api`, `apps/audit-panel`, `packages/audit-*`, `openapi/audit-api.json`, `e2e/audit`, `docs/audit` | —     |
+| `site`    | the portfolio site, its browser suite, its guide and its GitHub Pages workflow                                | —     |
 
 ## Profiles
 
@@ -56,11 +57,16 @@ files, the blocks marked for it.
 | `app-audit`      | api, mobile, landing, audit      | a mobile product with its own Audit Hub     |
 | `platform-audit` | api, web, mobile, landing, audit | a multiplatform product with its Audit Hub  |
 | `audit`          | audit                            | an Audit Hub instance                       |
+| `site`           | site                             | a static portfolio site, on its own         |
 | `full`           | every target                     | the template itself                         |
 
 Only the product's clients combine: the web app, the mobile app or both, always with the product API
 and the public site. Audit Hub runs alone or embedded in a product, where its connectors can audit
 the product's apps (`pnpm connector add`, docs/audit/).
+
+The portfolio site (`site`) is a project of its own: a person's or a studio's portfolio, unrelated
+to the product and to Audit Hub. It is kept alone (`--profile site`), and only the template itself
+holds it next to the others ([site.md](site.md)).
 
 `pnpm prometeo init --profile <profile>` deletes every folder and marked block of the targets the
 profile leaves out, then checks that nothing refers to them (`pnpm prometeo check`).

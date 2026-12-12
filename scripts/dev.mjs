@@ -30,7 +30,7 @@ export { pnpmCommand, resolvedExecPath };
 const API_READY = /Nest application successfully started/;
 
 /** The apps `pnpm dev` can start, in this order: their `dev` scripts. */
-export const DEV_SERVERS = ['api', 'audit-api', 'web', 'audit-panel', 'landing'];
+export const DEV_SERVERS = ['api', 'audit-api', 'web', 'audit-panel', 'landing', 'site'];
 
 /** The APIs among them, and the Compose services they need. */
 export const API_SERVICES = /** @type {Record<string, string[]>} */ ({

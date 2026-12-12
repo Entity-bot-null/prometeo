@@ -131,7 +131,7 @@ describe('planInit and applyPlan', () => {
   it('drops the apps, owned paths, blocks and scripts of the dropped targets', () => {
     const root = fixture();
     const plan = planInit(root, ['api', 'web', 'landing']);
-    assert.deepEqual(plan.dropped, ['mobile', 'audit']);
+    assert.deepEqual(plan.dropped, ['mobile', 'audit', 'site']);
     assert.ok(plan.paths.includes('apps/mobile'));
     assert.ok(plan.paths.includes('apps/audit-api'));
     assert.ok(plan.paths.includes('packages/audit-contract'));

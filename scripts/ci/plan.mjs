@@ -31,6 +31,7 @@ export const APPS = /** @type {const} */ ([
   'landing',
   'audit-api',
   'audit-panel',
+  'site',
 ]);
 
 /**
@@ -65,11 +66,14 @@ export const OWNED_PATHS = [
   // The browser suites: their shared helpers and configuration, then each.
   [
     /^e2e\/(support\/|playwright\.config\.ts$)/,
-    ['landing', 'mobile', 'web', 'audit-api', 'audit-panel'],
+    ['landing', 'mobile', 'web', 'audit-api', 'audit-panel', 'site'],
   ],
   [/^e2e\/landing\//, ['landing', 'mobile']],
   [/^e2e\/web\//, ['web']],
   [/^e2e\/audit\//, ['audit-api', 'audit-panel']],
+  [/^e2e\/site\//, ['site']],
+  // The site's image test reads the site's files.
+  [/^scripts\/site-image\.test\.mjs$/, ['site']],
 ];
 
 /** The public web image's own files (deploy/web-image, its browser suite's launcher). */
@@ -107,6 +111,7 @@ export const IMAGES = [
     target: 'runtime',
     apps: ['audit-panel'],
   },
+  { image: 'site', dockerfile: 'apps/site/Dockerfile', target: 'runtime', apps: ['site'] },
 ];
 
 /**

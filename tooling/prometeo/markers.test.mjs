@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import { hasMarkers, scanMarkers, stripMarkers } from './markers.mjs';
 
-const KNOWN = new Set(['api', 'web', 'mobile', 'landing', 'audit']);
+const KNOWN = new Set(['api', 'web', 'mobile', 'landing', 'audit', 'site']);
 
 describe('scanMarkers', () => {
   it('finds blocks in every comment syntax', () => {

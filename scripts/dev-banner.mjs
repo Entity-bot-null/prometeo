@@ -24,6 +24,7 @@ export const WEB_SERVERS = /** @type {const} */ ({
   landing: { label: 'Site', config: 'astro.config.mjs', port: '4370', path: '/' },
   web: { label: 'Web app', config: 'vite.config.ts', port: '5170', path: '/app/' },
   'audit-panel': { label: 'Audit Hub', config: 'vite.config.ts', port: '5171', path: '/' },
+  site: { label: 'Portfolio', config: 'astro.config.mjs', port: '4371', path: '/' },
 });
 
 /**

@@ -57,6 +57,14 @@ export const APPS = [
     budget: inApp('landing', 'performance-budget.json'),
     pages: true,
   },
+  {
+    name: 'site',
+    dist: inApp('site', 'dist/'),
+    assets: '_astro/',
+    assetsPath: '/_astro/',
+    budget: inApp('site', 'performance-budget.json'),
+    pages: true,
+  },
 ];
 
 /** `<link rel>` values that make the browser load the URL, and those that load an image. */

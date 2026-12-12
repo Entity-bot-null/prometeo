@@ -14,7 +14,7 @@ import {
 
 // Fixture packages: an Expo app (it depends on expo) and two that are not.
 const EXPO_APP = 'apps/phone';
-const SITE = 'apps/site';
+const SITE = 'apps/brochure';
 const SERVER = 'apps/server';
 const EXPO = { dependencies: { expo: '~58.0.0' } };
 const PLAIN = { dependencies: {} };
@@ -101,7 +101,10 @@ describe('planCatalog and catalogProblems', () => {
       { typescript: '~6.0.3', zod: '^4.6.7' },
     );
     assert.equal(problems.length, 3);
-    assert.match(problems[0] ?? '', /typescript: used by the root, apps\/site, but apps\/site/);
+    assert.match(
+      problems[0] ?? '',
+      /typescript: used by the root, apps\/brochure, but apps\/brochure/,
+    );
     assert.match(problems.join('\n'), /vitest is "catalog:", but the catalog has no vitest/);
     assert.match(problems.join('\n'), /the catalog's zod is used by no package/);
   });

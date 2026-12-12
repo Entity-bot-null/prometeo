@@ -6,7 +6,7 @@
 // only when every one of them is dropped.
 
 /**
- * @typedef {'api' | 'web' | 'mobile' | 'landing' | 'audit'} TargetName
+ * @typedef {'api' | 'web' | 'mobile' | 'landing' | 'audit' | 'site'} TargetName
  * @typedef {{
  *   description: string,
  *   requires: TargetName[],
@@ -57,6 +57,14 @@ export const TARGETS = Object.freeze({
     requires: [],
     apps: ['audit-api', 'audit-panel'],
     scripts: ['connector', 'dev:demo', 'dev:totp'],
+  },
+  site: {
+    // A person's or a studio's portfolio: its own project, unrelated to the
+    // product and to Audit Hub (docs/site.md).
+    description: 'a static portfolio site (Astro), English and Spanish, no client JavaScript',
+    requires: [],
+    apps: ['site'],
+    scripts: [],
   },
 });
 
@@ -199,6 +207,17 @@ export const OWNERSHIP = Object.freeze([
       'scripts/client-hints.test.mjs',
     ],
   },
+  // The portfolio site: its publication on GitHub Pages, its suite, its doc.
+  {
+    targets: ['site'],
+    paths: [
+      '.github/workflows/deploy-site.yml',
+      'e2e/site',
+      'e2e/support/site.ts',
+      'docs/site.md',
+      'scripts/site-image.test.mjs',
+    ],
+  },
 ]);
 
 /**
@@ -270,7 +289,9 @@ export const REFERENCE_EXEMPT = Object.freeze([
  * The profiles. Only the product's clients combine, always with the product
  * API and the public site: the web app, the mobile app or both. Audit Hub
  * runs alone, or embedded in a product (the `-audit` profiles), where its
- * connectors can audit the product's apps (`pnpm connector add`).
+ * connectors can audit the product's apps (`pnpm connector add`). The
+ * portfolio site stands alone: it is a project of its own, and only the
+ * template itself holds it next to the others.
  * @type {Readonly<Record<string, readonly TargetName[]>>}
  */
 export const PROFILES = Object.freeze({
@@ -281,6 +302,7 @@ export const PROFILES = Object.freeze({
   'app-audit': ['api', 'mobile', 'landing', 'audit'],
   'platform-audit': ['api', 'web', 'mobile', 'landing', 'audit'],
   audit: ['audit'],
+  site: ['site'],
   full: TARGET_NAMES,
 });
 
@@ -293,6 +315,7 @@ export const PROFILE_DESCRIPTIONS = Object.freeze({
   'app-audit': 'a mobile product with its own Audit Hub',
   'platform-audit': 'a multiplatform product with its own Audit Hub',
   audit: 'an Audit Hub instance',
+  site: 'a static portfolio site, on its own',
   full: 'every target: the template itself',
 });
 

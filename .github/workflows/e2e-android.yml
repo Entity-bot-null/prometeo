@@ -8,7 +8,7 @@ name: E2E (Android)
 #   - the account journeys that need email (.maestro/stack).
 # localhost:4010 on the device is forwarded to the e2e proxy
 # (apps/mobile/scripts/e2e-proxy.mjs, started by `pnpm test:e2e` and
-# `pnpm test:e2e:stack`), which passes every request to the API on 3010 and
+# `pnpm test:e2e:stack`), which passes every request to the API on 3070 and
 # fails on demand what a healthy API never fails.
 # Builds on the runner with Gradle: no EAS account, no secrets, nothing is
 # signed for a store. Runs when app code changes; a project can make it a

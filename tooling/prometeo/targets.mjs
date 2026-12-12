@@ -217,6 +217,12 @@ export const OWNERSHIP = Object.freeze([
     all: true,
     paths: ['apps/api/src/auth/session-clients.int.spec.ts'],
   },
+  // The files the two APIs keep identical, checked while both are there.
+  {
+    targets: ['api', 'audit'],
+    all: true,
+    paths: ['scripts/api-twins.json', 'scripts/api-twins.test.mjs'],
+  },
   // Server deployment shared by both APIs.
   { targets: ['api', 'audit'], paths: ['.github/workflows/deploy-server.yml'] },
   // Browser-suite helpers of the suites with accounts.

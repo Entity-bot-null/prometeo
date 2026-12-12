@@ -6,7 +6,10 @@ import {
   REFRESH_REUSE_LEEWAY_SEC,
   REFRESH_TOKEN_TTL_SEC,
 } from './auth.constants.js';
-import { hashRefreshToken, RefreshRaceLostException, SessionsService } from './sessions.service.js';
+import { hashRefreshToken, SessionsService } from './sessions.service.js';
+// prometeo:begin web
+import { RefreshRaceLostException } from './sessions.service.js';
+// prometeo:end web
 
 const USER = {
   id: '0190b6a1-0000-7000-8000-000000000001',
@@ -219,6 +222,7 @@ describe('SessionsService', () => {
     expect(rows[1]?.revokedAt).toBeNull();
   });
 
+  // prometeo:begin mobile
   describe('a token presented again (docs/adr/0007)', () => {
     it('within the reuse window, its successor unused: a retried renewal gets a new pair', async () => {
       vi.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
@@ -311,6 +315,7 @@ describe('SessionsService', () => {
     });
   });
 
+  // prometeo:end mobile
   it('ends the family of the token presented at logout, whatever its state', async () => {
     const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const current = rowFor('current');
@@ -327,34 +332,39 @@ describe('SessionsService', () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
-  it('reports a token rotated long ago, or superseded, presented at logout as theft', async () => {
+  it('reports a token rotated long ago, presented at logout, as theft', async () => {
     const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const current = rowFor('current');
     const { prisma } = fakePrisma([
       current,
       rotatedInto('stolen', REFRESH_REUSE_LEEWAY_SEC + 5, current),
-      rowFor('superseded', { familyId: OTHER_FAMILY, revokedAt: new Date(), superseded: true }),
     ]);
-    const service = new SessionsService(prisma);
-    await service.retire('stolen', 'mobile', 'logout');
+    await new SessionsService(prisma).retire('stolen', 'mobile', 'logout');
     expect(current.revokedAt).toBeInstanceOf(Date);
     expect(warn).toHaveBeenLastCalledWith(expect.stringContaining('(at logout)'));
-    warn.mockClear();
-    await service.retire('superseded', 'mobile', 'logout');
+  });
+
+  // prometeo:begin mobile
+  it('reports a superseded token presented at logout as theft', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { prisma } = fakePrisma([
+      rowFor('superseded', { revokedAt: new Date(), superseded: true }),
+    ]);
+    await new SessionsService(prisma).retire('superseded', 'mobile', 'logout');
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('(at logout)'));
   });
 
+  // prometeo:end mobile
   it('ignores an unknown token at logout', async () => {
     const rows = [rowFor('mine')];
     const { prisma } = fakePrisma(rows);
     await expect(
       new SessionsService(prisma).retire('unknown', 'mobile', 'logout'),
-    ).resolves.toEqual({
-      retired: false,
-    });
+    ).resolves.toBeUndefined();
     expect(rows[0]?.revokedAt).toBeNull();
   });
 
+  // prometeo:begin web
   describe("a browser's token presented again (docs/adr/0014)", () => {
     const browserRow = (token: string, overrides: Partial<Row> = {}) =>
       rowFor(token, { client: 'browser', ...overrides });
@@ -433,25 +443,26 @@ describe('SessionsService', () => {
       const { prisma } = fakePrisma(rows);
       const service = new SessionsService(prisma);
       // A session started meanwhile: left alone, reported live until it expires.
-      await expect(service.retire('newer', 'browser', 'logout', [FAMILY])).resolves.toEqual({
+      await expect(service.retireNamed('newer', [FAMILY])).resolves.toEqual({
         retired: false,
         liveUntil: rows[0]?.expiresAt,
       });
       // Not named, and not live: left alone too, nothing to report.
-      await expect(service.retire('stale', 'browser', 'logout', [FAMILY])).resolves.toEqual({
+      await expect(service.retireNamed('stale', [FAMILY])).resolves.toEqual({
         retired: false,
       });
       expect(rows[0]?.revokedAt).toBeNull();
       expect(warn).not.toHaveBeenCalled();
       // Named: ended like any logout.
-      await expect(
-        service.retire('mine', 'browser', 'logout', [OTHER_FAMILY, FAMILY]),
-      ).resolves.toEqual({ retired: true });
+      await expect(service.retireNamed('mine', [OTHER_FAMILY, FAMILY])).resolves.toEqual({
+        retired: true,
+      });
       expect(rows[2]?.revokedAt).toBeInstanceOf(Date);
       expect(rows[0]?.revokedAt).toBeNull();
     });
   });
 
+  // prometeo:end web
   describe("the other client's token (docs/adr/0014)", () => {
     it('at a renewal: taken out of its client, its family (and only it) ends', async () => {
       const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
@@ -487,20 +498,33 @@ describe('SessionsService', () => {
       );
     });
 
-    it('at a logout or a sign-in, whatever the sessions a logout names', async () => {
+    it('at a logout or a sign-in: the family ends, named in the log', async () => {
       const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
       const rows = [rowFor('phone'), rowFor('tablet', { familyId: OTHER_FAMILY })];
       const { prisma } = fakePrisma(rows);
       const service = new SessionsService(prisma);
-      await expect(
-        service.retire('phone', 'browser', 'logout', ['0190b6a1-0000-7000-8000-0000000000ff']),
-      ).resolves.toEqual({ retired: true });
+      await service.retire('phone', 'browser', 'logout');
       expect(rows[0]?.revokedAt).toBeInstanceOf(Date);
       expect(warn).toHaveBeenLastCalledWith(expect.stringContaining('(at logout)'));
       await service.retire('tablet', 'browser', 'sign-in');
       expect(rows[1]?.revokedAt).toBeInstanceOf(Date);
       expect(warn).toHaveBeenLastCalledWith(expect.stringContaining('(at sign-in)'));
     });
+    // prometeo:begin web
+
+    it("at a browser's logout, whatever the sessions it names", async () => {
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const rows = [rowFor('phone')];
+      const { prisma } = fakePrisma(rows);
+      await expect(
+        new SessionsService(prisma).retireNamed('phone', ['0190b6a1-0000-7000-8000-0000000000ff']),
+      ).resolves.toEqual({ retired: true });
+      expect(rows[0]?.revokedAt).toBeInstanceOf(Date);
+      expect(warn).toHaveBeenLastCalledWith(
+        expect.stringContaining('a mobile session presented by a browser client'),
+      );
+    });
+    // prometeo:end web
   });
 
   it('ends every session of a user at once', async () => {

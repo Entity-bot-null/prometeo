@@ -4,9 +4,8 @@ import { checkPassword } from '../auth/password.js';
 import type { PrismaClient } from '../prisma/generated/client.js';
 import { SEED_USERS, seed } from './seed.js';
 
-// The development data (`pnpm db:seed`): the accounts the end-to-end flows
-// (apps/mobile/.maestro, e2e/web) sign in with, and nothing else: the
-// template ships identity only.
+// The development data (`pnpm db:seed`): the accounts the clients' end-to-end
+// flows sign in with, and nothing else: the template ships identity only.
 
 describe('seed (integration)', () => {
   let t: TestApp;

@@ -14,7 +14,9 @@ import { fieldError } from '../common/errors/validation-failed.exception.js';
 import { MailOutboxService } from '../infrastructure/mail/mail-outbox.service.js';
 import type { AccountDeletedPayload } from '../infrastructure/mail/templates/account-deleted.template.js';
 import type { PasswordChangedPayload } from '../infrastructure/mail/templates/password-changed.template.js';
+// prometeo:begin mobile
 import { PushOutboxService } from '../infrastructure/push/push-outbox.service.js';
+// prometeo:end mobile
 import { recordAccountDeletion } from '../observability/metrics.js';
 import { Prisma } from '../prisma/generated/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -35,7 +37,9 @@ export class AccountService {
     private readonly auth: AuthService,
     private readonly sessions: SessionsService,
     private readonly mail: MailOutboxService,
+    // prometeo:begin mobile
     private readonly push: PushOutboxService,
+    // prometeo:end mobile
   ) {}
 
   /**
@@ -92,10 +96,14 @@ export class AccountService {
         userId: user.id,
         payload,
       });
+      // prometeo:begin mobile
       await this.push.enqueue(tx, { kind: 'password_changed', userId: user.id });
+      // prometeo:end mobile
     }, ACCOUNT_TRANSACTION);
     this.mail.notifyQueued();
+    // prometeo:begin mobile
     this.push.notifyQueued();
+    // prometeo:end mobile
     this.logger.log(`Password changed by user ${user.id}: every other session ended`);
 
     const { passwordHash: _hash, ...authUser } = user;

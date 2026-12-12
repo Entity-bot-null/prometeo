@@ -196,6 +196,7 @@ describe('accountKeyOf', () => {
       expect(accountKeyOf(req(body), 'email')).toBe('-');
     }
   });
+  // prometeo:begin web
 
   it("counts a browser's renewal per refresh cookie, hashed, never per a body field", () => {
     const withCookie = (cookie: string | undefined, body: unknown = {}) =>
@@ -207,4 +208,5 @@ describe('accountKeyOf', () => {
     expect(accountKeyOf(withCookie(undefined, { refreshCookie: 'x' }), 'refreshCookie')).toBe('-');
     expect(accountKeyOf(withCookie('refresh_token=a; refresh_token=b'), 'refreshCookie')).toBe('-');
   });
+  // prometeo:end web
 });

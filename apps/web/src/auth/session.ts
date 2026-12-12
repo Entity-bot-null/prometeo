@@ -18,6 +18,7 @@ const LOADING: AuthState = { status: 'loading', user: null };
 const ANONYMOUS: AuthState = { status: 'anonymous', user: null };
 const SIGNED_OUT: AuthState = { status: 'anonymous', user: null, signedOut: 'done' };
 const SIGN_OUT_FAILED: AuthState = { status: 'anonymous', user: null, signedOut: 'failed' };
+const ACCOUNT_DELETED: AuthState = { status: 'anonymous', user: null, signedOut: 'deleted' };
 
 let accessToken: string | null = null;
 let state: AuthState = LOADING;
@@ -431,6 +432,30 @@ export async function changePassword(
   // A new session (the change ended every other one): the other tabs learn
   // its id, and pick it up when their access token is refused.
   tellSession();
+  return result;
+}
+
+/**
+ * Deletes the account for good, its password confirming it is the owner
+ * (POST /api/account/deletion, docs/adr/0012-account-deletion.md). The API
+ * ends every session of the account at once; this tab and the others then
+ * end theirs as a sign-out does, and the sign-in page says the account is
+ * gone. A logout follows only to clear this browser's cookies: the session
+ * itself no longer exists. Any failure (a wrong password, the last
+ * administrator) changes nothing and comes back as a result.
+ */
+export async function deleteAccount(password: string): Promise<ApiResult<unknown>> {
+  await logoutsSettled();
+  const result = await call(api.POST('/api/account/deletion', { body: { password } }));
+  if (!result.ok) return result;
+  epoch += 1;
+  signOuts += 1;
+  accessToken = null;
+  noteSignOut();
+  expireSessionHint();
+  emit(ACCOUNT_DELETED);
+  tellOtherTabs('signed-out');
+  void withLock(SIGN_IN_LOCK, () => sendLogout([]));
   return result;
 }
 

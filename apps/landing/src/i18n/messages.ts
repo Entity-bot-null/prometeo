@@ -98,7 +98,12 @@ export interface Messages {
     readonly description: string;
     readonly heading: string;
     readonly lead: string;
+    // prometeo:begin mobile
     readonly inApp: { readonly heading: string; readonly steps: readonly string[] };
+    // prometeo:end mobile
+    // prometeo:begin web
+    readonly onWeb: { readonly heading: string; readonly steps: readonly string[] };
+    // prometeo:end web
     readonly byEmail: { readonly heading: string; readonly body: string; readonly subject: string };
     readonly deleted: TextSection;
     readonly kept: TextSection;

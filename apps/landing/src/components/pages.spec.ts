@@ -140,9 +140,14 @@ describe.each(LOCALES)('the account deletion page in %s', (locale) => {
     expect(html).not.toContain('noindex');
   });
 
-  it('explains the deletion from the app and by email', async () => {
+  it('explains each way to delete the account: by oneself and by email', async () => {
     const html = await render(DeleteAccount, locale);
+    // prometeo:begin mobile
     for (const step of t.inApp.steps) expect(html).toContain(step);
+    // prometeo:end mobile
+    // prometeo:begin web
+    for (const step of t.onWeb.steps) expect(html).toContain(step);
+    // prometeo:end web
     expect(html).toContain(
       `href="mailto:${PRIVACY_EMAIL}?subject=${encodeURIComponent(t.byEmail.subject)}"`,
     );

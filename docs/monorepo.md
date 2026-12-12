@@ -194,7 +194,7 @@ which needs no install):
 Options of `init` and `remove`: `--dry-run` prints the plan and changes nothing; `--yes` applies
 without asking; `--force` runs on a working tree with uncommitted changes (refused otherwise, so
 `git` can undo the result); `--no-install` skips the `pnpm install` that updates the lockfile
-afterwards; `--name <package name>` (`init` only) renames the root package.
+afterwards, and the `pnpm contract` that follows it; `--name <package name>` (`init` only) renames the root package.
 
 What `init` and `remove` do, in order:
 
@@ -210,8 +210,10 @@ What `init` and `remove` do, in order:
    the template guide, `docs/template/`; and every block marked `template`).
 5. Write the profile and the targets kept to `prometeo.json`; with `--name`, rename the root
    package.
-6. Run `pnpm install`, then `pnpm prometeo check`: it fails, listing each finding, when anything
-   still refers to what was dropped.
+6. Run `pnpm install`, then `pnpm contract`: the APIs kept no longer serve what was dropped (the
+   mobile sessions' routes without `mobile`), so their OpenAPI documents and the clients' types are
+   regenerated. Then `pnpm prometeo check`: it fails, listing each finding, when anything still
+   refers to what was dropped.
 
 A dropped target cannot be added back: start again from the template. Run `pnpm verify` after
 shaping, then commit the result.

@@ -101,6 +101,8 @@ function checkProfile(profile, options) {
     // The lockfile still lists the dropped packages: the install updates it,
     // from the store and the registry, within the same release-delay policy.
     { name: 'install', command: ['pnpm', 'install', '--no-frozen-lockfile'] },
+    // What `init` runs after its install, skipped here with it.
+    { name: 'contract', command: ['pnpm', 'run', '--if-present', 'contract'] },
     ...GATES,
   ];
   try {

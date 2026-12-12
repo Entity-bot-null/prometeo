@@ -157,8 +157,9 @@ pnpm prometeo remove <target>                            # drop one more target 
 `init` runs on a clean working tree (commit or stash first, or `--force`). It lists what it deletes
 and asks before it applies anything (`--yes` skips the question). Then it deletes the apps,
 folders, root scripts and marked blocks of every target the profile leaves out, renames the root
-package (`--name`), writes `prometeo.json`, runs `pnpm install` to update the lockfile (unless
-`--no-install`) and ends with `The project is consistent.` Commit the result. `--targets api,web`
+package (`--name`), writes `prometeo.json`, runs `pnpm install` to update the lockfile and
+`pnpm contract` to regenerate the APIs' contracts and the clients' types (unless `--no-install`)
+and ends with `The project is consistent.` Commit the result. `--targets api,web`
 takes an explicit list instead of a profile; a target that needs another (`web` and `mobile` need
 `api`, `mobile` needs `landing`) is refused without it. A dropped target cannot be added back.
 Details: [monorepo.md](monorepo.md#profiles).

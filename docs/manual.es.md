@@ -366,7 +366,7 @@ Una vez ahora, para saber que la máquina está preparada como CI:
 pnpm verify              # formato, lint, tipos, tests con cobertura, build, presupuestos, seguridad
 pnpm test:integration    # cada API contra PostgreSQL, Redis y Mailpit (servicios arrancados)
 pnpm test:scripts        # los tests propios de los scripts del repositorio
-pnpm test:e2e            # las suites de navegador, sobre las apps compiladas (después de pnpm build, que ejecuta verify)
+pnpm test:e2e            # las suites de navegador, sobre las apps compiladas (las compila antes)
 pnpm sast                # Semgrep (Docker)
 pnpm lint:workflows      # actionlint, zizmor, shellcheck (Docker)
 pnpm observability:check # dashboards y reglas de alerta, tests de promtool (Docker)
@@ -473,8 +473,8 @@ Las suites, cada una junto a su código ([testing.md](testing.md) explica cómo 
   umbrales, con los informes en `apps/*/coverage/`.
 - `pnpm test:integration`: cada API por HTTP contra PostgreSQL, Redis y Mailpit, en su base de datos
   de test (`<db>_test`); con los servicios arrancados.
-- `pnpm test:e2e`: las suites de navegador (Playwright), cada una con los servidores que necesita;
-  después de `pnpm build`, con los servicios arrancados para las suites con API.
+- `pnpm test:e2e`: las suites de navegador (Playwright), cada una con los servidores que necesita,
+  sobre las apps que compila antes; con los servicios arrancados para las suites con API.
   `E2E_SUITES=<suite>[,<suite>]` ejecuta solo algunas.
 - `pnpm test:scripts`: los tests de los scripts del repositorio (`scripts/`, `tooling/`, los
   `scripts/` de las apps y los paquetes).

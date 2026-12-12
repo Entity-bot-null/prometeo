@@ -346,10 +346,9 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/playwright
-      # The landing for its preview server; the web image is built by the
-      # suite itself, its base images from the mirror, by digest
-      # (scripts/e2e-web-image.mjs, as in docker-images.yml).
-      - run: pnpm --filter landing build
+      # Builds the landing for its preview server (scripts/e2e.mjs); the web
+      # image is built by the suite itself, its base images from the mirror,
+      # by digest (scripts/e2e-web-image.mjs, as in docker-images.yml).
       - run: pnpm test:e2e
       - name: Upload the Playwright report
         if: ${{ failure() }}
@@ -381,7 +380,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/playwright
-      - run: pnpm --filter site build
+      # Builds the site for its preview server first (scripts/e2e.mjs).
       - run: pnpm test:e2e
       - name: Upload the Playwright report
         if: ${{ failure() }}
@@ -446,8 +445,8 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/playwright
-      # The API and the web app the suite starts, built with what they import.
-      - run: pnpm exec turbo run build --filter=api... --filter=web...
+      # Builds the API and the web app the suite starts first, with what they
+      # import (scripts/e2e.mjs).
       - run: pnpm test:e2e
       - name: Upload the Playwright report
         if: ${{ failure() }}
@@ -600,8 +599,8 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/playwright
-      # Audit Hub's API and panel the suite starts, built with what they import.
-      - run: pnpm exec turbo run build --filter=audit-api... --filter=audit-panel...
+      # Builds Audit Hub's API and panel the suite starts first, with what they
+      # import (scripts/e2e.mjs).
       - run: pnpm test:e2e
       - name: Upload the Playwright report
         if: ${{ failure() }}

@@ -1342,7 +1342,7 @@ exception for it. Run it with `pnpm dev` (or `pnpm --filter landing dev`) at htt
 
 Check: `pnpm --filter landing test`, `pnpm verify` (its `perf:check` reads the built pages),
 `pnpm test:scripts` (the web server's routes for each language), and
-`pnpm build && E2E_SUITES=landing pnpm test:e2e` (`e2e/landing/landing.e2e.ts` covers both
+`E2E_SUITES=landing pnpm test:e2e` (`e2e/landing/landing.e2e.ts` covers both
 languages, the not-found page and the sitemap).
 
 The landing and the product's apps:
@@ -1409,7 +1409,7 @@ registers three applications and sends three weeks of their activity.
    in `WEB_VITALS_ROUTES` of `apps/audit-api/src/telemetry/web-vitals.schemas.ts`
    (`webVitalsReporter.spec.ts` fails until it is there). The API authorizes every request anyway.
 4. **Check:** `pnpm verify`, `pnpm --filter audit-api test:integration` (services up), and the
-   browser suite, `pnpm build && E2E_SUITES=audit pnpm test:e2e`.
+   browser suite, `E2E_SUITES=audit pnpm test:e2e`.
 
 ### Add an Audit Hub setting
 

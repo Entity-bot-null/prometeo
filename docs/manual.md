@@ -361,7 +361,7 @@ Once now, so you know the machine is set up like CI:
 pnpm verify              # format, lint, types, tests with coverage, build, budgets, security
 pnpm test:integration    # each API against PostgreSQL, Redis and Mailpit (services up)
 pnpm test:scripts        # the repository scripts' own tests
-pnpm test:e2e            # the browser suites, on the built apps (after pnpm build, which verify runs)
+pnpm test:e2e            # the browser suites, on the built apps (it builds them first)
 pnpm sast                # Semgrep (Docker)
 pnpm lint:workflows      # actionlint, zizmor, shellcheck (Docker)
 pnpm observability:check # dashboards and alert rules, promtool tests (Docker)
@@ -461,8 +461,8 @@ The suites, each next to its code ([testing.md](testing.md) says how to write th
   `apps/*/coverage/`.
 - `pnpm test:integration`: each API over HTTP against PostgreSQL, Redis and Mailpit, on its test
   database (`<db>_test`); the services up.
-- `pnpm test:e2e`: the browser suites (Playwright), each with the servers it needs; after
-  `pnpm build`, with the services up for the suites with an API. `E2E_SUITES=<suite>[,<suite>]`
+- `pnpm test:e2e`: the browser suites (Playwright), each with the servers it needs, on the
+  apps it builds first; with the services up for the suites with an API. `E2E_SUITES=<suite>[,<suite>]`
   runs some only.
 - `pnpm test:scripts`: the tests of the repository's scripts (`scripts/`, `tooling/`, the apps'
   and packages' `scripts/`).

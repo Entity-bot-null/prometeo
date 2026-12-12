@@ -120,7 +120,7 @@ pnpm lint                          # every package's ESLint, then the root's; ze
 pnpm typecheck                     # every package (each client's contract types included), then the tooling
 pnpm test                          # every package's unit and component suites
 pnpm test:integration              # each API against PostgreSQL, Redis and Mailpit (services up)
-pnpm test:e2e                      # the Playwright suites (E2E_SUITES=<suite>,... for some; build first)
+pnpm test:e2e                      # the Playwright suites, their apps built first (E2E_SUITES=<suite>,... for some)
 pnpm test:scripts                  # tests of the repository's scripts and of the prometeo CLI
 pnpm contract                      # each API's openapi/*.json, then each client's types
 pnpm prometeo check                # nothing refers to a dropped target; markers well formed

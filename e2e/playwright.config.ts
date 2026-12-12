@@ -42,9 +42,11 @@ import {
 // prometeo:end site
 // E2E_SUITES (comma-separated) runs some of them only, and starts only their
 // servers: `E2E_SUITES=landing,app-links pnpm test:e2e` (CI runs each suite
-// in a job of its own). Needs `pnpm build`, the development services for the
-// suites with an API (`pnpm services:up`: PostgreSQL, Mailpit for the email
-// flows), and the browser once: `pnpm exec playwright install chromium`.
+// in a job of its own). `pnpm test:e2e` (scripts/e2e.mjs) first builds the
+// apps the selected suites serve: a suite added here gets its apps there too
+// (its test checks both name the same suites). Needs the development services
+// for the suites with an API (`pnpm services:up`: PostgreSQL, Mailpit for the
+// email flows), and the browser once: `pnpm exec playwright install chromium`.
 const CI = process.env.CI !== undefined;
 // The servers start from the repository root, as the commands below expect.
 // The results (test-results/) and the HTML report (playwright-report/) are

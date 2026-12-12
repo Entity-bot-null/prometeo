@@ -1,12 +1,12 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { formatDateTime } from '../../audit/format';
 import type { ConnectedApp } from '../../audit/types';
 import { resetForTests, setSession } from '../../auth/session';
 import { admin } from '../../test/fixtures';
 import { failure, ok, stubFetch } from '../../test/http';
-import { renderRoute } from '../../test/render';
+import { loadRoute, renderRoute } from '../../test/render';
 
 // The connected applications, for administrators.
 
@@ -44,6 +44,9 @@ const app = (overrides: Partial<ConnectedApp> = {}): ConnectedApp => ({
   ],
   ...overrides,
 });
+
+// The page's lazy modules, loaded once: not in the first test's time.
+beforeAll(() => loadRoute('/apps'));
 
 beforeEach(() => {
   resetForTests();

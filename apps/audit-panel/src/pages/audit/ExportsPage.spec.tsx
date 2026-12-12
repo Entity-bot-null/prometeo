@@ -1,13 +1,13 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatDateTime } from '../../audit/format';
 import type { ExportJob, ExportJobPage } from '../../audit/types';
 import type { AuthUser } from '../../auth';
 import { resetForTests, setSession } from '../../auth/session';
 import { admin } from '../../test/fixtures';
 import { failure, ok, stubFetch } from '../../test/http';
-import { renderRoute } from '../../test/render';
+import { loadRoute, renderRoute } from '../../test/render';
 
 // The exports made: their filters, their rows and the digest of what was sent.
 
@@ -39,6 +39,9 @@ const job = (overrides: Partial<ExportJob> = {}): ExportJob => ({
 });
 
 const page = (items: ExportJob[], total = items.length): ExportJobPage => ({ items, total });
+
+// The page's lazy modules, loaded once: not in the first test's time.
+beforeAll(() => loadRoute('/exports'));
 
 beforeEach(() => {
   resetForTests();

@@ -1,13 +1,13 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetVisibleApps } from '../../audit/apps';
 import { formatDateTime } from '../../audit/format';
 import type { LegalHolds, RetentionPolicies, VisibleApps } from '../../audit/types';
 import { resetForTests, setSession } from '../../auth/session';
 import { admin } from '../../test/fixtures';
 import { failure, json, ok, session, stubFetch } from '../../test/http';
-import { renderRoute } from '../../test/render';
+import { loadRoute, renderRoute } from '../../test/render';
 
 // How long each application's records are kept, and the legal holds that keep
 // them longer: every change after a step-up.
@@ -93,6 +93,9 @@ const policiesRegion = async () =>
   within(await screen.findByRole('region', { name: 'How long records are kept' }));
 const holdsRegion = async () => within(await screen.findByRole('region', { name: 'Legal holds' }));
 const DAYS = 'Days to keep audit access records';
+
+// The page's lazy modules, loaded once: not in the first test's time.
+beforeAll(() => loadRoute('/retention'));
 
 beforeEach(() => {
   resetForTests();

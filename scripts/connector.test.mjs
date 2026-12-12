@@ -1115,8 +1115,12 @@ describe('wireApi', () => {
     "this repository's sign-ins and sign-outs: the connector's recorder as AUTH_EVENTS",
     { skip: !hasApi },
     () => {
+      // With what this repository has: no push templates without the mobile app.
       const authModule =
-        wireApi((path) => readFileSync(join(REPO, path), 'utf8')).get(AUTH_MODULE) ?? '';
+        wireApi(
+          (path) => readFileSync(join(REPO, path), 'utf8'),
+          (path) => existsSync(join(REPO, path)),
+        ).get(AUTH_MODULE) ?? '';
       assert.match(
         authModule,
         /^import \{ AuditAuthEvents \} from '\.\.\/audit\/auth-events\.service\.js';$/m,

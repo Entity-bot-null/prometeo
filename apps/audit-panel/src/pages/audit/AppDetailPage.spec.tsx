@@ -1,11 +1,11 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ConnectedApp, WebhookDeliveries } from '../../audit/types';
 import { resetForTests, setSession } from '../../auth/session';
 import { admin } from '../../test/fixtures';
 import { failure, json, ok, session, stubFetch } from '../../test/http';
-import { renderRoute } from '../../test/render';
+import { loadRoute, renderRoute } from '../../test/render';
 
 // One connected application: its settings (only what changed is sent), its
 // signing keys and webhook secret (shown once), and its webhook deliveries.
@@ -106,6 +106,9 @@ const endOfService = async () =>
   within(await screen.findByRole('region', { name: 'End of service' }));
 const progress = (status: string, deleted: number, held = 0, waiting = 0) =>
   ok({ status, deleted, held, waiting });
+
+// The page's lazy modules, loaded once: not in the first test's time.
+beforeAll(() => loadRoute(`/apps/${APP_ID}`));
 
 beforeEach(() => {
   resetForTests();

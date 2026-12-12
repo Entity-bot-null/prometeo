@@ -1,11 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { CreatedApp } from '../../audit/types';
 import { resetForTests, setSession } from '../../auth/session';
 import { admin } from '../../test/fixtures';
 import { deferred, failure, json, ok, session, stubFetch } from '../../test/http';
-import { renderRoute } from '../../test/render';
+import { loadRoute, renderRoute } from '../../test/render';
 
 // Registering an application: checked before sending, sent after a step-up,
 // and its secrets shown once before its page.
@@ -62,6 +62,9 @@ async function fill(
   await user.click(screen.getByRole('button', { name: 'Register' }));
   return user;
 }
+
+// The page's lazy modules, loaded once: not in the first test's time.
+beforeAll(() => loadRoute('/apps/new'));
 
 beforeEach(() => {
   resetForTests();

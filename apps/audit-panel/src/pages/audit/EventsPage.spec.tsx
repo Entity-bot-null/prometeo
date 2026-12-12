@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NETWORK_ERROR_MESSAGE } from '../../api/errors';
 import type { AuthUser } from '../../auth';
 import { resetForTests, setSession } from '../../auth/session';
@@ -8,7 +8,7 @@ import { forgetVisibleApps } from '../../audit/apps';
 import type { EventPage, EventSummary, VisibleApps } from '../../audit/types';
 import { admin } from '../../test/fixtures';
 import { failure, ok, session, stubFetch } from '../../test/http';
-import { renderRoute } from '../../test/render';
+import { loadRoute, renderRoute } from '../../test/render';
 
 const APPS = 'GET /api/account/apps';
 const EVENTS = 'GET /api/events';
@@ -116,6 +116,9 @@ async function opened(path: string) {
   await screen.findByRole('table');
   return router;
 }
+
+// The page's lazy modules, loaded once: not in the first test's time.
+beforeAll(() => loadRoute('/events'));
 
 beforeEach(() => {
   resetForTests();

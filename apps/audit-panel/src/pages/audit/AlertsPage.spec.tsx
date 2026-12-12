@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetVisibleApps } from '../../audit/apps';
 import { formatDateTime, toLocalInput } from '../../audit/format';
 import { resetLiveForTests, startLive } from '../../audit/live/stream';
@@ -11,7 +11,7 @@ import { alertDetail, alertRow, liveFeed } from '../../test/alerts';
 import { eventSummary } from '../../test/events';
 import { admin } from '../../test/fixtures';
 import { failure, ok, stubFetch } from '../../test/http';
-import { renderRoute } from '../../test/render';
+import { loadRoute, renderRoute } from '../../test/render';
 
 // The alert center: its filters, search and order live in the URL, it pages
 // by offset, it reloads quietly when the live stream hears a change, and each
@@ -97,6 +97,9 @@ function stub(list: (request: Request) => Response | Promise<Response>) {
 
 const listCalls = (calls: Request[]) => calls.filter((call) => routeOf(call) === LIST);
 const queryOf = (request: Request | undefined) => new URL(request?.url ?? '').searchParams;
+
+// The page's lazy modules, loaded once: not in the first test's time.
+beforeAll(() => loadRoute('/alerts'));
 
 beforeEach(() => {
   resetForTests();

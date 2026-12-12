@@ -1,12 +1,12 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { DetectionRules, EscalationPolicies } from '../../audit/types';
 import type { AuthUser } from '../../auth';
 import { resetForTests, setSession } from '../../auth/session';
 import { admin } from '../../test/fixtures';
 import { failure, ok, session, stubFetch } from '../../test/http';
-import { renderRoute } from '../../test/render';
+import { loadRoute, renderRoute } from '../../test/render';
 
 // What raises alerts and when unacknowledged ones escalate: read by everyone
 // who reads alerts, tuned by an administrator after a step-up.
@@ -97,6 +97,9 @@ const policies: EscalationPolicies = {
     },
   ],
 };
+
+// The page's lazy modules, loaded once: not in the first test's time.
+beforeAll(() => loadRoute('/detection-rules'));
 
 beforeEach(() => {
   resetForTests();

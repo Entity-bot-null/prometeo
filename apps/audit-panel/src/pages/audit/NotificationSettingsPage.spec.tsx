@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetVisibleApps } from '../../audit/apps';
 import { DEFAULT_PREFERENCES, type NotificationPreferences } from '../../audit/live/policy';
 import { resetSoundForTests } from '../../audit/live/sound';
@@ -10,7 +10,7 @@ import { resetForTests, setSession } from '../../auth/session';
 import { liveFeed } from '../../test/alerts';
 import { admin } from '../../test/fixtures';
 import { failure, ok, stubFetch } from '../../test/http';
-import { renderRoute } from '../../test/render';
+import { loadRoute, renderRoute } from '../../test/render';
 
 // The person's notifications: sounds by severity (each to try), a critical
 // alert's sound again, the browser's notices, quiet times and applications
@@ -72,6 +72,9 @@ const sent = async (calls: Request[]) => {
   const put = calls.filter((call) => call.method === 'PUT').at(-1);
   return (await put?.json()) as NotificationPreferences;
 };
+
+// The page's lazy modules, loaded once: not in the first test's time.
+beforeAll(() => loadRoute('/account/notifications'));
 
 beforeEach(() => {
   resetForTests();

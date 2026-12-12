@@ -1,13 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { operations } from '../../api/client';
 import { formatDateTime } from '../../audit/format';
 import type { ConnectedApp, UserAccess } from '../../audit/types';
 import { resetForTests, setSession } from '../../auth/session';
 import { admin } from '../../test/fixtures';
 import { failure, ok, session, stubFetch } from '../../test/http';
-import { renderRoute } from '../../test/render';
+import { loadRoute, renderRoute } from '../../test/render';
 
 // One person, for administrators: their role, the applications an auditor or
 // a viewer sees, a reset of their second factor, whether their account may
@@ -95,6 +95,9 @@ async function confirmItIsYou(user: ReturnType<typeof userEvent.setup>) {
 }
 
 const region = async (name: string) => within(await screen.findByRole('region', { name }));
+
+// The page's lazy modules, loaded once: not in the first test's time.
+beforeAll(() => loadRoute(`/admin/users/${USER_ID}`));
 
 beforeEach(() => {
   resetForTests();

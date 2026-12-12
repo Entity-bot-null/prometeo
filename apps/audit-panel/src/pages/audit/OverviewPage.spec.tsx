@@ -1,13 +1,13 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { AuthUser } from '../../auth';
 import { resetForTests, setSession } from '../../auth/session';
 import { formatDateTime } from '../../audit/format';
 import type { Overview, ResponseAction } from '../../audit/types';
 import { admin } from '../../test/fixtures';
 import { deferred, failure, json, ok, session, stubFetch } from '../../test/http';
-import { renderRoute } from '../../test/render';
+import { loadRoute, renderRoute } from '../../test/render';
 
 const OVERVIEW = 'GET /api/overview';
 const REQUEST = 'POST /api/response-actions';
@@ -101,6 +101,9 @@ function fact(card: HTMLElement, label: string) {
   const term = within(card).getByText(label, { selector: 'dt' });
   return term.nextElementSibling as HTMLElement;
 }
+
+// The page's lazy modules, loaded once: not in the first test's time.
+beforeAll(() => loadRoute('/'));
 
 beforeEach(() => {
   resetForTests();

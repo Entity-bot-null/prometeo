@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { operations } from '../../api/client';
 import { formatDateTime } from '../../audit/format';
 import type { AlertDetail } from '../../audit/types';
@@ -10,7 +10,7 @@ import { ALERT_ID, alertDetail } from '../../test/alerts';
 import { SHOP } from '../../test/events';
 import { admin } from '../../test/fixtures';
 import { deferred, failure, json, ok, session, stubFetch } from '../../test/http';
-import { renderRoute } from '../../test/render';
+import { loadRoute, renderRoute } from '../../test/render';
 
 // One alert: why it fired, what its events show, who it is about and who
 // works on it by name, its events and history; the review an administrator
@@ -131,6 +131,9 @@ async function confirmItIsYou(user: ReturnType<typeof userEvent.setup>) {
   await user.type(within(dialog).getByLabelText('Code'), '123456');
   await user.click(within(dialog).getByRole('button', { name: 'Confirm' }));
 }
+
+// The page's lazy modules, loaded once: not in the first test's time.
+beforeAll(() => loadRoute(`/alerts/${ALERT_ID}`));
 
 beforeEach(() => {
   resetForTests();

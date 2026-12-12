@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetVisibleApps } from '../../audit/apps';
 import { DEFAULT_PREFERENCES } from '../../audit/live/policy';
 import { resetLiveForTests } from '../../audit/live/stream';
@@ -9,7 +9,7 @@ import { resetForTests, setSession } from '../../auth/session';
 import { alertRow, liveFeed } from '../../test/alerts';
 import { admin } from '../../test/fixtures';
 import { ok, stubFetch } from '../../test/http';
-import { renderRoute } from '../../test/render';
+import { loadRoute, renderRoute } from '../../test/render';
 
 // The security operations view: unresolved alerts by severity, the critical
 // and high ones waiting, what changed just now (the live stream), the
@@ -119,6 +119,9 @@ function setup() {
   renderRoute('/soc');
   return { feed, ...fetched };
 }
+
+// The page's lazy modules, loaded once: not in the first test's time.
+beforeAll(() => loadRoute('/soc'));
 
 beforeEach(() => {
   resetForTests();

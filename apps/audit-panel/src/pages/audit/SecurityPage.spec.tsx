@@ -1,13 +1,13 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthUser } from '../../auth';
 import { resetForTests, setSession } from '../../auth/session';
 import { forgetVisibleApps } from '../../audit/apps';
 import { formatDay } from '../../audit/format';
 import type { SecurityOverview, VisibleApps } from '../../audit/types';
 import { failure, ok, stubFetch } from '../../test/http';
-import { renderRoute } from '../../test/render';
+import { loadRoute, renderRoute } from '../../test/render';
 
 const viewer: AuthUser = {
   id: '0190b6a1-0000-7000-8000-000000000004',
@@ -134,6 +134,9 @@ function rowsOf(table: HTMLElement) {
 }
 
 const loaded = () => screen.findByRole('heading', { name: 'Open anomalies' });
+
+// The page's lazy modules, loaded once: not in the first test's time.
+beforeAll(() => loadRoute('/security'));
 
 beforeEach(() => {
   resetForTests();

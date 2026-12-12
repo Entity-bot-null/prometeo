@@ -49,16 +49,18 @@ function fail(message) {
 }
 
 function printProfiles() {
+  // One column for every name, as wide as the longest one.
+  const width = Math.max(...[...Object.keys(PROFILES), ...TARGET_NAMES].map((name) => name.length));
   const lines = ['Profiles:'];
   for (const [name, targets] of Object.entries(PROFILES)) {
-    lines.push(`  ${name.padEnd(9)} ${targets.join(', ')}`);
-    lines.push(`  ${' '.repeat(9)} ${PROFILE_DESCRIPTIONS[name] ?? ''}`);
+    lines.push(`  ${name.padEnd(width)} ${targets.join(', ')}`);
+    lines.push(`  ${' '.repeat(width)} ${PROFILE_DESCRIPTIONS[name] ?? ''}`);
   }
   lines.push('', 'Targets:');
   for (const name of TARGET_NAMES) {
     const target = TARGETS[name];
     const needs = target.requires.length > 0 ? ` (needs ${target.requires.join(', ')})` : '';
-    lines.push(`  ${name.padEnd(9)} ${target.description}${needs}`);
+    lines.push(`  ${name.padEnd(width)} ${target.description}${needs}`);
   }
   process.stdout.write(`${lines.join('\n')}\n`);
 }

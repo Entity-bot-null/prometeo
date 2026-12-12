@@ -607,6 +607,8 @@ describe('profiles', () => {
     ['web', ['api', 'landing', 'web']],
     ['app', ['api', 'landing', 'mobile']],
     ['platform', ['api', 'landing', 'mobile', 'web']],
+    ['web-audit', ['api', 'audit-api', 'audit-panel', 'landing', 'web']],
+    ['app-audit', ['api', 'audit-api', 'audit-panel', 'landing', 'mobile']],
     ['audit', ['audit-api', 'audit-panel']],
   ];
 

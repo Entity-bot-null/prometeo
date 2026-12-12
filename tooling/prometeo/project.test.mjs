@@ -14,6 +14,8 @@ import { dirname, join, resolve } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { checkRepository } from '../../scripts/check-observability.mjs';
+
 import {
   applyPlan,
   checkProject,
@@ -350,6 +352,43 @@ describe('every profile of the template', () => {
         ),
         [],
       );
+      // Its observability/ holds the signals of its own targets, every one
+      // consistent (catalogs, dashboards, rules, tests, runbook sections of
+      // the shaped docs): pnpm observability:check without Docker.
+      assert.deepEqual(checkRepository(root).problems, []);
+      assert.deepEqual(signalsOfDroppedTargets(root, kept), [], profile);
     });
   }
 });
+
+/**
+ * Series that only a target's code records, by the target: a project without
+ * that target must not read them anywhere in observability/.
+ * @type {Readonly<Record<string, RegExp>>}
+ */
+const SIGNALS = Object.freeze({
+  mobile: /\bapp_(?:push|client_outdated)_/,
+  web: /\bapp_web_vitals_/,
+});
+
+/**
+ * The files of observability/ that name a series of a target `kept` leaves
+ * out. Audit Hub's files are left out: its panel reports Web Vitals of its own.
+ * @param {string} root
+ * @param {readonly string[]} kept
+ * @returns {string[]}
+ */
+function signalsOfDroppedTargets(root, kept) {
+  /** @type {string[]} */
+  const found = [];
+  for (const file of projectFiles(root)) {
+    if (!file.startsWith('observability/') || /\/audit-[^/]*$/.test(file)) continue;
+    const text = readFileSync(join(root, file), 'utf8');
+    for (const [target, series] of Object.entries(SIGNALS)) {
+      if (!kept.includes(/** @type {any} */ (target)) && series.test(text)) {
+        found.push(`${file}: ${target}`);
+      }
+    }
+  }
+  return found;
+}

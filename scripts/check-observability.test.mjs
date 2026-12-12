@@ -418,12 +418,16 @@ test('every file of observability/ belongs to the set its name starts with', () 
     ['web-vitals.json', 'web'],
     ['web-vitals-alerts.yaml', 'web'],
     // prometeo:end web
+    // prometeo:begin mobile
+    ['mobile-app.json', 'mobile'],
+    ['mobile-app-alerts.test.yaml', 'mobile'],
+    // prometeo:end mobile
     // prometeo:begin audit
     ['audit-api-service.json', 'audit-api'],
     ['audit-hub-alerts.yaml', 'audit-api'],
     ['audit-web-vitals.json', 'audit-api'],
     // prometeo:end audit
-    ['mobile.json', undefined],
+    ['desktop.json', undefined],
   ];
   for (const [file, app] of cases) assert.equal(setOf(file)?.app, app, file);
   // A catalog per set, each of its own file.
@@ -483,7 +487,32 @@ function editJson(path, change) {
   writeFileSync(path, JSON.stringify(value));
 }
 
-describe('checkRepository', () => {
+// The tests below break this project's own files, so they use the sets it
+// keeps (a project shaped to a profile has some of them; a project with no
+// API, none): the first one, and every set present for the profiles.
+const PRESENT = new Set(apps());
+const SET = SETS.find((set) => PRESENT.has(set.app));
+const noSet = SET === undefined && 'this project has no API with observability files';
+
+/**
+ * The files of a folder of observability/ that belong to a set.
+ * @param {string} copy
+ * @param {string} dir
+ * @param {import('./check-observability.mjs').ObservabilitySet} set
+ */
+function filesOf(copy, dir, set) {
+  return readdirSync(join(copy, 'observability', dir)).filter((file) => setOf(file) === set);
+}
+
+/**
+ * A file name of a set: its prefix, then `name` (named to sort after the
+ * set's own files, which the check reads first).
+ * @param {import('./check-observability.mjs').ObservabilitySet} set
+ * @param {string} name
+ */
+const nameIn = (set, name) => `${set.files.source.replace(/^\^/, '').replace(/-$/, '')}-${name}`;
+
+describe('checkRepository', { skip: noSet }, () => {
   test('finds nothing wrong in this repository', () => {
     const { problems, testFiles } = checkRepository(ROOT);
     assert.deepEqual(problems, []);
@@ -499,16 +528,22 @@ describe('checkRepository', () => {
   });
 
   test('catches an unknown metric, a missing runbook section and an untested alert in a copy', () => {
+    const set = /** @type {NonNullable<typeof SET>} */ (SET);
     const copy = copyRepository('broken');
-    const dashboardFile = join(copy, 'observability', 'grafana', 'dashboards', 'api-service.json');
+    const [dashboardName = ''] = filesOf(copy, 'grafana/dashboards', set);
+    const dashboardFile = join(copy, 'observability', 'grafana', 'dashboards', dashboardName);
     /** @type {any} */
     let panel;
-    editJson(dashboardFile, (api) => {
-      panel = api.panels.find((/** @type {any} */ p) => p.type !== 'row');
+    /** @type {string} */
+    let uid = '';
+    editJson(dashboardFile, (dashboard) => {
+      uid = dashboard.uid;
+      panel = dashboard.panels.find((/** @type {any} */ p) => p.type !== 'row');
       panel.targets[0].expr = 'sum(rate(made_up_metric_total[$__rate_interval]))';
     });
+    const extra = nameIn(set, 'extra.yaml');
     writeFileSync(
-      join(copy, 'observability', 'prometheus', 'rules', 'api-extra.yaml'),
+      join(copy, 'observability', 'prometheus', 'rules', extra),
       [
         'groups:',
         '  - name: extra',
@@ -519,83 +554,103 @@ describe('checkRepository', () => {
         '        annotations:',
         '          summary: s',
         '          description: d',
-        '          runbook_url: docs/incident-response.md#no-such-section',
-        '          dashboard_uid: app-api',
+        `          runbook_url: ${set.runbooks}#no-such-section`,
+        `          dashboard_uid: ${uid}`,
         '',
       ].join('\n'),
     );
     const { problems } = checkRepository(copy, { apps: apps() });
+    // Every catalog of the set's job this project has: on the product API's,
+    // the web and mobile apps' too, when it has them.
+    const catalogs = SETS.filter((other) => other.job === set.job && PRESENT.has(other.app))
+      .map((other) => `observability/${other.catalog}`)
+      .join(', ');
+    const rules = `observability/prometheus/rules/${extra}`;
     assert.deepEqual(problems, [
-      'observability/prometheus/rules/api-extra.yaml: alert Untested: runbook_url "docs/incident-response.md#no-such-section" must be docs/incident-response.md#<section>, a heading that exists',
+      `${rules}: alert Untested: runbook_url "${set.runbooks}#no-such-section" must be ${set.runbooks}#<section>, a heading that exists`,
       'alert Untested: no unit test in observability/prometheus/tests expects it to fire',
-      `observability/grafana/dashboards/api-service.json: panel "${panel.title}" query A reads "made_up_metric_total", which the job "api" does not export (observability/api-metrics.json, observability/api-web-metrics.json) and no recording rule writes`,
-      'observability/prometheus/rules/api-extra.yaml: Untested reads "up", which the job "api" does not export (observability/api-metrics.json, observability/api-web-metrics.json) and no recording rule writes',
+      `observability/grafana/dashboards/${dashboardName}: panel "${panel.title}" query A reads "made_up_metric_total", which the job "${set.job}" does not export (${catalogs}) and no recording rule writes`,
+      `${rules}: Untested reads "up", which the job "${set.job}" does not export (${catalogs}) and no recording rule writes`,
     ]);
   });
 
   test("refuses a rule or a dashboard that reads another API's series too", () => {
+    const set = /** @type {NonNullable<typeof SET>} */ (SET);
     const copy = copyRepository('unscoped');
-    const rules = join(copy, 'observability', 'prometheus', 'rules', 'audit-api-alerts.yaml');
-    writeFileSync(
-      rules,
-      readFileSync(rules, 'utf8').replace(
-        'increase(app_server_errors_total{job="audit-api", error_origin="database"}[2m])',
-        'increase(app_server_errors_total{error_origin="database"}[2m])',
-      ),
-    );
-    const dashboard = join(copy, 'observability', 'grafana', 'dashboards', 'api-service.json');
+    const [dashboardName = ''] = filesOf(copy, 'grafana/dashboards', set);
+    const dashboard = join(copy, 'observability', 'grafana', 'dashboards', dashboardName);
     /** @type {any} */
     let panel;
+    /** @type {string} */
+    let read = '';
     editJson(dashboard, (api) => {
       const job = api.templating.list.find((/** @type {any} */ v) => v.name === 'job');
       job.query.query = 'label_values(http_server_request_duration_seconds_count, job)';
       panel = api.panels.find((/** @type {any} */ p) => p.type !== 'row');
       panel.targets[0].expr = panel.targets[0].expr.replaceAll('job="$job", ', '');
+      [read = ''] = metricNames(panel.targets[0].expr);
     });
+    const ruleFile = nameIn(set, 'unscoped.yaml');
+    writeFileSync(
+      join(copy, 'observability', 'prometheus', 'rules', ruleFile),
+      [
+        'groups:',
+        '  - name: unscoped',
+        '    rules:',
+        '      - record: unscoped:errors:rate5m',
+        '        expr: sum(rate(http_server_request_duration_seconds_count[5m]))',
+        '',
+      ].join('\n'),
+    );
     const { problems } = checkRepository(copy, { apps: apps() });
+    const file = `observability/grafana/dashboards/${dashboardName}`;
     assert.deepEqual(problems, [
-      'observability/grafana/dashboards/api-service.json: variable "job" must list the job of the product API only: select job="api" in its query',
-      `observability/grafana/dashboards/api-service.json: panel "${panel.title}" query A reads "http_server_request_duration_seconds_count" without job="$job": it would show another API's series`,
-      'observability/prometheus/rules/audit-api-alerts.yaml: AuditApiDatabaseErrors reads "app_server_errors_total" without job="audit-api": it would also read, and alert on, another API\'s series',
+      `${file}: variable "job" must list the job of ${set.name} only: select job="${set.job}" in its query`,
+      `${file}: panel "${panel.title}" query A reads "${read}" without job="$job": it would show another API's series`,
+      `observability/prometheus/rules/${ruleFile}: unscoped:errors:rate5m reads "http_server_request_duration_seconds_count" without job="${set.job}": it would also read, and alert on, another API's series`,
     ]);
   });
 
   test('refuses an alert or a recorded series defined twice, and a file of no set', () => {
+    const set = /** @type {NonNullable<typeof SET>} */ (SET);
     const copy = copyRepository('twice');
     const rules = join(copy, 'observability', 'prometheus', 'rules');
+    // A rule file of the set with both recording rules and alerts (its SLOs).
+    const original =
+      filesOf(copy, 'prometheus/rules', set).find((file) => {
+        const text = readFileSync(join(rules, file), 'utf8');
+        return text.includes('- record:') && text.includes('- alert:');
+      }) ?? '';
+    const groups =
+      /** @type {{ name: string, rules: { record?: string, alert?: string, labels?: Record<string, string> }[] }[]} */ (
+        parseYaml(readFileSync(join(rules, original), 'utf8')).groups
+      );
+    const rules0 = groups.flatMap((group) => group.rules);
+    const recorded = rules0.find((rule) => rule.record !== undefined);
+    const alert = rules0.find((rule) => rule.alert !== undefined);
     writeFileSync(
-      join(rules, 'audit-copy.yaml'),
-      [
-        'groups:',
-        '  - name: copy',
-        '    rules:',
-        '      - record: slo:objective:ratio',
-        '        labels: { slo: api-availability }',
-        '        expr: vector(0.999)',
-        '',
-      ].join('\n'),
+      join(rules, nameIn(set, 'zz-copy.yaml')),
+      readFileSync(join(rules, original), 'utf8').replaceAll('- name: ', '- name: copy-'),
     );
-    const alerts = readFileSync(join(rules, 'api-alerts.yaml'), 'utf8');
-    writeFileSync(
-      join(rules, 'web-vitals-copy.yaml'),
-      alerts.replace('name: api-symptoms', 'name: copy'),
-    );
-    writeFileSync(join(copy, 'observability', 'grafana', 'dashboards', 'mobile.json'), '{}');
+    writeFileSync(join(copy, 'observability', 'grafana', 'dashboards', 'desktop.json'), '{}');
     const { problems } = checkRepository(copy, { apps: apps() });
+    const copied = `observability/prometheus/rules/${nameIn(set, 'zz-copy.yaml')}`;
+    const first = `observability/prometheus/rules/${original}`;
     assert.equal(
       problems[0],
-      'observability/grafana/dashboards/mobile.json: belongs to no set of scripts/check-observability.mjs (SETS): name it after its API, like the files next to it',
+      'observability/grafana/dashboards/desktop.json: belongs to no set of scripts/check-observability.mjs (SETS): name it after its API, like the files next to it',
+    );
+    const labels = Object.fromEntries(
+      Object.entries(recorded?.labels ?? {}).sort(([a], [b]) => a.localeCompare(b)),
     );
     assert.ok(
       problems.includes(
-        'observability/prometheus/rules/audit-copy.yaml: slo:objective:ratio {"slo":"api-availability"} is also recorded by observability/prometheus/rules/api-slo.yaml: give each its own labels (slo)',
+        `${copied}: ${recorded?.record} ${JSON.stringify(labels)} is also recorded by ${first}: give each its own labels (slo)`,
       ),
       problems.join('\n'),
     );
     assert.ok(
-      problems.includes(
-        'observability/prometheus/rules/web-vitals-copy.yaml: alert ApiReadinessFailing is also defined in observability/prometheus/rules/api-alerts.yaml',
-      ),
+      problems.includes(`${copied}: alert ${alert?.alert} is also defined in ${first}`),
       problems.join('\n'),
     );
   });
@@ -613,23 +668,32 @@ describe('profiles', () => {
   ];
 
   for (const [profile, kept] of profiles) {
-    test(`the ${profile} profile checks its own files only, once the others are gone`, () => {
-      const copy = copyRepository(`profile-${profile}`);
-      // Before `pnpm prometeo init` removed them: every file of a dropped app is named.
-      const before = checkRepository(copy, { apps: kept }).problems;
-      const dropped = SETS.filter((set) => !kept.includes(set.app));
-      assert.equal(before.length > 0, dropped.length > 0);
-      for (const problem of before) {
-        assert.match(problem, /: belongs to .+, and apps\/\S+ does not exist: delete it/);
-      }
-      dropSets(copy, kept);
-      const after = checkRepository(copy, { apps: kept });
-      assert.deepEqual(after.problems, []);
-      assert.ok(after.ruleFiles.length > 0 && after.testFiles.length > 0);
-      for (const file of [...after.ruleFiles, ...after.testFiles]) {
-        const set = setOf(file.split('/').pop() ?? '');
-        assert.ok(set !== undefined && kept.includes(set.app), file);
-      }
-    });
+    // A project shaped to a profile holds the files of that profile, and of
+    // the profiles within it, only.
+    const skip =
+      !kept.every((app) => PRESENT.has(app)) &&
+      `this project does not have every app of ${profile}`;
+    test(
+      `the ${profile} profile checks its own files only, once the others are gone`,
+      { skip },
+      () => {
+        const copy = copyRepository(`profile-${profile}`);
+        // Before `pnpm prometeo init` removed them: every file of a dropped app is named.
+        const before = checkRepository(copy, { apps: kept }).problems;
+        const dropped = SETS.filter((set) => PRESENT.has(set.app) && !kept.includes(set.app));
+        assert.equal(before.length > 0, dropped.length > 0);
+        for (const problem of before) {
+          assert.match(problem, /: belongs to .+, and apps\/\S+ does not exist: delete it/);
+        }
+        dropSets(copy, kept);
+        const after = checkRepository(copy, { apps: kept });
+        assert.deepEqual(after.problems, []);
+        assert.ok(after.ruleFiles.length > 0 && after.testFiles.length > 0);
+        for (const file of [...after.ruleFiles, ...after.testFiles]) {
+          const set = setOf(file.split('/').pop() ?? '');
+          assert.ok(set !== undefined && kept.includes(set.app), file);
+        }
+      },
+    );
   }
 });

@@ -170,18 +170,30 @@ jobs:
       # every module (minutes) and the store builds on EAS still run them.
       # --build-cache reuses the outputs of unchanged modules from setup-gradle's
       # cache; the memory of Gradle's JVMs comes from apps/mobile/app.config.ts.
+      # One more attempt only when a dependency or a plugin could not be
+      # downloaded (the Gradle Plugin Portal and Maven Central refuse some
+      # requests from the runners; a pull request's cache is read-only, so it
+      # resolves them all): any other failure fails the step at once.
       - name: Build the release APK (emulator architecture only)
         working-directory: apps/mobile/android
         timeout-minutes: 40
         run: |
           ccache --zero-stats > /dev/null
-          ./gradlew assembleRelease \
-            -PreactNativeArchitectures=x86_64 \
-            -x lintVitalRelease \
-            --build-cache \
-            --no-daemon \
-            --console=plain \
-            --stacktrace
+          build() {
+            ./gradlew assembleRelease \
+              -PreactNativeArchitectures=x86_64 \
+              -x lintVitalRelease \
+              --build-cache \
+              --no-daemon \
+              --console=plain \
+              --stacktrace 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+          }
+          if ! build; then
+            grep -qE 'was not found in any of the following sources|Could not resolve|Could not GET|Could not HEAD' "$RUNNER_TEMP/gradle.log" || exit 1
+            echo "::warning::A download failed; building once more."
+            sleep 30
+            build
+          fi
           ccache --show-stats
           df -h /
       - name: Save the C and C++ compiler cache
@@ -269,12 +281,16 @@ jobs:
           # not close a dialog already shown (the launcher stopped responding
           # while the emulator booted, in two runs on 2026-10-24), so the
           # launcher (the HOME app) is then restarted once: ending its
-          # process closes its dialogs.
+          # process closes its dialogs. A dialog of a process that cannot be
+          # restarted that way (System UI, in one run on 2026-12-13) closes on
+          # the system's close-dialogs broadcast: sent until no "isn't
+          # responding" window is left, for up to 30 seconds.
           script: |
             adb reverse tcp:4010 tcp:4010
             adb shell settings put secure stylus_handwriting_enabled 0
             adb shell settings put global hide_error_dialogs 1
             adb shell 'am force-stop "$(cmd package resolve-activity --brief -c android.intent.category.HOME -a android.intent.action.MAIN | tail -n 1 | cut -d/ -f1)"'
+            adb shell 'for i in $(seq 1 15); do am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null; sleep 2; dumpsys window windows | grep -q "Application Not Responding" || exit 0; done; echo "A not-responding dialog is still open: the flows may fail on it."'
             adb install -r android/app/build/outputs/apk/release/app-release.apk
             pnpm test:e2e --format junit --output .maestro/results/report.xml --test-output-dir .maestro/results
             pnpm test:e2e:stack --format junit --output .maestro/results/stack/report.xml --test-output-dir .maestro/results/stack

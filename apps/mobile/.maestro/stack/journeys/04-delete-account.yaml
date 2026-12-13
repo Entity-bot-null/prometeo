@@ -6,7 +6,8 @@ env:
   APP_ID: com.example.templateapp.e2e
   SCHEME: templateapp-e2e
 ---
-- tapOn: Settings
+- tapOn:
+    id: tab-settings
 - scrollUntilVisible:
     element:
       id: settings-delete-account

@@ -149,6 +149,19 @@ describe('normalizeAuditEvent', () => {
     expect(result.event.details).toEqual({ key: 'val', list: ['a'], nested: { s: 'x' } });
   });
 
+  it('drops and lists a "__proto__" key of the details, without touching any prototype', () => {
+    // JSON.parse makes "__proto__" an own key, as a request body would.
+    const details = JSON.parse(
+      '{"__proto__": {"admin": true}, "note": "n", "nested": {"__proto__": {"admin": true}}}',
+    ) as object;
+    const result = ok(normalizeAuditEvent({ ...auditEvent(), details }, NOW));
+    const cleaned = result.event.details as Record<string, unknown>;
+    expect(Object.getPrototypeOf(cleaned)).toBe(Object.prototype);
+    expect(cleaned.admin).toBeUndefined();
+    expect(cleaned).toEqual({ note: 'n', nested: {} });
+    expect(result.droppedFields).toEqual(['details.__proto__', 'details.nested.__proto__']);
+  });
+
   it('moves a future occurredAt to now and flags it', () => {
     const future = auditEvent({ occurredAt: '2026-10-14T12:10:00.000Z' });
     const result = ok(normalizeAuditEvent(future, NOW));

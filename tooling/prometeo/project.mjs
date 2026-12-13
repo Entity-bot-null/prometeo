@@ -338,8 +338,9 @@ export function applyPlan(root, plan, options) {
     ) || plan.paths.some((dropped) => path === dropped || path.startsWith(`${dropped}/`));
   for (const { file, edit } of JSON_EDITS) {
     const path = join(root, file);
-    if (!existsSync(path)) continue;
-    const json = JSON.parse(readFileSync(path, 'utf8'));
+    const text = readIfPresent(path);
+    if (text === undefined) continue;
+    const json = JSON.parse(text);
     edit(json, isDropped);
     writeFileSync(path, `${JSON.stringify(json, null, 2)}\n`);
   }
@@ -509,5 +510,20 @@ export function previewProfile(root, kept, profile) {
     return checkProject(copy);
   } finally {
     rmSync(copy, { recursive: true, force: true });
+  }
+}
+
+/**
+ * A file's text, or undefined when it does not exist: read in one step, not
+ * checked first and read after.
+ * @param {string} path
+ * @returns {string | undefined}
+ */
+function readIfPresent(path) {
+  try {
+    return readFileSync(path, 'utf8');
+  } catch (error) {
+    if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT') return undefined;
+    throw error;
   }
 }

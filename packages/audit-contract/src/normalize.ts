@@ -457,16 +457,23 @@ function cleanJson(value: unknown, path: string, context: Context): unknown {
     return value.map((item, index) => cleanJson(item, `${path}[${String(index)}]`, context));
   }
   if (isRecord(value)) {
-    const result: JsonRecord = {};
+    // Built from entries, never written under a name the input chose: an
+    // assignment to "__proto__" would set the object's prototype. That key
+    // names no field, so it is dropped and listed like any other.
+    const kept: [string, unknown][] = [];
     for (const [key, item] of Object.entries(value)) {
       const name = sanitizeText(key, 128).value;
       if (name.length === 0) {
         context.dropped.push(`${path}.?`);
         continue;
       }
-      result[name] = cleanJson(item, `${path}.${name}`, context);
+      if (name === '__proto__') {
+        context.dropped.push(`${path}.${name}`);
+        continue;
+      }
+      kept.push([name, cleanJson(item, `${path}.${name}`, context)]);
     }
-    return result;
+    return Object.fromEntries(kept);
   }
   return value;
 }

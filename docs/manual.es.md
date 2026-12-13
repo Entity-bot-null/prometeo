@@ -859,8 +859,8 @@ conservando la pantalla y el fragmento:
 
 - `pnpm --filter mobile test` (Jest): tests unitarios, de componentes y de integración de la
   pantalla a la API; `pnpm --filter mobile test features/admin` ejecuta una carpeta.
-- `pnpm test:e2e:mobile`: los flujos de Maestro (`apps/mobile/.maestro/flows/`) en un emulador con
-  una build de release de la variante `e2e` instalada, contra la API real (`pnpm dev`, después de
+- `pnpm test:e2e:mobile`: los flujos de Maestro (`apps/mobile/.maestro/flows/`) en un emulador o un
+  teléfono con una build de release de la variante `e2e` instalada, contra la API real (`pnpm dev`, después de
   `pnpm db:seed --app api`), a través del proxy de e2e en `127.0.0.1:4010`, que arranca y detiene
   (`adb reverse tcp:4010 tcp:4010`; su log: `apps/mobile/.maestro/results/e2e-proxy.log`).
 - `pnpm test:e2e:mobile:stack`: los flujos que necesitan correo, leído de Mailpit (alta, cambio de

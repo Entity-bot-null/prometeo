@@ -11,9 +11,10 @@
 //         TO: ${output.email}           # the address the message went to
 //         SCREEN: confirm-sign-up       # the screen the link opens
 //
-// Mailpit on another address: maestro test -e MAILPIT_URL=http://localhost:<port> .maestro/stack
+// Mailpit on another port than the root .env's MAILPIT_UI_PORT default (8070,
+// docker-compose.yml): maestro test -e MAILPIT_URL=http://localhost:<port> .maestro/stack
 
-const base = typeof MAILPIT_URL === 'undefined' ? 'http://localhost:8045' : MAILPIT_URL;
+const base = typeof MAILPIT_URL === 'undefined' ? 'http://localhost:8070' : MAILPIT_URL;
 const scheme = typeof SCHEME === 'undefined' ? 'templateapp-e2e' : SCHEME;
 
 function get(path) {

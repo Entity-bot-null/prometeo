@@ -23,7 +23,8 @@ onFlowComplete:
 - assertVisible: Hello, Member
 
 # The account loaded for the home screen is the one Settings shows.
-- tapOn: Settings
+- tapOn:
+    id: tab-settings
 - assertVisible:
     id: settings-screen
 - assertVisible: member@example.com
@@ -34,5 +35,6 @@ onFlowComplete:
 - extendedWaitUntil:
     notVisible: You are offline. Showing saved data.
     timeout: 60000
-- tapOn: Home
+- tapOn:
+    id: tab-home
 - assertVisible: Hello, Member

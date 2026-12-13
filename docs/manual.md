@@ -827,8 +827,8 @@ the fragment: `adb shell am start -a android.intent.action.VIEW -d 'templateapp-
 
 - `pnpm --filter mobile test` (Jest): unit, component and screen-to-API integration tests;
   `pnpm --filter mobile test features/admin` runs one folder.
-- `pnpm test:e2e:mobile`: the Maestro flows (`apps/mobile/.maestro/flows/`) on an emulator with a
-  release build of the `e2e` variant installed, against the real API (`pnpm dev`, after
+- `pnpm test:e2e:mobile`: the Maestro flows (`apps/mobile/.maestro/flows/`) on an emulator or a
+  phone with a release build of the `e2e` variant installed, against the real API (`pnpm dev`, after
   `pnpm db:seed --app api`), through the e2e proxy on `127.0.0.1:4010` it starts and stops
   (`adb reverse tcp:4010 tcp:4010`; its log: `apps/mobile/.maestro/results/e2e-proxy.log`).
 - `pnpm test:e2e:mobile:stack`: the flows that need email, read from Mailpit (sign-up, change of

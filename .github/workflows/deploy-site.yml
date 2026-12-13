@@ -4,9 +4,11 @@ run-name: Deploy the site ${{ inputs.ref }} to GitHub Pages
 # The portfolio site (apps/site) on GitHub Pages (docs/site.md#github-pages):
 # static pages, built for the address Pages gives this repository (its
 # origin, and its folder for a project site: /<repository>/), and published
-# as the repository's Pages site. Started by a person, like every deployment;
-# the github-pages environment can require a reviewer. A server instead of
-# Pages runs the site's image (apps/site/Dockerfile).
+# as the repository's Pages site. Started by a person, like every deployment,
+# from main only, and only for a commit on main that passes the gates
+# (docs/ci-cd.md#what-protects-production); the github-pages environment can
+# require a reviewer. A server instead of Pages runs the site's image
+# (apps/site/Dockerfile).
 on:
   workflow_dispatch:
     inputs:
@@ -24,14 +26,40 @@ permissions:
   contents: read
 
 jobs:
+  # The ref, once, to a commit on main: the gates and the build use that SHA,
+  # never the ref, which could move in between.
+  resolve:
+    name: Resolve the commit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.resolve.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: resolve
+        uses: ./.github/actions/resolve-main
+        with:
+          ref: ${{ inputs.ref }}
+
+  gates:
+    name: Gates
+    needs: resolve
+    uses: ./.github/workflows/quality-gates.yml
+    with:
+      ref: ${{ needs.resolve.outputs.sha }}
+
   build:
     name: Build
+    needs: [resolve, gates]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ needs.resolve.outputs.sha }}
           persist-credentials: false
 
       - uses: ./.github/actions/setup

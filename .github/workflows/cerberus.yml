@@ -26,12 +26,26 @@ jobs:
       contents: read # the change to sweep
       security-events: write # upload the leads to code scanning
     steps:
+      # A project without the engine (no deploy key) skips the sweep with a
+      # notice instead of failing every pull request.
+      - name: Check for the engine's deploy key
+        id: engine
+        env:
+          CERBERUS_SSH_KEY: ${{ secrets.CERBERUS_SSH_KEY }}
+        run: |
+          if [ -n "$CERBERUS_SSH_KEY" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::CERBERUS_SSH_KEY is not set: the Cerberus sweep is skipped (docs/ci-cd.md#secrets-and-variables)."
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.engine.outputs.available == 'true'
         with:
           path: project
           fetch-depth: 0 # the comparison base and its history
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.engine.outputs.available == 'true'
         with:
           repository: Entity-bot-null/cerberus
           ref: main # the engine and what it has learned; updated from the auditor's machine
@@ -39,13 +53,14 @@ jobs:
           ssh-key: ${{ secrets.CERBERUS_SSH_KEY }}
           persist-credentials: false
       - name: Sweep the change
+        if: steps.engine.outputs.available == 'true'
         working-directory: project
         env:
           BASE_REF: ${{ github.base_ref }}
           CERBERUS_HOME: ${{ github.workspace }}/cerberus/memory
         run: python3 ../cerberus/scripts/cerberus.py ci --root . --base "origin/$BASE_REF" --fail-on high --sarif ../cerberus.sarif
       - uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
-        if: always() && hashFiles('cerberus.sarif') != ''
+        if: always() && steps.engine.outputs.available == 'true' && hashFiles('cerberus.sarif') != ''
         with:
           sarif_file: cerberus.sarif
           checkout_path: project

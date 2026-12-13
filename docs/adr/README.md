@@ -25,17 +25,23 @@ with that target, and a project keeps the ones that still apply to it.
 | ------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
 | [0002](0002-pnpm-monorepo.md)                                      | The repository is a pnpm workspace, one package per app                      |
 | [0003](0003-security-analysis-supply-chain-and-release-tooling.md) | Semgrep, zizmor, Dependabot, pnpm's supply-chain settings and release-please |
-| [0004](0004-observability-and-optional-infrastructure.md)          | OpenTelemetry and Sentry for observability; Redis optional behind adapters   |
-| [0009](0009-postgresql-and-redis-on-the-server.md)                 | The reference server runs PostgreSQL and Redis; a managed database optional  |
 | [0015](0015-one-monorepo-for-every-profile.md)                     | One monorepo for every kind of project, shaped by profile                    |
 
 Each target's own records follow.
+<!-- prometeo:begin api,audit -->
+
+| The APIs and their servers                                | Decision                                                                    |
+| --------------------------------------------------------- | --------------------------------------------------------------------------- |
+| [0004](0004-observability-and-optional-infrastructure.md) | OpenTelemetry and Sentry for observability; Redis optional behind adapters  |
+| [0005](0005-transactional-email-outbox.md)                | Email through a transactional outbox in PostgreSQL, over SMTP               |
+| [0006](0006-security-version-in-access-tokens.md)         | A security version ends every access token at once on a credential change   |
+| [0009](0009-postgresql-and-redis-on-the-server.md)        | The reference server runs PostgreSQL and Redis; a managed database optional |
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin api -->
 
 | The product API                                                 | Decision                                                                    |
 | --------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| [0005](0005-transactional-email-outbox.md)                      | Email through a transactional outbox in PostgreSQL, over SMTP               |
-| [0006](0006-security-version-in-access-tokens.md)               | A security version ends every access token at once on a credential change   |
 | [0007](0007-mobile-sessions-with-refresh-tokens-in-the-body.md) | Mobile sessions: tokens in the body, rotation, a 30-second reuse window     |
 | [0012](0012-account-deletion.md)                                | Accounts are deleted for good, at their owner's request, in one transaction |
 | [0014](0014-one-api-for-browser-and-mobile-sessions.md)         | One API for browser and mobile sessions, each on routes of its own          |

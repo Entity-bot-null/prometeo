@@ -16,7 +16,7 @@ be signed in, and that someone keeps full access for up to 15 more minutes. OWAS
 management) and NIST SP 800-63B-4 expect the other sessions to end when a credential changes.
 
 There are no cookies here. The app keeps its access token in memory and its refresh token in the
-Keychain or Keystore ([ADR 0007](0007-mobile-sessions-with-refresh-tokens-in-the-body.md)): the API
+Keychain or Keystore (the mobile app's ADR 0007, sessions with the refresh token in the body): the API
 cannot clear anything on a device, so a session ends on a device only when the API refuses its
 tokens. The flows that must end access are a password change, a password reset, a change of email
 (confirmed, or undone from the previous address) and the deletion of the account.

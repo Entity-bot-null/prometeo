@@ -31,6 +31,7 @@ import { ROOT_PATH } from '../lib/workspace.mjs';
  */
 export const GATES = Object.freeze([
   { name: 'consistency', command: ['node', 'tooling/prometeo/cli.mjs', 'check'] },
+  { name: 'docs links', command: ['pnpm', 'docs:check'] },
   { name: 'lint', command: ['pnpm', 'lint'] },
   { name: 'typecheck', command: ['pnpm', 'typecheck'] },
   { name: 'unit tests', command: ['pnpm', 'test'] },

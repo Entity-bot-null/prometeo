@@ -122,9 +122,9 @@ flags take `true` or `false`, nothing else: a typo never silently means `false`.
 
 An API that keeps a browser's session in a cookie also reads:
 
-| Variable               | Required | Default  | Purpose                                                                                                                                                                                                                                                                     |
-| ---------------------- | -------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AUTH_COOKIE_SAMESITE` | no       | `strict` | `SameSite` of the session cookies: `strict`; `lax` when the web app must open signed in from a link on another site; `none` only for a web app on another site (listed in `CORS_ORIGINS`), in production ([ADR 0014](adr/0014-one-api-for-browser-and-mobile-sessions.md)). |
+| Variable               | Required | Default  | Purpose                                                                                                                                                                                                   |
+| ---------------------- | -------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AUTH_COOKIE_SAMESITE` | no       | `strict` | `SameSite` of the session cookies: `strict`; `lax` when the web app must open signed in from a link on another site; `none` only for a web app on another site (listed in `CORS_ORIGINS`), in production. |
 
 `none` outside production stops the boot: browsers drop a `SameSite=None` cookie that is not
 `Secure`, and the cookies are `Secure` in production only. With `CORS_ORIGINS` set, CORS allows

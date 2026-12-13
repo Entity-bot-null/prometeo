@@ -24,9 +24,9 @@ describe('profilesToCheck', () => {
 });
 
 describe('GATES', () => {
-  test('starts with the consistency check and runs lint, types and the unit suites', () => {
+  test('starts with the consistency check and runs the links, lint, types and unit suites', () => {
     assert.equal(GATES[0]?.name, 'consistency');
-    for (const name of ['lint', 'typecheck', 'unit tests']) {
+    for (const name of ['docs links', 'lint', 'typecheck', 'unit tests']) {
       assert.ok(
         GATES.some((gate) => gate.name === name),
         name,

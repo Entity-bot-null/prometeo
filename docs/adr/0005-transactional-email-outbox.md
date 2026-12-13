@@ -8,7 +8,7 @@
 
 This is the web template's ADR 0003 (`project-template-web` 2.0), adopted for the API
 (`apps/api`), with one addition: the notice of an account deletion
-([ADR 0012](0012-account-deletion.md)), a message that belongs to no account.
+(the product API's ADR 0012, account deletion), a message that belongs to no account.
 
 The account flows a product needs (password recovery, confirmation of a sign-up, a change of email
 that can be undone, invitations, the deletion of an account) all end in a message. Each one changes

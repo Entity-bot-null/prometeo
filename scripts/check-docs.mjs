@@ -7,11 +7,11 @@
 //   node scripts/check-docs.mjs [file.md ...]
 //
 // Without arguments, every Markdown file git tracks or would add.
-import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, normalize, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { projectFiles } from '../tooling/prometeo/project.mjs';
 import { ROOT_PATH } from './lib/workspace.mjs';
 
 /**
@@ -134,16 +134,14 @@ export function checkDocs(files, root = ROOT_PATH) {
   return problems;
 }
 
-/** @returns {string[]} the Markdown files git tracks or would add */
+/**
+ * The Markdown files git tracks or would add; in a copy that is not a
+ * repository (the profile check's), every Markdown file a walk finds.
+ * @returns {string[]}
+ */
 function markdownFiles() {
-  const output = execFileSync(
-    'git',
-    ['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', '*.md'],
-    { cwd: ROOT_PATH, encoding: 'utf8' },
-  );
-  return output
-    .split('\0')
-    .filter((file) => file !== '' && existsSync(join(ROOT_PATH, file)))
+  return projectFiles(ROOT_PATH)
+    .filter((file) => file.endsWith('.md'))
     .filter((file) => !file.endsWith('CHANGELOG.md'));
 }
 

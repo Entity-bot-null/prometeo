@@ -373,7 +373,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
 
   if (!(await apiAnswers(apiUrl))) {
     console.error(
-      `The API at ${apiUrl} does not answer: start it with \`pnpm dev\` (and \`pnpm db:seed\` for the example accounts).`,
+      `The API at ${apiUrl} does not answer: start it with \`pnpm dev\` (and \`pnpm db:seed --app api\` for the example accounts).`,
     );
     process.exit(1);
   }

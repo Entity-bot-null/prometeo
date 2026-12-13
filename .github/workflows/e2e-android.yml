@@ -203,7 +203,7 @@ jobs:
       # The API as `pnpm dev` runs it (development mode, mail to Mailpit): the
       # stack profile of docker-compose.yml runs it in production mode, which
       # refuses an SMTP server without TLS and so sends no email. Its database
-      # gets the migrations and the example accounts (pnpm db:seed); a JWT
+      # gets the migrations and the example accounts (pnpm db:seed --app api); a JWT
       # secret of its own for this run.
       - name: Start the API and its services
         timeout-minutes: 10
@@ -212,7 +212,7 @@ jobs:
           cp apps/api/.env.example apps/api/.env
           sed -i "s|^JWT_ACCESS_SECRET=.*|JWT_ACCESS_SECRET=$(openssl rand -hex 32)|" apps/api/.env
           pnpm --filter api db:deploy
-          pnpm db:seed
+          pnpm db:seed --app api
           (cd apps/api && node dist/main.js > "$RUNNER_TEMP/api.log" 2>&1 &)
           # The port of apps/api/.env, the one the e2e proxy forwards to.
           port=$(sed -n 's/^PORT=\([0-9]*\)$/\1/p' apps/api/.env)

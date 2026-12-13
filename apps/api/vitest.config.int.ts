@@ -12,6 +12,10 @@ export default defineConfig({
     fileParallelism: false,
     restoreMocks: true,
     hookTimeout: 60_000,
+    // A spec here signs in (argon2), sends requests and waits for the mail
+    // outbox and Mailpit: several seconds on a shared CI runner, past
+    // Vitest's 5-second default for a test.
+    testTimeout: 30_000,
     env: {
       NODE_ENV: 'test',
       DATABASE_URL: testDatabaseUrl(),

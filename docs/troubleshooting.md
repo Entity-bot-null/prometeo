@@ -17,8 +17,10 @@ its incident runbooks instead:
 On this page:
 
 - [Install and dependencies](#install-and-dependencies)
+  <!-- prometeo:begin api,audit -->
 - [Local services and ports](#local-services-and-ports)
 - [The APIs at boot](#the-apis-at-boot)
+  <!-- prometeo:end api,audit -->
 - [Tests](#tests)
   <!-- prometeo:begin web -->
 - [The web app](#the-web-app)
@@ -32,10 +34,15 @@ On this page:
   <!-- prometeo:begin audit -->
 - [Audit Hub](#audit-hub)
   <!-- prometeo:end audit -->
+  <!-- prometeo:begin site -->
+- [The portfolio site](#the-portfolio-site)
+  <!-- prometeo:end site -->
 - [`pnpm prometeo` and target markers](#pnpm-prometeo-and-target-markers)
 - [CI and git hooks](#ci-and-git-hooks)
+  <!-- prometeo:begin api,audit -->
 - [Deployment and operations](#deployment-and-operations)
 - [Infrastructure and observability as code](#infrastructure-and-observability-as-code)
+  <!-- prometeo:end api,audit -->
 
 ## Install and dependencies
 
@@ -51,6 +58,8 @@ On this page:
 
 The supply-chain settings behind these refusals, and when an exception is acceptable:
 [SECURITY.md](../SECURITY.md#dependencies).
+
+<!-- prometeo:begin api,audit -->
 
 ## Local services and ports
 
@@ -103,6 +112,8 @@ request error comes in the same envelope, `{ "data": null, "message": "..." }`.
 | `Could not send ...: smtp_5xx_535` or `auth`                                                              | The provider refused the credentials                                                                 | Rotate them at the provider; percent-encode the password in the URL                                                                  |
 
 Every variable, its default and its rules: [environment.md](environment.md).
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin api -->
 
 The product API alone:
@@ -130,25 +141,33 @@ Audit Hub's API alone ([its variables](audit/operations.md#environment-variables
 
 ## Tests
 
-| Message                                                                                                                                    | Cause                                                                                                             | Fix                                                                                                                             |
-| ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `Cannot reach PostgreSQL at <host> (<reason>). Start it with pnpm db:up, or point DATABASE_URL at a server.`                               | An integration suite without a database                                                                           | `pnpm services:up` (or `pnpm db:up`), or point `DATABASE_URL` at a server                                                       |
-| `DATABASE_URL is not set: copy …/.env.example to …/.env (or set DATABASE_URL).`                                                            | An integration or browser suite without a configured database                                                     | Create the API's `.env` from its example, or set `DATABASE_URL`                                                                 |
-| `prisma/schema.prisma has changes no migration makes: create one with pnpm db:migrate --name <name>`                                       | A schema change without its migration (the integration setup compares them)                                       | `pnpm db:migrate --name <name>`, then commit the migration                                                                      |
-| The Redis or the mail specs are skipped in `pnpm test:integration`                                                                         | No Redis or Mailpit URL locally (`REDIS_URL` or `MAIL_SMTP_URL` in the API's `.env`, or the `*_TEST_*` variables) | Start the services and set the URLs of the example ([testing.md](testing.md#integration-tests))                                 |
-| `No Redis for the integration specs: ...` or `No Mailpit for the integration specs: ...` (CI)                                              | In CI a missing service fails instead of skipping                                                                 | Give the job the service and its variables                                                                                      |
-| `No Mailpit for the end-to-end suite: set MAIL_TEST_SMTP_URL and MAILPIT_TEST_URL.` (CI)                                                   | A browser suite with an API, in CI without Mailpit                                                                | Give the job Mailpit and both variables                                                                                         |
-| `ERROR: Coverage for lines (<x>%) does not meet global threshold (<y>%)` (Vitest), or Jest's `coverage threshold for lines (<y>%) not met` | New code lowered a package's coverage below its floor                                                             | Add the tests the new code lacks (error paths, every service method); never lower the floor ([testing.md](testing.md#coverage)) |
-| A test `matches the committed openapi/<contract>.json (run pnpm contract when this fails)` fails                                           | An API's controllers or schemas changed after the last export                                                     | `pnpm contract`, review and commit the generated files                                                                          |
-| `src/api/schema.d.ts does not match openapi/<contract>.json` from `pnpm typecheck`                                                         | A client's generated types are older than its API's contract                                                      | `pnpm contract`, and commit both files                                                                                          |
-| `` `pnpm --filter <name> <script>` failed: the contract is not up to date. `` from `pnpm contract`                                         | An export or a type generation failed (its error is above)                                                        | Fix that error (most often the API does not compile), then run `pnpm contract` again                                            |
-| `Executable doesn't exist at ...` and `Please run ... playwright install`                                                                  | Playwright's browser is not installed                                                                             | `pnpm exec playwright install chromium`                                                                                         |
-| `E2E_SUITES: no suite <name> in this project (<suites>)`                                                                                   | A suite this project does not have, or a typo                                                                     | Name one of the suites listed                                                                                                   |
-| `Process from config.webServer was not able to start`                                                                                      | No build, the database down, Docker not running (a suite that builds an image), or a suite's port taken           | `pnpm build`, `pnpm services:up`, start Docker, stop what holds the port ([the suites' ports](testing.md#browser-end-to-end))   |
-| `[WebServer] ... Command failed with exit code 1` after the summary                                                                        | Playwright stops the servers when the run ends (Windows reports the killed process)                               | Nothing: the summary (`N passed`) and the exit code are the result                                                              |
-| A test passes alone and fails in the suite                                                                                                 | Tests depend on each other's data or state                                                                        | Make each test create what it needs ([testing.md](testing.md#flaky-tests))                                                      |
+| Message                                                                                                                                    | Cause                                                                                                      | Fix                                                                                                                             |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `ERROR: Coverage for lines (<x>%) does not meet global threshold (<y>%)` (Vitest), or Jest's `coverage threshold for lines (<y>%) not met` | New code lowered a package's coverage below its floor                                                      | Add the tests the new code lacks (error paths, every service method); never lower the floor ([testing.md](testing.md#coverage)) |
+| `Executable doesn't exist at ...` and `Please run ... playwright install`                                                                  | Playwright's browser is not installed                                                                      | `pnpm exec playwright install chromium`                                                                                         |
+| `E2E_SUITES: no suite <name> in this project (<suites>)`                                                                                   | A suite this project does not have, or a typo                                                              | Name one of the suites listed                                                                                                   |
+| `Process from config.webServer was not able to start`                                                                                      | No build, Docker not running (a suite that builds an image or needs the services), or a suite's port taken | `pnpm build`, start Docker, stop what holds the port ([the suites' ports](testing.md#browser-end-to-end))                       |
+| `[WebServer] ... Command failed with exit code 1` after the summary                                                                        | Playwright stops the servers when the run ends (Windows reports the killed process)                        | Nothing: the summary (`N passed`) and the exit code are the result                                                              |
+| A test passes alone and fails in the suite                                                                                                 | Tests depend on each other's data or state                                                                 | Make each test create what it needs ([testing.md](testing.md#flaky-tests))                                                      |
 
 A test that fails only sometimes is a defect of its own: [testing.md](testing.md#flaky-tests).
+<!-- prometeo:begin api,audit -->
+
+With an API:
+
+| Message                                                                                                      | Cause                                                                                                             | Fix                                                                                             |
+| ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `Cannot reach PostgreSQL at <host> (<reason>). Start it with pnpm db:up, or point DATABASE_URL at a server.` | An integration suite without a database                                                                           | `pnpm services:up` (or `pnpm db:up`), or point `DATABASE_URL` at a server                       |
+| `DATABASE_URL is not set: copy …/.env.example to …/.env (or set DATABASE_URL).`                              | An integration or browser suite without a configured database                                                     | Create the API's `.env` from its example, or set `DATABASE_URL`                                 |
+| `prisma/schema.prisma has changes no migration makes: create one with pnpm db:migrate --name <name>`         | A schema change without its migration (the integration setup compares them)                                       | `pnpm db:migrate --name <name>`, then commit the migration                                      |
+| The Redis or the mail specs are skipped in `pnpm test:integration`                                           | No Redis or Mailpit URL locally (`REDIS_URL` or `MAIL_SMTP_URL` in the API's `.env`, or the `*_TEST_*` variables) | Start the services and set the URLs of the example ([testing.md](testing.md#integration-tests)) |
+| `No Redis for the integration specs: ...` or `No Mailpit for the integration specs: ...` (CI)                | In CI a missing service fails instead of skipping                                                                 | Give the job the service and its variables                                                      |
+| `No Mailpit for the end-to-end suite: set MAIL_TEST_SMTP_URL and MAILPIT_TEST_URL.` (CI)                     | A browser suite with an API, in CI without Mailpit                                                                | Give the job Mailpit and both variables                                                         |
+| A test `matches the committed openapi/<contract>.json (run pnpm contract when this fails)` fails             | An API's controllers or schemas changed after the last export                                                     | `pnpm contract`, review and commit the generated files                                          |
+| `src/api/schema.d.ts does not match openapi/<contract>.json` from `pnpm typecheck`                           | A client's generated types are older than its API's contract                                                      | `pnpm contract`, and commit both files                                                          |
+| `` `pnpm --filter <name> <script>` failed: the contract is not up to date. `` from `pnpm contract`           | An export or a type generation failed (its error is above)                                                        | Fix that error (most often the API does not compile), then run `pnpm contract` again            |
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin web -->
 
 ## The web app
@@ -243,6 +262,27 @@ How applications connect, and the ingestion's own runbooks: [connection-guide.md
 [audit/incident-response.md](audit/incident-response.md).
 
 <!-- prometeo:end audit -->
+<!-- prometeo:begin site -->
+
+## The portfolio site
+
+| Message                                                                                                                                        | Cause                                                                                                                  | Fix                                                                                                             |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `Port 4371 is already in use` from `pnpm dev` or the site's preview                                                                            | Another server of this project still runs: a `pnpm dev`, a preview, the browser suite                                  | Stop it (Ctrl+C in its terminal); the port is fixed so the links and the suite can rely on it                   |
+| `pnpm typecheck` in `src/i18n/es.ts`: `Property '<text>' is missing in type ...`                                                               | A text declared in `src/i18n/messages.ts` is not written in one language                                               | Write it in every dictionary                                                                                    |
+| `Every project needs a file in every language: write src/content/work/<language>/<slug>.md ...`                                                | A published project exists in one language only                                                                        | Write the other file with the same name, or mark the project `draft: true` in every language                    |
+| `A project lives in src/content/work/<language>/<slug>.md, with a language of en, es and a slug of lowercase letters, digits and hyphens: ...` | A project file outside a language folder, or a name with capitals, spaces or accents                                   | Move or rename it: `src/content/work/en/my-project.md`                                                          |
+| `The cover of src/content/work/<file>.md does not fit: it is <n> px wide: 1600 px or more` (or `a landscape picture, about 16:10`)             | The cover is too small, or too tall                                                                                    | A landscape picture about 2000 px wide, already compressed ([site.md](site.md#pictures))                        |
+| `PUBLIC_URL must be an origin such as https://example.com, without a path or a trailing slash`                                                 | The build got a URL with a path or a trailing slash                                                                    | Set the origin only; the folder goes in `PUBLIC_BASE_PATH`                                                      |
+| `PUBLIC_BASE_PATH must start and end with a slash, such as / or /portfolio/`                                                                   | A folder without its slashes                                                                                           | `/` for a domain of its own, `/<repository>/` for a GitHub Pages project site                                   |
+| `pnpm perf:check`: `OVER BUDGET  JavaScript (none: the pages are HTML and CSS) ...`                                                            | A script reached the build (a `<script>` in a component, a client island, a file in `public/`)                         | Remove it: the site's Content-Security-Policy refuses every script ([site.md](site.md#what-the-pages-may-load)) |
+| `pnpm perf:check`: `REFUSED BY THE CSP  <page>: <what>`                                                                                        | A page carries what the site's Content-Security-Policy refuses (an inline style, a file or a font from another origin) | Move it to a file of this origin, or drop it                                                                    |
+| The image exits: `Environment variable SITE_ORIGIN is invalid: the public origin of the site, ...`                                             | The container started without `SITE_ORIGIN`, or with a path or a trailing slash                                        | `-e SITE_ORIGIN=https://<your domain>` ([site.md](site.md#the-image))                                           |
+| Search engines do not list the site                                                                                                            | `SAMPLE` is still `true` in `src/lib/site.ts`: every page says `noindex`                                               | Replace the sample content, then set `SAMPLE` to `false`                                                        |
+
+The site's pages, its checks and its publication: [site.md](site.md).
+
+<!-- prometeo:end site -->
 
 ## `pnpm prometeo` and target markers
 
@@ -266,35 +306,35 @@ Every message of the CLI starts with `prometeo:`; `pnpm prometeo check` lists it
 | `malformed marker: expected prometeo:begin\|end <targets>`                                                                   | A line that looks like a marker but is not one: a typo, or text after the target list        | Write the marker as a whole-line comment: `prometeo:begin <target>[,<target>...]`  |
 | `blocks do not nest (one is open since line <n>)`, `prometeo:begin is never closed`, `prometeo:end without a prometeo:begin` | Blocks overlap, or one marker of a pair is missing                                           | One block at a time, each closed before the next opens                             |
 | `prometeo:end <x> closes prometeo:begin <y> (line <n>)`                                                                      | The end marker does not repeat its begin's targets                                           | The same target list on both lines                                                 |
-| `unknown target "<x>"`                                                                                                       | A marker names something that is not a target                                                | One of `api`, `web`, `mobile`, `landing`, `audit`                                  |
+| `unknown target "<x>"`                                                                                                       | A marker names something that is not a target                                                | One of `api`, `web`, `mobile`, `landing`, `audit`, `site`                          |
 
 Where markers go and how each comment syntax writes them:
 [monorepo.md](monorepo.md#target-markers).
 
 ## CI and git hooks
 
-| Message                                                                                                                | Cause                                                                                                  | Fix                                                                                                                                                         |
-| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `OVER BUDGET  <budget>: <n> kB gzip, budget <m> kB (<k> files)` from `pnpm perf:check`                                 | A build grew past its budget                                                                           | Find the heavy dependency or the code that could load later; raise the budget only in a reviewed pull request ([testing.md](testing.md#performance-budget)) |
-| `NO MATCH  <budget>: ... fix the pattern "<pattern>"`                                                                  | A budget's pattern matches no file of the build: a chunk was renamed                                   | Fix the pattern in the app's `performance-budget.json`                                                                                                      |
-| `No <app> build found in apps/<app>/dist: run pnpm build first.`                                                       | `pnpm perf:check` before a build                                                                       | `pnpm build`                                                                                                                                                |
-| `<file>:<line>: <link> does not exist` or `#<anchor> is not a heading of <file>` from `pnpm docs:check`                | A Markdown link to a file or a heading that is not there                                               | Fix the link, or restore the heading it pointed at                                                                                                          |
-| CI "Images", step "Scan for known vulnerabilities", fails with a table of CVEs                                         | An image holds a package with a fixable HIGH or CRITICAL advisory                                      | Rebuild (newer base patches), update the base image or the dependency ([security.md](security.md#container-images))                                         |
-| `<n> vulnerabilities found ... Severity: ... high` from `pnpm security`                                                | A dependency has a published advisory                                                                  | Update it; if a dependency pins it, a scoped override ([SECURITY.md](../SECURITY.md#dependencies))                                                          |
-| A secretlint finding from `pnpm secrets:scan`                                                                          | A secret in a tracked file                                                                             | Remove it; if it was real, rotate it                                                                                                                        |
-| `<pkg>@<version> (<scope>): license "<id>" is not allowed by scripts/dependency-policy.json.` from `pnpm deps:check`   | A dependency's license is outside the policy                                                           | Pick another package, or a reviewed exception in `scripts/dependency-policy.json` ([SECURITY.md](../SECURITY.md#dependency-policy))                         |
-| `pnpm-workspace.yaml: minimumReleaseAge is <n>, the policy requires at least ...`                                      | A supply-chain setting was weakened (also `trustPolicy`, `blockExoticSubdeps`)                         | Restore it; for one urgent fix, a dated `minimumReleaseAgeExclude` entry                                                                                    |
-| `pnpm-workspace.yaml: the release-age exemption "<x>" expired on <date>: ...`                                          | A release-delay exemption reached its expiry date                                                      | Delete it in `pnpm-workspace.yaml` and `scripts/dependency-policy.json`: the version installs without it by now                                             |
-| CI "Static analysis (Semgrep)" fails with a rule id                                                                    | A pattern of a known vulnerability, or a weakened security setting                                     | Fix it; a proven false positive gets `// nosemgrep: <rule-id> -- <reason>` and a human reviewer ([security.md](security.md#static-analysis))                |
-| `pnpm lint:workflows` (CI "Format, lint, types, workflows") reports a zizmor finding                                   | A workflow change broke a rule of [ci-cd.md](ci-cd.md#workflow-security)                               | Apply the fix zizmor suggests (permissions, `env:` instead of `${{ }}` in `run:`, a pinned SHA)                                                             |
-| `Could not start Docker (...)` from `pnpm sast`, `pnpm lint:workflows`, `pnpm iac:check` or `pnpm observability:check` | Docker is not running                                                                                  | Start Docker; CI runs these checks on every pull request anyway                                                                                             |
-| `pnpm sast` runs for many minutes                                                                                      | The first run pulls the Semgrep image; after that it scans a copy of the files git tracks or would add | Check Docker's CPU and memory, and large untracked files git does not ignore                                                                                |
-| `subject may not be empty`, `type may not be empty`                                                                    | The commit message is not a Conventional Commit                                                        | `git commit -m "fix(auth): ..."` ([commits.md](commits.md))                                                                                                 |
-| `Refusing to commit environment files:`                                                                                | A `.env`, `*.env` or `.envrc` file was staged (`git add -f`)                                           | `git restore --staged <file>`                                                                                                                               |
-| `lint-staged prevented an empty git commit`                                                                            | The formatter undid the only change                                                                    | Nothing to commit; check the change                                                                                                                         |
-| `pre-push: Direct pushes to "main" are not allowed: push a feature branch and open a pull request.`                    | Pushing to `main`                                                                                      | Push a branch and open a pull request (the first push of a new repository: `git push --no-verify -u origin main`)                                           |
-| `pre-push: Branch "<x>" must be <type>/<description> ...`                                                              | The branch's name                                                                                      | `git branch -m feat/<description>` ([CONTRIBUTING.md](../CONTRIBUTING.md#branches))                                                                         |
-| `The command line is too long` (Windows) in a hook of your own                                                         | Absolute paths overflow the 8191-character limit                                                       | Pass relative paths, as `.husky/pre-commit` does (`lint-staged --relative`)                                                                                 |
+| Message                                                                                                              | Cause                                                                                                  | Fix                                                                                                                                                         |
+| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OVER BUDGET  <budget>: <n> kB gzip, budget <m> kB (<k> files)` from `pnpm perf:check`                               | A build grew past its budget                                                                           | Find the heavy dependency or the code that could load later; raise the budget only in a reviewed pull request ([testing.md](testing.md#performance-budget)) |
+| `NO MATCH  <budget>: ... fix the pattern "<pattern>"`                                                                | A budget's pattern matches no file of the build: a chunk was renamed                                   | Fix the pattern in the app's `performance-budget.json`                                                                                                      |
+| `No <app> build found in apps/<app>/dist: run pnpm build first.`                                                     | `pnpm perf:check` before a build                                                                       | `pnpm build`                                                                                                                                                |
+| `<file>:<line>: <link> does not exist` or `#<anchor> is not a heading of <file>` from `pnpm docs:check`              | A Markdown link to a file or a heading that is not there                                               | Fix the link, or restore the heading it pointed at                                                                                                          |
+| CI "Images", step "Scan for known vulnerabilities", fails with a table of CVEs                                       | An image holds a package with a fixable HIGH or CRITICAL advisory                                      | Rebuild (newer base patches), update the base image or the dependency ([ci-cd.md](ci-cd.md#images))                                                         |
+| `<n> vulnerabilities found ... Severity: ... high` from `pnpm security`                                              | A dependency has a published advisory                                                                  | Update it; if a dependency pins it, a scoped override ([SECURITY.md](../SECURITY.md#dependencies))                                                          |
+| A secretlint finding from `pnpm secrets:scan`                                                                        | A secret in a tracked file                                                                             | Remove it; if it was real, rotate it                                                                                                                        |
+| `<pkg>@<version> (<scope>): license "<id>" is not allowed by scripts/dependency-policy.json.` from `pnpm deps:check` | A dependency's license is outside the policy                                                           | Pick another package, or a reviewed exception in `scripts/dependency-policy.json` ([SECURITY.md](../SECURITY.md#dependency-policy))                         |
+| `pnpm-workspace.yaml: minimumReleaseAge is <n>, the policy requires at least ...`                                    | A supply-chain setting was weakened (also `trustPolicy`, `blockExoticSubdeps`)                         | Restore it; for one urgent fix, a dated `minimumReleaseAgeExclude` entry                                                                                    |
+| `pnpm-workspace.yaml: the release-age exemption "<x>" expired on <date>: ...`                                        | A release-delay exemption reached its expiry date                                                      | Delete it in `pnpm-workspace.yaml` and `scripts/dependency-policy.json`: the version installs without it by now                                             |
+| CI "Static analysis (Semgrep)" fails with a rule id                                                                  | A pattern of a known vulnerability, or a weakened security setting                                     | Fix it; a proven false positive gets `// nosemgrep: <rule-id> -- <reason>` and a human reviewer ([SECURITY.md](../SECURITY.md#static-analysis))             |
+| `pnpm lint:workflows` (CI "Format, lint, types, workflows") reports a zizmor finding                                 | A workflow change broke a rule of [ci-cd.md](ci-cd.md#workflow-security)                               | Apply the fix zizmor suggests (permissions, `env:` instead of `${{ }}` in `run:`, a pinned SHA)                                                             |
+| `Could not start Docker (...)` from `pnpm sast`, `pnpm lint:workflows` or another Docker-based check                 | Docker is not running                                                                                  | Start Docker; CI runs these checks on every pull request anyway                                                                                             |
+| `pnpm sast` runs for many minutes                                                                                    | The first run pulls the Semgrep image; after that it scans a copy of the files git tracks or would add | Check Docker's CPU and memory, and large untracked files git does not ignore                                                                                |
+| `subject may not be empty`, `type may not be empty`                                                                  | The commit message is not a Conventional Commit                                                        | `git commit -m "fix(auth): ..."` ([commits.md](commits.md))                                                                                                 |
+| `Refusing to commit environment files:`                                                                              | A `.env`, `*.env` or `.envrc` file was staged (`git add -f`)                                           | `git restore --staged <file>`                                                                                                                               |
+| `lint-staged prevented an empty git commit`                                                                          | The formatter undid the only change                                                                    | Nothing to commit; check the change                                                                                                                         |
+| `pre-push: Direct pushes to "main" are not allowed: push a feature branch and open a pull request.`                  | Pushing to `main`                                                                                      | Push a branch and open a pull request (the first push of a new repository: `git push --no-verify -u origin main`)                                           |
+| `pre-push: Branch "<x>" must be <type>/<description> ...`                                                            | The branch's name                                                                                      | `git branch -m feat/<description>` ([CONTRIBUTING.md](../CONTRIBUTING.md#branches))                                                                         |
+| `The command line is too long` (Windows) in a hook of your own                                                       | Absolute paths overflow the 8191-character limit                                                       | Pass relative paths, as `.husky/pre-commit` does (`lint-staged --relative`)                                                                                 |
 
 Each CI job and the local command it runs: [ci-cd.md](ci-cd.md).
 <!-- prometeo:begin template -->
@@ -306,6 +346,8 @@ that profile alone and keep its copy to look at:
 repository (a marker, an import of a dropped app, a test that assumed every app was there).
 
 <!-- prometeo:end template -->
+
+<!-- prometeo:begin api,audit -->
 
 ## Deployment and operations
 
@@ -335,6 +377,8 @@ wrong in these words; nothing changes on the server unless the message says so.
 | `Error: P3009 migrate found failed migrations` from `migrate`                                                                                   | An earlier migration failed and was not resolved                                                                                        | The runbook "Failed database migration" of the platform's incident response                                                                                                                                                                                                |
 
 Every step of a deployment, and how to change a server: [deploy-vps.md](deploy-vps.md).
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin api -->
 
 The product's server (`deploy/vps`) and the smoke test of `--platform product`:
@@ -388,6 +432,8 @@ Audit Hub's server (`deploy/audit-vps`), its panel image and the smoke test of
 
 <!-- prometeo:end audit -->
 
+<!-- prometeo:begin api,audit -->
+
 ## Infrastructure and observability as code
 
 | Message                                                                                                                 | Cause                                                                                           | Fix                                                                                                                                           |
@@ -400,3 +446,5 @@ Audit Hub's server (`deploy/audit-vps`), its panel image and the smoke test of
 | `alert <name>: no unit test in observability/prometheus/tests expects it to fire`                                       | A new alert without its test                                                                    | Add a test with synthetic series that makes it fire, and one it must not fire on                                                              |
 | `FAILED:` with `alertname: ...` from promtool                                                                           | A rule no longer fires as its test expects (a threshold, a label, an annotation)                | Change the rule and its test together, on purpose ([alerting.md](alerting.md))                                                                |
 | DAST: `A FAIL rule of <rules file> was triggered, or a scan could not run`                                              | ZAP found what a FAIL rule forbids (a missing header, an injection), or the stack did not start | The `zap-reports-*` artifact names the rule and the URL; fix the cause ([security.md](security.md#dynamic-analysis))                          |
+
+<!-- prometeo:end api,audit -->

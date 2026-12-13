@@ -145,6 +145,8 @@ listed in `prometeo.json`; `pnpm prometeo status` prints them.
 The public web image (`deploy/web-image`) belongs to `landing` and `web` together: it goes only
 when both are dropped. A path shared by several targets goes only when every one of them is.
 
+<!-- prometeo:begin api,audit -->
+
 **Observability follows the targets.** `observability/` holds one set of files per signal source
 (`SETS` in `scripts/check-observability.mjs`): a metric catalog, dashboards, alert rules and their
 tests, named after the set. Each set's files are its target's in `OWNERSHIP`, never split by
@@ -156,6 +158,8 @@ live in its own dashboard and rule files. Docs about them are marked for the tar
 `pnpm observability:check` refuses a set's file whose app is gone, and the registry's tests run
 its checks (without Docker) on every shaped profile
 ([observability.md](observability.md#dashboards-and-alerts-as-code)).
+
+<!-- prometeo:end api,audit -->
 
 ## Profiles
 

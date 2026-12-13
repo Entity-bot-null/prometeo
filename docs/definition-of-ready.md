@@ -9,10 +9,16 @@ A story can start when all of these hold. The feature issue template
 - [ ] **Scope:** which apps it touches, and what is out of scope.
 - [ ] **Screens and states:** designs, and what the user sees while loading, when empty, on error
       and offline.
+      <!-- prometeo:begin api,audit -->
 - [ ] **Access:** which roles may do it, and on which records (ownership rules,
       [authorization.md](authorization.md)).
 - [ ] **Contract and data:** API and data model changes are sketched (new routes, fields, tables,
       migrations), and every change is additive for the clients already deployed or installed.
+      <!-- prometeo:end api,audit -->
+      <!-- prometeo:begin site -->
+- [ ] **Content:** the texts in both languages and, for a project, its cover (landscape, about
+      2000 px wide) and its facts.
+      <!-- prometeo:end site -->
 - [ ] **Release impact:** what each app needs to ship it: a deployment of the API, a migration, a
       new variable, a feature flag; for the mobile app, whether it needs native code, a new
       permission or a native module (a store build, not an OTA update).

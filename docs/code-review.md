@@ -13,8 +13,8 @@ already enforced by the tools, so reviewers do not discuss them.
   Self-review the diff first.
 - `pnpm verify` passes; `pnpm test:integration` when an API changed; the end-to-end suite of a
   critical journey that changed ([testing.md](testing.md)).
-- Point reviewers at the contract diff (`openapi/`), the migrations and the configuration changes
-  when there are any.
+- Point reviewers at the contract diff, the migrations and the configuration changes when there
+  are any.
 - Answer every comment (a change or a reason); resolve threads only when the reviewer agrees.
 
 ## Reviewer checklist
@@ -28,14 +28,19 @@ already enforced by the tools, so reviewers do not discuss them.
 
 **Security**
 
+      <!-- prometeo:begin api,audit -->
+
 - [ ] Every new route: `@Auth(...)` with the right roles, or deliberately public with a reason.
 - [ ] Object-level access: can a user read or change someone else's record by changing an id? The
       owner filter is in every query and scoped write, and each route on one record has an
       access-matrix test ([authorization.md](authorization.md)).
 - [ ] Input validated with a schema; sizes bounded; output built from an explicit select.
+      <!-- prometeo:end api,audit -->
 - [ ] No secrets, tokens or personal data in code, logs, errors or responses.
 - [ ] New dependency: needed, maintained, license acceptable, audit clean, install scripts
       justified, in the catalog when another package uses it.
+
+<!-- prometeo:begin api,audit -->
 
 **API and data**
 
@@ -43,6 +48,8 @@ already enforced by the tools, so reviewers do not discuss them.
       client already deployed or installed (additive only, [api-conventions.md](api-conventions.md)).
 - [ ] Migration safe to run while the previous version is live (expand and contract), indexes for
       new queries, no unbounded queries.
+
+<!-- prometeo:end api,audit -->
 
 **The monorepo**
 
@@ -85,12 +92,26 @@ Then, for each app the change touches:
       `pnpm connector:check` passes.
 
 <!-- prometeo:end audit -->
+<!-- prometeo:begin site -->
+
+**The portfolio site**
+
+- [ ] Every text in both dictionaries, every published project in both languages with the same
+      file name ([site.md](site.md)).
+- [ ] No script, no inline style, nothing from another origin; motion in CSS only, and still under
+      `prefers-reduced-motion`.
+- [ ] Tailwind classes from `apps/site/src/styles/global.css` only; covers committed compressed.
+- [ ] `SAMPLE` stays `true` until the sample person and projects are gone.
+
+<!-- prometeo:end site -->
 
 **Maintainability**
 
 - [ ] Follows the conventions of the area and reads like the code around it; no duplication of an
       existing helper.
+      <!-- prometeo:begin api,audit -->
 - [ ] Errors handled through the standard paths ([error-handling.md](error-handling.md)).
+      <!-- prometeo:end api,audit -->
 - [ ] Names and comments explain why, not what.
 - [ ] Docs, `.env.example` files and ADRs updated when behavior or decisions changed; the manual
       and the step-by-step guide in both languages.

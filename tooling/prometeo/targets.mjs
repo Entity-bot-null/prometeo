@@ -19,6 +19,7 @@
  *   targets: TargetName[],
  *   all?: boolean,
  *   keep?: (kept: ReadonlySet<TargetName>) => boolean,
+ *   scripts?: string[],
  * }} Ownership
  */
 
@@ -107,6 +108,7 @@ export const OWNERSHIP = Object.freeze([
       'openapi/api.json',
       'deploy/vps',
       '.github/workflows/deploy.yml',
+      '.github/zap-rules.tsv',
       'observability/api-metrics.json',
       'observability/grafana/dashboards/api-*.json',
       'observability/prometheus/rules/api-*.yaml',
@@ -223,6 +225,65 @@ export const OWNERSHIP = Object.freeze([
     all: true,
     paths: ['scripts/api-twins.json', 'scripts/api-twins.test.mjs'],
   },
+  // The server side both APIs share, which a project without either (the
+  // portfolio site, published as static files) has no use for: the
+  // development services, the infrastructure, the observability stack, the
+  // database and contract tooling, the server's deployment, the scans of the
+  // running stacks (DAST), and the guides to all of it. Its root scripts go with it.
+  {
+    targets: ['api', 'audit'],
+    paths: [
+      'docker-compose.yml',
+      '.env.example',
+      'deploy/local',
+      'infra/terraform',
+      'observability',
+      'openapi',
+      'scripts/db.mjs',
+      'scripts/db.test.mjs',
+      'scripts/check-migrations.mjs',
+      'scripts/check-migrations.test.mjs',
+      'scripts/contract.mjs',
+      'scripts/contract.test.mjs',
+      'scripts/check-iac.mjs',
+      'scripts/iac-database.mjs',
+      'scripts/iac-database.test.mjs',
+      'scripts/check-observability.mjs',
+      'scripts/check-observability.test.mjs',
+      'scripts/deploy-vps.test.mjs',
+      'scripts/build-common-passwords.mjs',
+      '.github/workflows/dast.yml',
+      'docs/architecture.md',
+      'docs/api-conventions.md',
+      'docs/authorization.md',
+      'docs/database.md',
+      'docs/error-handling.md',
+      'docs/environment.md',
+      'docs/observability.md',
+      'docs/alerting.md',
+      'docs/incident-response.md',
+      'docs/disaster-recovery.md',
+      'docs/production-readiness.md',
+      'docs/load-testing.md',
+      'docs/deploy-vps.md',
+      'docs/security.md',
+      'docs/adr/0004-observability-and-optional-infrastructure.md',
+      'docs/adr/0009-postgresql-and-redis-on-the-server.md',
+    ],
+    scripts: [
+      'services:up',
+      'test:integration',
+      'contract',
+      'observability:check',
+      'iac:check',
+      'iac:database',
+      'db:up',
+      'db:down',
+      'db:migrate',
+      'db:deploy',
+      'db:seed',
+    ],
+  },
   // Server deployment shared by both APIs.
   { targets: ['api', 'audit'], paths: ['.github/workflows/deploy-server.yml'] },
   // Browser-suite helpers of the suites with accounts.
@@ -272,10 +333,16 @@ export const OWNERSHIP = Object.freeze([
   // product API's, and the mobile app's, recorded before the monorepo. The
   // repository's records stay in every project.
   {
-    targets: ['api'],
+    // Patterns both APIs follow (their twin code, scripts/api-twins.json).
+    targets: ['api', 'audit'],
     paths: [
       'docs/adr/0005-transactional-email-outbox.md',
       'docs/adr/0006-security-version-in-access-tokens.md',
+    ],
+  },
+  {
+    targets: ['api'],
+    paths: [
       'docs/adr/0007-mobile-sessions-with-refresh-tokens-in-the-body.md',
       'docs/adr/0012-account-deletion.md',
       'docs/adr/0014-one-api-for-browser-and-mobile-sessions.md',
@@ -413,6 +480,34 @@ export function isTargetName(name) {
 }
 
 /**
+ * The root scripts a target set drops: its dropped targets', those of the
+ * ownership entries it drops, and the template's own once any target goes.
+ * @param {ReadonlySet<TargetName>} kept
+ * @returns {string[]}
+ */
+export function droppedScripts(kept) {
+  /** @type {string[]} */
+  const scripts = [];
+  for (const name of TARGET_NAMES) if (!kept.has(name)) scripts.push(...TARGETS[name].scripts);
+  for (const entry of OWNERSHIP) {
+    if (entry.scripts !== undefined && isDroppedEntry(entry, kept)) scripts.push(...entry.scripts);
+  }
+  if (TARGET_NAMES.some((name) => !kept.has(name))) scripts.push(...TEMPLATE_ONLY.scripts);
+  return [...new Set(scripts)];
+}
+
+/**
+ * @param {Ownership} entry
+ * @param {ReadonlySet<TargetName>} kept
+ */
+function isDroppedEntry(entry, kept) {
+  const owned = entry.all
+    ? entry.targets.every((name) => kept.has(name))
+    : entry.targets.some((name) => kept.has(name));
+  return !owned || (entry.keep !== undefined && !entry.keep(kept));
+}
+
+/**
  * Every path owned by a target set's dropped part: the apps of the dropped
  * targets and the ownership entries none of the kept targets shares, or
  * whose `keep` refuses the set.
@@ -427,10 +522,7 @@ export function droppedPaths(kept) {
     for (const app of TARGETS[name].apps) paths.push(`apps/${app}`);
   }
   for (const entry of OWNERSHIP) {
-    const owned = entry.all
-      ? entry.targets.every((name) => kept.has(name))
-      : entry.targets.some((name) => kept.has(name));
-    if (!owned || (entry.keep !== undefined && !entry.keep(kept))) paths.push(...entry.paths);
+    if (isDroppedEntry(entry, kept)) paths.push(...entry.paths);
   }
   if (TARGET_NAMES.some((name) => !kept.has(name))) paths.push(...TEMPLATE_ONLY.paths);
   return paths;

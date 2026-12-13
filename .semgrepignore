@@ -15,9 +15,11 @@ apps/mobile/.maestro/results/
 android/
 ios/
 .env
+# prometeo:begin api,audit
 apps/*/src/prisma/generated/
 # Generated and committed: checked by the contract drift gates instead
 # (each API's drift spec, each client's typecheck).
 openapi/*.json
 apps/*/src/api/schema.d.ts
+# prometeo:end api,audit
 pnpm-lock.yaml

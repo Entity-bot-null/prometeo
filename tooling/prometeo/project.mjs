@@ -20,6 +20,7 @@ import { dirname, join, relative, sep } from 'node:path';
 import { hasMarkers, isMarkdown, scanMarkers, stripMarkers } from './markers.mjs';
 import {
   droppedPaths,
+  droppedScripts,
   isTargetName,
   JSON_EDITS,
   keptMarkers,
@@ -204,16 +205,23 @@ export function matchesWildcard(name, pattern) {
 
 /**
  * Whether a line mentions a token as a whole name: `apps/web` in
- * `apps/web/src`, not in `apps/web-image`.
+ * `apps/web/src`, not in `apps/web-image`. A token ending in `/` is a
+ * top-level folder named by its path: `observability/` in
+ * `observability/rules`, not in `src/observability/` (another folder) nor
+ * the word observability.
  * @param {string} line
  * @param {string} token
  */
 export function mentions(line, token) {
+  const folder = token.endsWith('/');
   let from = 0;
   for (;;) {
     const index = line.indexOf(token, from);
     if (index === -1) return false;
-    if (!/[\w-]/.test(line.charAt(index + token.length))) return true;
+    const whole = folder
+      ? !/[\w./-]/.test(line.charAt(index - 1))
+      : !/[\w-]/.test(line.charAt(index + token.length));
+    if (whole) return true;
     from = index + 1;
   }
 }
@@ -290,11 +298,8 @@ export function planInit(root, kept) {
     ).length;
     if (count > 0) markedFiles.push({ file, blocks: count });
   }
-  const scripts = readRootScripts(root).filter(
-    (script) =>
-      dropped.some((name) => TARGETS[name].scripts.includes(script)) ||
-      (dropped.length > 0 && TEMPLATE_ONLY.scripts.includes(script)),
-  );
+  const goes = new Set(droppedScripts(keptSet));
+  const scripts = readRootScripts(root).filter((script) => goes.has(script));
   return { kept: [...kept], dropped, paths, markedFiles, scripts };
 }
 
@@ -416,11 +421,23 @@ export function checkProject(root) {
   // alone, by its path (a wildcard names no one file): a reader would look for
   // what the project no longer has. Code that names one either breaks its own
   // gates (pnpm profiles:check) or asks hasApp() first.
-  const droppedFiles = droppedPaths(kept).filter(
-    (path) =>
-      !path.includes('*') &&
-      !references.some((token) => path === token || path.startsWith(`${token}/`)),
+  const keptApps = TARGET_NAMES.filter((name) => kept.has(name)).flatMap(
+    (name) => TARGETS[name].apps,
   );
+  const droppedFiles = droppedPaths(kept)
+    .filter(
+      (path) =>
+        !path.includes('*') &&
+        !references.some((token) => path === token || path.startsWith(`${token}/`)),
+    )
+    // A root file whose name a kept app's own file has too (.env.example):
+    // its bare name may mean either.
+    .filter(
+      (path) =>
+        path.includes('/') || !keptApps.some((app) => existsSync(join(root, 'apps', app, path))),
+    )
+    // A top-level folder with a one-word name, by its path only.
+    .map((path) => (/^[\w-]+$/.test(path) ? `${path}/` : path));
   // Docs that name files without sending the reader to this project's: the
   // guide to the registry (every target's files), the changelogs (what a
   // package once was), and Audit Hub's connection guide and design records

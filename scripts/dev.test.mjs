@@ -17,7 +17,7 @@ import {
   readMailStatus,
   resolvedExecPath,
 } from './dev.mjs';
-import { apps } from './lib/workspace.mjs';
+import { apps, hasApp } from './lib/workspace.mjs';
 
 /** pnpm's prefix of an app's output (apps/<name> dev:). */
 const API = 'api';
@@ -85,12 +85,16 @@ describe('DEV_SERVERS', () => {
     }
   });
 
-  test('every service the APIs need is one docker-compose.yml defines', () => {
-    const compose = readFileSync(new URL('../docker-compose.yml', import.meta.url), 'utf8');
-    for (const service of new Set(Object.values(API_SERVICES).flat())) {
-      assert.match(compose, new RegExp(`^  ${service}:$`, 'm'), service);
-    }
-  });
+  test(
+    'every service the APIs need is one docker-compose.yml defines',
+    { skip: !Object.keys(API_SERVICES).some((api) => hasApp(api)) && 'no API in this project' },
+    () => {
+      const compose = readFileSync(new URL('../docker-compose.yml', import.meta.url), 'utf8');
+      for (const service of new Set(Object.values(API_SERVICES).flat())) {
+        assert.match(compose, new RegExp(`^  ${service}:$`, 'm'), service);
+      }
+    },
+  );
 });
 
 describe('devPlan', () => {

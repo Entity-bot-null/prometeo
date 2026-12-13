@@ -39,6 +39,7 @@ See CONTRIBUTING.md#commits.
 - [ ] Tests cover the change: unit and component tests; integration for API behavior; end-to-end for
       critical journeys.
 - [ ] `pnpm verify` passes locally; CI is green.
+      <!-- prometeo:begin api,audit -->
 - [ ] An API's contract regenerated and committed (`pnpm contract`) if a controller or DTO changed,
       and the diff of `openapi/` reviewed.
 - [ ] Database changes ship as a committed migration; destructive changes follow the
@@ -46,10 +47,16 @@ See CONTRIBUTING.md#commits.
 - [ ] New environment variables are in the env schema, the `.env.example` and docs/environment.md.
 - [ ] Security reviewed: authorization on every new route (role and ownership), validated input, no
       tokens, passwords, secrets or personal data in logs, analytics, error reports or responses.
+      <!-- prometeo:end api,audit -->
+      <!-- prometeo:begin site -->
+- [ ] No tokens, passwords, secrets or personal data beyond what the site publishes on purpose.
+      <!-- prometeo:end site -->
 - [ ] New dependencies justified (maintained, allowed license, no unreviewed install script); no
       new `nosemgrep`/`eslint-disable` without its reason.
+      <!-- prometeo:begin api,audit -->
 - [ ] Operations: new hard dependencies in the readiness probe, optional ones degrade; logs, metrics
       and alerts can tell when it fails; runbooks updated (docs/incident-response.md).
+      <!-- prometeo:end api,audit -->
 
 <!-- prometeo:begin web,landing -->
 

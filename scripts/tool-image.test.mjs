@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { existsSync, readFileSync } from 'node:fs';
+import { hasApp } from './lib/workspace.mjs';
 import { buildContexts, ensureImage, pullableImage, toolImage } from './tool-image.mjs';
 
 /**
@@ -188,34 +189,39 @@ describe('pins kept in step across the repository', () => {
     }
   });
 
-  test('CI, development and the server run the same PostgreSQL, Redis and Mailpit', () => {
-    // docs/ci-cd.md#postgresql-and-redis: the tool images, docker-compose.yml
-    // and each server's compose.yaml (the product's, Audit Hub's), the same
-    // tag and digest in all.
-    const files = [
-      'scripts/tool-images/Dockerfile',
-      'docker-compose.yml',
-      'deploy/vps/compose.yaml',
-      'deploy/audit-vps/compose.yaml',
-    ].filter((file) => existsSync(new URL(`../${file}`, import.meta.url)));
-    for (const image of ['postgres', 'redis', 'axllent/mailpit']) {
-      const pattern = new RegExp(`(?:^|[\\s/])${image}:([^\\s@]+@sha256:[0-9a-f]{64})`, 'gm');
-      /** @type {Map<string, string[]>} */
-      const pins = new Map();
-      for (const file of files) {
-        for (const [, pin = ''] of read(file).matchAll(pattern)) {
-          pins.set(pin, [...(pins.get(pin) ?? []), file]);
+  test(
+    'CI, development and the server run the same PostgreSQL, Redis and Mailpit',
+    // Without an API nothing runs them: only the tool images pin them.
+    { skip: !hasApp('api') && !hasApp('audit-api') && 'no API in this project' },
+    () => {
+      // docs/ci-cd.md#postgresql-and-redis: the tool images, docker-compose.yml
+      // and each server's compose.yaml (the product's, Audit Hub's), the same
+      // tag and digest in all.
+      const files = [
+        'scripts/tool-images/Dockerfile',
+        'docker-compose.yml',
+        'deploy/vps/compose.yaml',
+        'deploy/audit-vps/compose.yaml',
+      ].filter((file) => existsSync(new URL(`../${file}`, import.meta.url)));
+      for (const image of ['postgres', 'redis', 'axllent/mailpit']) {
+        const pattern = new RegExp(`(?:^|[\\s/])${image}:([^\\s@]+@sha256:[0-9a-f]{64})`, 'gm');
+        /** @type {Map<string, string[]>} */
+        const pins = new Map();
+        for (const file of files) {
+          for (const [, pin = ''] of read(file).matchAll(pattern)) {
+            pins.set(pin, [...(pins.get(pin) ?? []), file]);
+          }
         }
+        const places = [...pins.values()].flat();
+        assert.ok(places.length >= 2, `${image}: pinned in ${places.join(', ') || 'no file'}`);
+        assert.equal(
+          pins.size,
+          1,
+          `${image}: ${[...pins].map(([pin, where]) => `${pin} in ${where.join(', ')}`).join('; ')}: move them together`,
+        );
       }
-      const places = [...pins.values()].flat();
-      assert.ok(places.length >= 2, `${image}: pinned in ${places.join(', ') || 'no file'}`);
-      assert.equal(
-        pins.size,
-        1,
-        `${image}: ${[...pins].map(([pin, where]) => `${pin} in ${where.join(', ')}`).join('; ')}: move them together`,
-      );
-    }
-  });
+    },
+  );
 
   test('every server image starts from the same Node.js and nginx builds', () => {
     // One base per runtime across the APIs, the public web image and the

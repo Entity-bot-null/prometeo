@@ -3,7 +3,9 @@
 - [Reporting a vulnerability](#reporting-a-vulnerability)
 - [Supported versions](#supported-versions)
 - [Threat model](#threat-model)
+  <!-- prometeo:begin api,audit -->
 - [The APIs](#the-apis)
+  <!-- prometeo:end api,audit -->
   <!-- prometeo:begin mobile -->
 - [OWASP MASVS](#owasp-masvs)
   <!-- prometeo:end mobile -->
@@ -104,10 +106,14 @@ Audit Hub keeps the evidence of what happened in other applications:
 
 <!-- prometeo:end audit -->
 
+<!-- prometeo:begin api,audit -->
+
 ## The APIs
 
 An API is where every authorization decision happens. The design, in detail, is in
 [docs/security.md](docs/security.md).
+
+<!-- prometeo:end api,audit -->
 
 <!-- prometeo:begin api -->
 
@@ -339,8 +345,11 @@ What its own database (`audit`) holds:
 Nothing that identifies a user or grants access leaves a process or a device in logs,
 breadcrumbs, error reports, performance traces or analytics:
 
+  <!-- prometeo:begin api,audit -->
+
 - The APIs' logger redacts values under sensitive keys and credentials in text; logs carry ids,
   never personal data ([docs/observability.md](docs/observability.md)).
+  <!-- prometeo:end api,audit -->
 - Error tracking is off until configured; users are identified by opaque id only.
 - `console.log` is not allowed in application code.
 

@@ -208,6 +208,7 @@ updates:
       - dependency-name: docker/library/ubuntu
         update-types: [version-update:semver-major, version-update:semver-minor]
 
+  # prometeo:begin api,audit
   # docker-compose.yml: the development services and the production-like
   # stacks' images; and the reference server deployments' pinned images:
   # Caddy, PostgreSQL and Redis (deploy/vps/compose.yaml for the product,
@@ -215,12 +216,14 @@ updates:
   - package-ecosystem: docker-compose
     directories:
       - /
+      # prometeo:end api,audit
       # prometeo:begin api
       - /deploy/vps
       # prometeo:end api
       # prometeo:begin audit
       - /deploy/audit-vps
       # prometeo:end audit
+      # prometeo:begin api,audit
     multi-ecosystem-group: images
     patterns: ['*']
     cooldown:
@@ -246,3 +249,4 @@ updates:
       default-days: 7
     commit-message:
       prefix: build
+  # prometeo:end api,audit

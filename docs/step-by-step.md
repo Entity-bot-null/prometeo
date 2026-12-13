@@ -9,8 +9,16 @@ do, the exact command, what you should see when it worked and what to do when it
 [manual](manual.md) explains how things work; this page tells you what to do next. It follows this
 project's profile (`pnpm prometeo status` prints it). At the end:
 
+  <!-- prometeo:begin api,audit -->
+
 - every change reaches production the same way: a pull request, CI, review, a release, staging,
   then production;
+  <!-- prometeo:end api,audit -->
+  <!-- prometeo:begin site -->
+- every change reaches the published site the same way: a pull request, CI, review, a release,
+  then a deployment someone starts;
+- the portfolio is published on GitHub Pages, or served by its own image on your server;
+  <!-- prometeo:end site -->
   <!-- prometeo:begin api -->
 - the product's API and public site run on their own server, one for staging and one for
   production;
@@ -45,16 +53,22 @@ How to use it:
 - [Your computer](#your-computer): every tool installed and checked. 30 min to 2 h.
 - [Create the project](#create-the-project): your repository, shaped to its profile, with your
   names. 20 min.
-- [Run it locally](#run-it-locally): every app running on your machine, signed in. 30–60 min.
+- [Run it locally](#run-it-locally): every app running on your machine. 30–60 min.
 - [Prove every gate passes](#prove-every-gate-passes): the same checks as CI, green locally.
   30–60 min.
 - [Put it on GitHub](#put-it-on-github): the repository protected, CI green on a pull request. 1 h.
 - [Make each app yours](#make-each-app-yours): your features, brand and texts. Days to weeks.
+  <!-- prometeo:begin api,audit -->
 - [The servers](#the-servers): staging and production servers ready. 2–3 h per server and
   environment.
 - [First deployment](#first-deployment): staging live, the first administrator, a rollback
   rehearsed. 1–2 h.
 - [First release](#first-release): a version tagged and running in production. 1 h.
+  <!-- prometeo:end api,audit -->
+  <!-- prometeo:begin site -->
+- [First release](#first-release): a version tagged. 15 min.
+- [Publish the site](#publish-the-site): the portfolio live at its address, watched. 30–60 min.
+  <!-- prometeo:end site -->
   <!-- prometeo:begin mobile -->
 - [The mobile app: EAS and services](#the-mobile-app-eas-and-services): the EAS project, its
   configuration and signing credentials. 1–2 h.
@@ -71,9 +85,11 @@ How to use it:
 - [Connect an application to Audit Hub](#connect-an-application-to-audit-hub): a project sending
   events, its heartbeat seen. 1–2 h.
   <!-- prometeo:end audit -->
+  <!-- prometeo:begin api,audit -->
 - [Monitoring and alerts](#monitoring-and-alerts): errors reported, uptime watched, someone gets
   the alerts. 1–2 h.
 - [Before real users](#before-real-users): the final checklist signed off. Half a day.
+  <!-- prometeo:end api,audit -->
 - [The daily loop](#the-daily-loop) and [the maintenance calendar](#the-maintenance-calendar):
   how every change reaches production, and what recurs.
 
@@ -92,7 +108,8 @@ needed: gather this first.
       product is `web`, `app` or `platform` (the web app, the mobile app or both, always with the
       API and the landing); `web-audit`, `app-audit` and `platform-audit` add its own Audit Hub,
       whose connectors audit the product's apps; `audit` is an Audit Hub alone, for applications
-      elsewhere.
+      elsewhere; `site` is a portfolio site alone, unrelated to both.
+      <!-- prometeo:begin api,audit -->
 - [ ] **Domains**, one per server and environment, with access to their DNS settings. This guide
       writes the examples of [The servers](#the-servers); use yours.
 - [ ] **Where it runs.** The ready-made target is one Linux server per environment with Docker,
@@ -100,10 +117,20 @@ needed: gather this first.
       ([deploy-vps.md](deploy-vps.md#1-what-you-need)). For a container platform the phases up to
       the servers are the same, and the servers are replaced by yours
       ([ci-cd.md](ci-cd.md#deployment)).
+      <!-- prometeo:end api,audit -->
+      <!-- prometeo:begin site -->
+- [ ] **Where the site is published**: GitHub Pages, ready-made, or a server of your own running
+      the site's image ([site.md](site.md#publish-it)); and its **address**, the one Pages gives the
+      repository or a domain of yours, with access to its DNS settings.
+- [ ] **What the site says**: the person or studio, the selected projects with their pictures,
+      the texts in English and Spanish, the contact address ([site.md](site.md#make-it-yours)).
+      <!-- prometeo:end site -->
 - [ ] **Who** approves production deployments (someone besides the author), who reviews code
       (CODEOWNERS), who receives security reports and alerts.
+      <!-- prometeo:begin api,audit -->
 - [ ] **An email provider** (SMTP), with SPF, DKIM and DMARC on the sending domain: invitations,
       password recovery and notices need it.
+      <!-- prometeo:end api,audit -->
       <!-- prometeo:begin api -->
 - [ ] **How people get an account** in the product: open sign-up (`SIGN_UP_ENABLED`) or only
       invitations by an administrator; the roles beyond `member` and `admin`; the language and
@@ -136,6 +163,7 @@ Start today: some take days.
 - **GitHub**, an organization rather than a personal account. A **private** repository needs
   **Team** (organization) or **Pro** (personal): environments with required reviewers, rulesets
   and branch protection depend on it.
+  <!-- prometeo:begin api,audit -->
 - **A cloud or VPS provider**: one server per API and environment (2 vCPU, 4 GB RAM, Ubuntu
   24.04, a public IPv4); a managed PostgreSQL (16 or newer, with automated backups and
   point-in-time recovery) if you chose one; storage for a copy of the backups away from the
@@ -143,6 +171,11 @@ Start today: some take days.
 - **The domain's DNS**: `A` records to the servers.
 - **An email provider** (Amazon SES, Postmark, Resend, Brevo…).
 - **Sentry** (optional, free tier to start): error reports.
+  <!-- prometeo:end api,audit -->
+  <!-- prometeo:begin site -->
+- **The domain's DNS** (optional): for a domain of your own, the records GitHub Pages documents,
+  or an `A` record to your server.
+  <!-- prometeo:end site -->
 - **An uptime monitor** (optional, recommended): an alert when a site is down.
 - **A password manager**: a shared vault for the secrets of this guide.
   <!-- prometeo:begin mobile -->
@@ -165,12 +198,20 @@ Start today: some take days.
 Copy it into your notes and fill it in as you go; secrets go only in the password manager.
 
 - GitHub `OWNER/REPO`, the profile, the people who approve and review.
+  <!-- prometeo:begin api,audit -->
 - Per server and environment: the domain, the server's IP, the database host if managed, the
   deploy SSH key (password manager).
 - The email provider's `MAIL_SMTP_URL` and `MAIL_FROM` (password manager).
 - Sentry DSNs, one per app (password manager for the auth tokens).
+  <!-- prometeo:end api,audit -->
 - `RELEASE_PLEASE_TOKEN` (optional, password manager) and its expiration date.
+  <!-- prometeo:begin api,audit -->
 - The first administrator's email.
+  <!-- prometeo:end api,audit -->
+  <!-- prometeo:begin site -->
+- The site's address (the one Pages gives the repository, or your domain) and, on a server of
+  your own, its `SITE_ORIGIN`; the contact address the site shows.
+  <!-- prometeo:end site -->
   <!-- prometeo:begin mobile -->
 - The app's name (store and home screen), identifier, URL scheme; the Expo account or
   organization; the Apple Team ID; the EAS project id; `EXPO_TOKEN` (password manager).
@@ -279,7 +320,7 @@ corepack enable        # Node.js 25 or later: npm install -g corepack first
 pnpm install
 ```
 
-**Check:** `ls apps` shows `api`, `audit-api`, `audit-panel`, `landing`, `mobile` and `web`;
+**Check:** `ls apps` shows `api`, `audit-api`, `audit-panel`, `landing`, `mobile`, `site` and `web`;
 `pnpm install` ends with `Done in …`.
 
 ### Shape it to its profile
@@ -326,6 +367,10 @@ Change what carries the template's name or a placeholder:
   <!-- prometeo:begin audit -->
 - Audit Hub keeps its own names (packages, titles, the version); only the contacts above change.
   <!-- prometeo:end audit -->
+  <!-- prometeo:begin site -->
+- The site's own name, texts and projects come later, in
+  [Your portfolio site](#your-portfolio-site).
+  <!-- prometeo:end site -->
   <!-- prometeo:begin mobile -->
 
 The app's identity, in the `APP` block of `apps/mobile/app.config.ts`:
@@ -350,6 +395,8 @@ shows your edits. Commit them.
 
 ## Run it locally <a id="phase-3-run-it-on-an-emulator"></a>
 
+<!-- prometeo:begin api,audit -->
+
 ### Local configuration
 
 ```
@@ -358,6 +405,13 @@ cp .env.example .env
 
 The root `.env` holds the ports Docker Compose publishes; the defaults are fine. Then each app's
 file.
+
+<!-- prometeo:end api,audit -->
+<!-- prometeo:begin site -->
+
+The portfolio site needs no configuration to run: no `.env`, no services.
+
+<!-- prometeo:end site -->
 <!-- prometeo:begin api -->
 
 The product API, with its signing secret:
@@ -390,8 +444,13 @@ cp apps/mobile/.env.example apps/mobile/.env
 
 **Check:** `grep EXPO_PUBLIC_API_URL apps/mobile/.env` prints `EXPO_PUBLIC_API_URL=http://localhost:3070`.
 <!-- prometeo:end mobile -->
+<!-- prometeo:begin api,audit -->
 
 **Check:** `git status` lists no `.env` file: they are ignored, never committed.
+
+<!-- prometeo:end api,audit -->
+
+<!-- prometeo:begin api,audit -->
 
 ### Start the services and create the databases
 
@@ -406,6 +465,8 @@ pnpm services:up              # PostgreSQL, Mailpit and Redis, as the APIs need 
 **If it fails:** `port is already allocated` (another project holds the port, or Windows reserved
 it): another port in the root `.env` (`DB_PORT=5471`, for example) and the same port in each API's
 `DATABASE_URL`.
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin api -->
 
 The product API's database:
@@ -496,10 +557,22 @@ The pages stay empty until an application sends events. To see them full, run `p
 in another terminal while `pnpm dev` runs: three demo applications, three weeks of their activity,
 and alerts within five minutes.
 <!-- prometeo:end audit -->
+<!-- prometeo:begin site -->
+
+**Check, the portfolio site:** `http://localhost:4371` opens the home page with the sample person
+and projects, and `http://localhost:4371/es/` the Spanish one.
+
+**If it fails:** the port is taken: stop what uses it. More in
+[troubleshooting.md](troubleshooting.md).
+
+<!-- prometeo:end site -->
+<!-- prometeo:begin api,audit -->
 
 **If it fails:** the API stops at boot naming a variable: set it in that API's `.env`
 ([environment.md](environment.md)); the box warns about a port that does not match the root `.env`:
 make them the same. More in [troubleshooting.md](troubleshooting.md).
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin mobile -->
 
 ### Build and run the mobile app
@@ -565,6 +638,8 @@ say `ok`.
 expo-doctor ends with `checks passed`.
 <!-- prometeo:end mobile -->
 
+<!-- prometeo:begin api,audit -->
+
 ### The integration suites
 
 With the services up:
@@ -575,6 +650,8 @@ pnpm test:integration
 
 **Check:** every file passes; each API runs on its test database (`<db>_test`), never your
 development data.
+
+<!-- prometeo:end api,audit -->
 
 ### The browser suites
 
@@ -598,18 +675,32 @@ The `app-links` suite builds the public web image the first time: a few minutes.
 ```
 pnpm sast
 pnpm lint:workflows
+```
+
+**Check:** Semgrep ends with `0 findings`; the workflow check prints `No findings to report`. The
+first runs pull their images.
+<!-- prometeo:begin api,audit -->
+
+The servers' configuration:
+
+```
 pnpm observability:check
 pnpm iac:check
 ```
 
-**Check:** Semgrep ends with `0 findings`; the workflow check prints `No findings to report`; the
-observability check prints a line starting with `ok`, then promtool's `SUCCESS` for each step; the
-infrastructure check ends without errors. The first runs pull their images.
+**Check:** the observability check prints a line starting with `ok`, then promtool's `SUCCESS` for
+each step; the infrastructure check ends without errors.
+
+<!-- prometeo:end api,audit -->
+
+<!-- prometeo:begin api,audit -->
 
 ### The production-like stacks
 
 The production images, built and run on your machine, with secrets of their own in the root
 `.env`.
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin api -->
 
 The product: paste a new `openssl rand -hex 32` after `JWT_ACCESS_SECRET=` in the root `.env`,
@@ -637,7 +728,11 @@ pnpm smoke --platform audit --url http://localhost:8091    # in a second termina
 `http://localhost:8091` shows the sign-in page; the development accounts sign in there too.
 <!-- prometeo:end audit -->
 
+<!-- prometeo:begin api,audit -->
+
 Stop with `Ctrl+C`, then `docker compose --profile <profile> down`.
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin mobile -->
 
 ### The end-to-end flows on an emulator
@@ -672,7 +767,11 @@ account deletion). `apps/mobile/android/` now holds the `e2e` variant: run `pnpm
 going back to `pnpm android`.
 <!-- prometeo:end mobile -->
 
+<!-- prometeo:begin api,audit -->
+
 ---
+
+<!-- prometeo:end api,audit -->
 
 ## Put it on GitHub <a id="phase-5-put-it-on-github"></a>
 
@@ -707,6 +806,9 @@ GitHub → **Settings**:
    <!-- prometeo:begin audit -->
    Audit Hub's server: `audit-staging` and `audit-production`.
    <!-- prometeo:end audit -->
+   <!-- prometeo:begin site -->
+   The site: `github-pages`, which GitHub creates in [Publish the site](#publish-the-site).
+   <!-- prometeo:end site -->
 1. **Code security**: Dependabot alerts and security updates, secret scanning with push
    protection (if your plan has it), private vulnerability reporting.
 1. **Rules → Rulesets** (a public repository or GitHub Team):
@@ -731,10 +833,16 @@ GitHub → **Settings**:
    `gh variable set ENABLE_CODEQL --body true` and
    `gh variable set ENABLE_DEPENDENCY_REVIEW --body true`. A private repository without Advanced
    Security leaves them unset; Semgrep runs in CI either way.
+   <!-- prometeo:begin api,audit -->
 1. **Images**: `gh variable set IMAGE_PREFIX --body ghcr.io/<owner>/<repo>` (lowercase).
 
 **Check:** Settings → Environments lists every environment above, limited to `main`; the rule for
 `main` exists; `gh variable list` shows `IMAGE_PREFIX`.
+<!-- prometeo:end api,audit -->
+<!-- prometeo:begin site -->
+
+**Check:** the rule for `main` exists.
+<!-- prometeo:end site -->
 
 ### The token for release pull requests
 
@@ -865,17 +973,47 @@ colors, the icon and the share picture ([manual.md](manual.md#the-landing),
 **Check:** the documents are with counsel; for each change of yours, `pnpm verify` passes and
 **CI passed** is green on its pull request.
 <!-- prometeo:end audit -->
+<!-- prometeo:begin site -->
+
+### Your portfolio site
+
+The sample person, Ada Ferrer, and her four projects are there so the design can be seen with real
+content. Replace all of it; every file to change has a `REQUIERE CONFIGURACIÓN` comment, and
+[site.md](site.md#make-it-yours) says what each one holds:
+
+- `apps/site/src/lib/site.ts`: the name, the email address, the profiles elsewhere.
+- `apps/site/src/i18n/en.ts` and `es.ts`: every text, both languages in the same change.
+- `apps/site/src/content/work/en/` and `es/`: one file per project, with the same name in both
+  languages; its cover in `apps/site/src/assets/work/`, already compressed (WebP or AVIF, about
+  2000 px wide).
+- `apps/site/public/og.png` and `favicon.svg`: the share picture and the tab icon.
+- The look: the tokens at the top of `apps/site/src/styles/global.css`.
+
+Then set `SAMPLE` to `false` in `apps/site/src/lib/site.ts`: while it is `true`, search engines are
+asked to leave the site out.
+
+**Check:** `pnpm --filter site dev` shows your name and your projects in both languages;
+`git grep -n "REQUIERE CONFIGURACIÓN" apps/site/src` lists nothing; `pnpm verify` passes.
+
+<!-- prometeo:end site -->
+<!-- prometeo:begin api,audit -->
 
 Do the servers and the first deployment early: every merged change can then be tried on a real
 server.
 
+<!-- prometeo:end api,audit -->
+
 ---
+
+<!-- prometeo:begin api,audit -->
 
 ## The servers <a id="phase-7-the-server-the-api-and-the-public-site"></a>
 
 Each API of the project runs with its images on a Linux server of its own per environment,
 deployed by its own workflow ([deploy-vps.md](deploy-vps.md) explains every piece). Do this phase once per server and
 environment: staging first, then production. The values that differ between servers:
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin api -->
 
 **The product's server**: the domain `app.acme.com` (production) or `staging.acme.com`; the files
@@ -888,6 +1026,8 @@ and `production`; the workflow `deploy.yml`.
 files in `deploy/audit-vps`, on the server in `/srv/audit-hub`; the database `audit`; the GitHub
 environments `audit-staging` and `audit-production`; the workflow `deploy-audit.yml`.
 <!-- prometeo:end audit -->
+
+<!-- prometeo:begin api,audit -->
 
 Below, `<domain>`, `<folder>` and `<database>` are those of the server and environment you are
 setting up, and `<env>` is `staging` or `production`. Steps from
@@ -913,10 +1053,14 @@ Edit `<env>.tfvars`: `project_name`, `environment`, `domain`, your SSH public ke
 DigitalOcean team). Keep `admin_cidrs = ["0.0.0.0/0"]`: GitHub's runners connect over SSH from
 addresses that change. One Terraform state per server: a project with two servers keeps them
 apart ([deploy-vps.md](deploy-vps.md#state)).
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin audit -->
 
 For Audit Hub's server also `deploy_path = "/srv/audit-hub"` and `database_name = "audit"`.
 <!-- prometeo:end audit -->
+
+<!-- prometeo:begin api,audit -->
 
 Then create it (paste the token when `read` waits, then Enter):
 
@@ -1070,6 +1214,8 @@ From the project folder on your computer, then on the server as `deploy`
 (`ssh -i deploy_<env> deploy@<domain>`), each file from its example. With a managed database, skip
 `db.env` and `backup.env` and their lines below. The secrets are generated on the server and
 written into every file that needs them; they never show on the screen.
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin api -->
 
 **The product's server:**
@@ -1164,6 +1310,8 @@ stores, the second signs the audit log's seals. Then edit each file (`nano <file
 the files and the `GEOIP_*` variables of [audit/operations.md](audit/operations.md#ip-geolocation).
 <!-- prometeo:end audit -->
 
+<!-- prometeo:begin api,audit -->
+
 With Terraform, the two `DATABASE_URL` values are complete already: in
 `infra/terraform/digitalocean`, `terraform output -raw database_runtime_url` (`api.env`) and
 `terraform output -raw database_migrator_url` (`migrate.env`). With a managed database on
@@ -1185,6 +1333,8 @@ domain or empty value left).
 
 For the environment you are setting up. Save `deploy_<env>` in the password manager, then delete it
 and `known_hosts_<env>` from your computer.
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin api -->
 
 **The product's server** (`<env>` is `staging` or `production`):
@@ -1216,6 +1366,8 @@ gh secret set DEPLOY_KNOWN_HOSTS --env audit-<env> < known_hosts_<env>
 variables list `AUDIT_DEPLOY_TARGET`.
 <!-- prometeo:end audit -->
 
+<!-- prometeo:begin api,audit -->
+
 Now repeat the phase for the other environment, and for the other server if the project has one.
 
 ---
@@ -1235,6 +1387,8 @@ image → Release to the environment (server).
 **Check:** the run ends green; its summary lists the three image digests; the last step prints
 `Smoke test passed (public URL only).`; `https://<domain>` opens with a valid certificate (the
 padlock).
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin api -->
 
 On the product's server, `https://staging.acme.com/release.json` names the commit deployed.
@@ -1243,6 +1397,8 @@ On the product's server, `https://staging.acme.com/release.json` names the commi
 
 On Audit Hub's, `https://audit-staging.acme.com/app-config.json` shows it as `release`.
 <!-- prometeo:end audit -->
+
+<!-- prometeo:begin api,audit -->
 
 **If it fails**, by the failing step:
 
@@ -1265,11 +1421,27 @@ On Audit Hub's, `https://audit-staging.acme.com/app-config.json` shows it as `re
 - **Smoke test**, certificate errors: DNS does not point at the server yet, or ports 80 and 443
   are closed.
 
+<!-- prometeo:end api,audit -->
+
+<!-- prometeo:begin api -->
+
 The runbook of a failed deployment: [incident-response.md](incident-response.md#9-failed-deployment).
+
+<!-- prometeo:end api -->
+<!-- prometeo:begin audit -->
+
+Audit Hub's runbook of a failed deployment:
+[audit/incident-response.md](audit/incident-response.md#9-failed-deployment).
+
+<!-- prometeo:end audit -->
+
+<!-- prometeo:begin api,audit -->
 
 ### Look at it
 
 Open what staging serves. Nobody can sign in yet: a server's database has no accounts.
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin landing -->
 
 `https://staging.acme.com` opens the landing, and `/es/` the Spanish one.
@@ -1288,6 +1460,8 @@ the web image forwards `/api` to the API), then `pnpm start`.
 
 `https://audit-staging.acme.com` opens Audit Hub's sign-in page.
 <!-- prometeo:end audit -->
+
+<!-- prometeo:begin api,audit -->
 
 ### Create the first administrator
 
@@ -1308,6 +1482,8 @@ unset PASSWORD
 ```
 
 **Check:** it prints `Created the admin account <email> (<id>).`
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin web -->
 
 On the product, sign in to the web app with that email and password: **Users** and
@@ -1331,6 +1507,8 @@ then their role and applications under **Users**), and a second administrator. W
 each account is created with the same command (`--role admin`, `auditor`, `viewer` or `member`)
 ([audit/operations.md](audit/operations.md#create-the-first-administrator)).
 <!-- prometeo:end audit -->
+
+<!-- prometeo:begin api,audit -->
 
 ### Rehearse a rollback (staging)
 
@@ -1356,6 +1534,8 @@ now something you have done, not something you read about.
 
 ---
 
+<!-- prometeo:end api,audit -->
+
 ## First release
 
 ### Cut the version
@@ -1368,6 +1548,50 @@ dialog. If the release pull request offers **Update branch**, press it first. Th
 workflow tags `v<version>` and publishes the GitHub release with the SBOM.
 
 **Check:** `git fetch --tags && git tag` lists `v<version>`; the release page has the SBOM.
+
+<!-- prometeo:begin site -->
+
+---
+
+## Publish the site
+
+### On GitHub Pages
+
+1. GitHub → **Settings → Pages → Build and deployment**: **Source** set to **GitHub Actions**. It
+   creates the `github-pages` environment: under **Settings → Environments** give it **Required
+   reviewers** if someone besides the author approves what goes live.
+1. A domain of your own (optional): **Custom domain** on the same page, with the DNS records GitHub
+   gives, then **Enforce HTTPS**.
+1. Publish the release:
+
+   ```
+   gh workflow run deploy-site.yml --ref main -f ref=v<version>
+   gh run watch
+   ```
+
+**Check:** the run ends green, and the address of its **Publish** job opens your home page; its
+`/es/` the Spanish one; an unknown address the not-found page. A project site lives in a folder of
+its host (`https://<owner>.github.io/<repository>/`), and every link stays inside it.
+
+### On a server of your own
+
+Instead of Pages, the site's image (`apps/site/Dockerfile`, nginx) behind your TLS proxy, with
+`SITE_ORIGIN` set to its address ([site.md](site.md#the-image)). After each deployment:
+
+```
+pnpm smoke --url <address> --platform site --release <commit SHA>
+```
+
+**Check:** every line of the smoke test says `ok`.
+
+### Watch it
+
+An uptime monitor on the home page, every 5 minutes, alerting someone who will act.
+
+**Check:** pause the site (or point the monitor at a wrong address) and the alert arrives.
+
+<!-- prometeo:end site -->
+<!-- prometeo:begin api,audit -->
 
 ### Deploy the release to production
 
@@ -1386,6 +1610,8 @@ administrator on production too ([Create the first administrator](#create-the-fi
 **Check:** both runs end green; production builds nothing (its summary lists the digests of the
 staging run, "built and scanned by run <its id>"); the production release file names the tag's
 commit. From now on, every release is deployed this way, staging first.
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin mobile -->
 
 ---
@@ -1706,6 +1932,8 @@ refused. Check that every variable is set, with nothing cut off; with the projec
 
 ---
 
+<!-- prometeo:begin api,audit -->
+
 ## Monitoring and alerts
 
 ### Error reports (Sentry)
@@ -1713,6 +1941,8 @@ refused. Check that every variable is set, with nothing cut off; with the projec
 One Sentry project per app; each DSN goes where its app reads it. After changing a server's
 `.env` files, recreate its containers there:
 `docker compose --env-file server.env --env-file release.env up -d --wait`.
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin api -->
 
 **The product API:** a **Node.js** project; `SENTRY_DSN=<DSN>` in `api.env` of each product
@@ -1738,12 +1968,16 @@ JavaScript** one for its panel (`WEB_SENTRY_DSN` in `panel.env`). **Check:**
 `error tracking on`.
 <!-- prometeo:end audit -->
 
+<!-- prometeo:begin api,audit -->
+
 In Sentry, alert rules for new issues and for a spike in errors ([alerting.md](alerting.md)).
 
 ### Uptime
 
 In your uptime monitor, checks every minute from several regions, alerts to the people who watch
 (email and a phone notification):
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin api -->
 
 **The product:** `https://app.acme.com/healthz` (the web server) and
@@ -1760,6 +1994,8 @@ is set.
 **Audit Hub:** `https://audit.acme.com/healthz` and `https://audit.acme.com/app-config.json`.
 <!-- prometeo:end audit -->
 
+<!-- prometeo:begin api,audit -->
+
 **Check:** every check shows "up"; the monitor's test notification reaches everyone on the list.
 Stop a staging API for a few minutes: the check fires.
 
@@ -1771,12 +2007,16 @@ severity ([alerting.md](alerting.md)), and the contacts table of
 [incident-response.md](incident-response.md#roles-and-contacts) filled in. The containers' logs
 stay on each server (`docker compose … logs`), rotated: five files of 10 MB per container; for
 more than one server, or to search them, a log service ([observability.md](observability.md)).
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin mobile -->
 
 **The mobile app:** Play Console → Android vitals and App Store Connect → TestFlight / Xcode
 Organizer (crashes, ANRs, hangs per version); after each update, `eas update:insights`; who answers
 store reviews.
 <!-- prometeo:end mobile -->
+
+<!-- prometeo:begin api,audit -->
 
 **Check:** someone on the team receives Sentry's alerts and the servers'.
 
@@ -1797,7 +2037,11 @@ its evidence. The ones this guide has not covered yet:
       [incident-response.md](incident-response.md) filled in.
 - [ ] **Legal**: privacy policy, terms, cookie notice, as your market requires.
 - [ ] **The production approval** in GitHub has at least one reviewer who is not the author.
+
+<!-- prometeo:end api,audit -->
+
       <!-- prometeo:begin api -->
+
 - [ ] `pnpm smoke --url https://app.acme.com` passes against production.
       <!-- prometeo:end api -->
       <!-- prometeo:begin mobile -->
@@ -1825,13 +2069,19 @@ its evidence. The ones this guide has not covered yet:
       which prints `Checkpoint <id>: <digest>`.
       <!-- prometeo:end audit -->
 
+<!-- prometeo:begin api,audit -->
+
 **Check:** the sign-off block at the end of production-readiness.md is filled in.
 
 ---
 
+<!-- prometeo:end api,audit -->
+
 ## The daily loop
 
 Every change, the same way:
+
+<!-- prometeo:begin api,audit -->
 
 | Step                     | Do                                                                                                                                             | Check                            |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
@@ -1849,6 +2099,27 @@ Every change, the same way:
 
 If production misbehaves after a deployment: `./rollback.sh` on the server, then fix forward with a
 new pull request ([deploy-vps.md](deploy-vps.md#roll-back)).
+
+<!-- prometeo:end api,audit -->
+<!-- prometeo:begin site -->
+
+| Step                     | Do                                                                                            | Check                            |
+| ------------------------ | --------------------------------------------------------------------------------------------- | -------------------------------- |
+| 1. Start                 | `git switch main && git pull && pnpm install`, `pnpm dev`                                     | the site runs locally            |
+| 2. Branch                | `git switch -c feat/<short-description>` (or `fix/…`, `chore/…`)                              | `git branch` shows it            |
+| 3. Change                | texts in both languages, projects in both languages, code with its tests ([site.md](site.md)) | it does what the issue asks      |
+| 4. Verify                | `pnpm verify`; `E2E_SUITES=site pnpm test:e2e` for the pages                                  | all green                        |
+| 5. Commit                | `git add -A && git commit -m "feat(site): <what>"`                                            | the hooks pass                   |
+| 6. Push and pull request | `git push -u origin HEAD && gh pr create --fill`; the release impact in the template          | **CI passed** green              |
+| 7. Review                | a teammate reviews; answer every comment                                                      | approved                         |
+| 8. Merge                 | **Squash and merge**                                                                          | the release pull request updates |
+| 9. Release               | merge the release pull request when you want a version                                        | a tag `vX.Y.Z`                   |
+| 10. Publish              | **Deploy the site** with the tag, or the image of the tag on your server                      | the new pages at the address     |
+
+If the published site misbehaves: publish the previous tag again, then fix forward with a new pull
+request.
+
+<!-- prometeo:end site -->
 <!-- prometeo:begin mobile -->
 
 The mobile app ships after step 9 in one of two ways: a JavaScript-only change as an EAS update to
@@ -1860,6 +2131,8 @@ an EAS build of `preview`, tested, then `production` with submission, promoted i
 
 ## The maintenance calendar
 
+<!-- prometeo:begin api,audit -->
+
 | When                          | Do                                                                                                                                                                                                                                        |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Every week                    | Approve Dependabot's pull requests (patch and minor ones merge themselves once CI is green; majors and workflow updates by hand); read the DAST results (Mondays); with the database on a server, the backups healthy and copied off it   |
@@ -1869,6 +2142,17 @@ an EAS build of `preview`, tested, then `production` with submission, promoted i
 | After every incident          | A short postmortem; update the runbook and the alerts                                                                                                                                                                                     |
 
 These hold for every server of the project.
+
+<!-- prometeo:end api,audit -->
+<!-- prometeo:begin site -->
+
+| When                          | Do                                                                                                                                                                                                             |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every week                    | Approve Dependabot's pull requests (patch and minor ones merge themselves once CI is green; majors and workflow updates by hand)                                                                               |
+| Every quarter                 | `RELEASE_PLEASE_TOKEN`'s expiration, if set; what Dependabot never proposes: Node.js LTS majors (each October) and pnpm ([ci-cd.md](ci-cd.md#keeping-the-stack-current)); the projects and texts still current |
+| When a secret may have leaked | Rotate it at once ([SECURITY.md](../SECURITY.md))                                                                                                                                                              |
+
+<!-- prometeo:end site -->
 <!-- prometeo:begin mobile -->
 
 The mobile app adds: every release, a preview build tested on devices before production; every Expo
@@ -1890,10 +2174,16 @@ checkpoint digest copied to its place outside Audit Hub.
 - An error message: [troubleshooting.md](troubleshooting.md) (search a few words of it).
 - How something works, every command: [manual.md](manual.md).
 - A change you make often (a table, an endpoint, a page, a screen, a variable): [how-to.md](how-to.md).
+  <!-- prometeo:begin api,audit -->
 - The servers, their backups, an incident: [deploy-vps.md](deploy-vps.md),
   [disaster-recovery.md](disaster-recovery.md), [incident-response.md](incident-response.md).
 - Workflows and GitHub settings: [ci-cd.md](ci-cd.md). Security: [SECURITY.md](../SECURITY.md),
   [security.md](security.md).
+  <!-- prometeo:end api,audit -->
+  <!-- prometeo:begin site -->
+- The portfolio site, its pages, its publication: [site.md](site.md).
+- Workflows and GitHub settings: [ci-cd.md](ci-cd.md). Security: [SECURITY.md](../SECURITY.md).
+  <!-- prometeo:end site -->
   <!-- prometeo:begin api -->
 - The product API: [architecture.md](architecture.md), [api-conventions.md](api-conventions.md),
   [database.md](database.md), [error-handling.md](error-handling.md).

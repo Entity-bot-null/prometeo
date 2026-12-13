@@ -7,7 +7,9 @@ that hold coverage, bundle sizes and deployments in place.
 - [Commands](#commands)
 - [Writing tests](#writing-tests)
 - [Each app's tests](#each-apps-tests)
+  <!-- prometeo:begin api,audit -->
 - [Integration tests](#integration-tests)
+  <!-- prometeo:end api,audit -->
 - [Coverage](#coverage)
 - [Performance budget](#performance-budget)
 - [End-to-end](#end-to-end)
@@ -85,17 +87,36 @@ Audit Hub (`apps/audit-api`, `apps/audit-panel`, `packages/audit-*`):
 | Connector check | `pnpm connector:check`           | the connectors, installed in this repository's product apps, pass those apps' gates                                                                                 | `scripts/connector-check.mjs` ([below](#the-repositorys-own-checks))                           |
 
 <!-- prometeo:end audit -->
+<!-- prometeo:begin site -->
+
+The portfolio site (`apps/site`):
+
+| Level   | Tool                           | What it proves                                                                                                                                       | Where                                      |
+| ------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Pages   | Vitest + Astro's container API | every page in both languages: its texts, its links for search engines, its accessibility basics; the dictionaries, the project rules and the helpers | `apps/site/src/**/*.spec.ts`               |
+| Browser | Playwright (Chromium)          | the built site as visitors and search engines see it, with no script and nothing from another origin                                                 | `e2e/site/` ([below](#browser-end-to-end)) |
+
+<!-- prometeo:end site -->
 
 Across the repository:
 
+| Level   | Tool                            | What it proves                                                       | Where                                                                                  |
+| ------- | ------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Scripts | node:test (`pnpm test:scripts`) | the repository's tooling, hooks and image scripts, on the real files | `scripts/`, `tooling/` and the apps' `scripts/` ([below](#the-repositorys-own-checks)) |
+| Smoke   | `pnpm smoke` (read-only)        | a deployment, or a local stack, answers as it should                 | `scripts/smoke-test.mjs` ([below](#smoke-test))                                        |
+
+<!-- prometeo:begin api,audit -->
+
+And the servers':
+
 | Level          | Tool                                  | What it proves                                                                                                   | Where                                                                                                        |
 | -------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Scripts        | node:test (`pnpm test:scripts`)       | the repository's tooling, hooks and image scripts, on the real files                                             | `scripts/`, `tooling/` and the apps' `scripts/` ([below](#the-repositorys-own-checks))                       |
-| Smoke          | `pnpm smoke` (read-only)              | a deployment, or a local stack, answers as it should                                                             | `scripts/smoke-test.mjs` ([below](#smoke-test))                                                              |
 | Deployment     | node:test, the real shell scripts     | `deploy.sh` and `rollback.sh` against a stand-in for Docker; the server's files against the apps they configure  | `scripts/deploy-vps.test.mjs` ([deploy-vps.md](deploy-vps.md#how-it-works))                                  |
 | Infrastructure | `pnpm iac:check` (Docker)             | Terraform's own tests (provider mocked), TFLint, Trivy, cloud-init, the database roles on a real PostgreSQL      | `infra/terraform/digitalocean/tests/`, `scripts/check-iac.mjs` ([ci-cd.md](ci-cd.md#infrastructure-as-code)) |
 | Alert rules    | promtool (`pnpm observability:check`) | every alert fires on the series it is for, and not on the ones it must ignore; dashboards read only real metrics | `observability/prometheus/tests/` ([observability.md](observability.md#dashboards-and-alerts-as-code))       |
 | DAST           | OWASP ZAP (advisory, weekly)          | the production images, started on the runner, answer no attack the rules fail on                                 | `.github/workflows/dast.yml` ([security.md](security.md#dynamic-analysis))                                   |
+
+<!-- prometeo:end api,audit -->
 
 The bulk is unit and integration tests: fast, deterministic, and run in CI on every pull request
 (the unit suites also before every push, by the `pre-push` hook). End-to-end tests cover the
@@ -108,14 +129,23 @@ From the repository root:
 ```sh
 pnpm test                    # every unit and component suite, once (no services)
 pnpm test:coverage           # the same, with each app's coverage thresholds (CI, pnpm verify)
-pnpm test:integration        # each API on PostgreSQL, Redis and Mailpit (pnpm services:up first)
 pnpm test:e2e                # the browser suites, against the built apps (built first; see Browser end-to-end)
 pnpm perf:check              # the bundle budgets, after pnpm build (see Performance budget)
 pnpm test:scripts            # the repository scripts' own tests (node --test)
 pnpm smoke --url <url>       # the smoke test of a deployment or a local stack (see Smoke test)
+```
+
+<!-- prometeo:begin api,audit -->
+
+With an API:
+
+```sh
+pnpm test:integration        # each API on PostgreSQL, Redis and Mailpit (pnpm services:up first)
 pnpm iac:check               # Terraform, TFLint, Trivy, cloud-init, the database roles (Docker)
 pnpm observability:check     # the dashboards and alert rules, and the rules' unit tests (Docker)
 ```
+
+<!-- prometeo:end api,audit -->
 
 `pnpm --filter <package> <script>` runs one package's script; per app:
 <!-- prometeo:begin api -->
@@ -168,9 +198,20 @@ pnpm connector:check                             # the connectors in the product
 ```
 
 <!-- prometeo:end audit -->
+<!-- prometeo:begin site -->
 
-`pnpm test` runs every package's `test` script through Turborepo; `pnpm test:integration` runs
-one API after the other (`--concurrency=1`).
+```sh
+pnpm --filter site test:watch                    # the site's tests, again on every change
+E2E_SUITES=site pnpm test:e2e                    # its browser suite alone
+```
+
+<!-- prometeo:end site -->
+
+`pnpm test` runs every package's `test` script through Turborepo.
+<!-- prometeo:begin api,audit -->
+
+`pnpm test:integration` runs one API after the other (`--concurrency=1`).
+<!-- prometeo:end api,audit -->
 
 ## Writing tests
 
@@ -197,8 +238,7 @@ Test behavior the user or the caller can observe, never implementation details:
 ## Each app's tests
 
 Unit and component tests live next to the code they test, as `<name>.spec.ts` or
-`<name>.spec.tsx`; the APIs' integration tests are `<name>.int.spec.ts`
-([below](#integration-tests)). No app's runner collects `*.test.*` files, so one named that way
+`<name>.spec.tsx`; the APIs' integration tests are `<name>.int.spec.ts`. No app's runner collects `*.test.*` files, so one named that way
 never runs; the repository's own scripts are the exception, `*.test.mjs` run by `node --test`
 ([below](#the-repositorys-own-checks)).
 <!-- prometeo:begin api -->
@@ -287,6 +327,18 @@ English and Spanish and that the Spanish one is not the English one copied. Spec
 `apps/landing/src/pages/`, where every file becomes a page.
 
 <!-- prometeo:end landing -->
+<!-- prometeo:begin site -->
+
+### The portfolio site
+
+The page specs (`apps/site/src/components/pages.spec.ts`) render each page with Astro's container
+API, in both languages, and read the HTML the build would write: its texts, its links for search
+engines, its accessibility basics. The other specs cover the dictionaries (every text in both
+languages, every list the same length), the project rules (a project in every language, a cover
+that fits) and the helpers (addresses under the site's folder, `robots.txt`). Specs never go under
+`apps/site/src/pages/`, where every file becomes a page.
+
+<!-- prometeo:end site -->
 <!-- prometeo:begin audit -->
 
 ### Audit Hub
@@ -299,6 +351,8 @@ path, which throws `Unexpected request <key>` on any other request), the API's e
 connectors again inside the product's apps ([below](#the-repositorys-own-checks)).
 
 <!-- prometeo:end audit -->
+
+<!-- prometeo:begin api,audit -->
 
 ## Integration tests
 
@@ -325,6 +379,8 @@ migrates it. Never point them at a database you care about.
 Rules on top of [Writing tests](#writing-tests): test through HTTP, never the private details;
 for every protected route, the allowed role, a forbidden role, anonymous and another user's
 record; every race the code claims to handle has a test that runs it for real.
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin api -->
 
 **The product API** (`apps/api`): `app_test` with the example's `DATABASE_URL`. Before the
@@ -415,6 +471,13 @@ The public site (`apps/landing/vitest.config.ts`): 100 % of every kind. Its Type
 by the page specs.
 
 <!-- prometeo:end landing -->
+<!-- prometeo:begin site -->
+
+The portfolio site (`apps/site/vitest.config.ts`): 100 % of every kind. Its TypeScript is small
+(the dictionaries, the language and address helpers, the project rules, `robots.txt`), and its
+pages are rendered by the page specs.
+
+<!-- prometeo:end site -->
 <!-- prometeo:begin audit -->
 
 Audit Hub (V8, each package's `vitest.config.ts` or `vite.config.ts`):
@@ -446,8 +509,11 @@ URL that is not an image. The preview servers send no CSP: only this check sees 
 production.
 
 A budget is raised in a reviewed pull request that says why, never to make a build pass. Each
-project sets its own from its targets (device class, network, Core Web Vitals goals). Load
-testing of an API is optional and project-specific: [load-testing.md](load-testing.md).
+project sets its own from its targets (device class, network, Core Web Vitals goals).
+<!-- prometeo:begin api,audit -->
+
+Load testing of an API is optional and project-specific: [load-testing.md](load-testing.md).
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin web -->
 
 The web app (`apps/web/performance-budget.json`), its measured build rounded up: the initial
@@ -471,6 +537,14 @@ object or an embed, a base or a form pointing elsewhere, a file from another ori
 these in an iframe's `srcdoc`.
 
 <!-- prometeo:end landing -->
+<!-- prometeo:begin site -->
+
+The portfolio site (`apps/site/performance-budget.json`): 0 kB of JavaScript (no page runs a
+script, and its Content-Security-Policy says `script-src 'none'`), 8 kB of CSS and 240 kB of fonts
+(its two variable typefaces, served by the site itself). The same check reads every built page for
+what that policy refuses: anything inline, anything from another origin.
+
+<!-- prometeo:end site -->
 <!-- prometeo:begin mobile -->
 
 The mobile app (`apps/mobile/bundle-budget.json`, checked by
@@ -489,7 +563,8 @@ admin pages of Audit Hub 66 kB, their charts 2 kB, all JavaScript 230 kB, CSS 5 
 
 ## End-to-end
 
-End-to-end tests run what ships, built, against a real API and its database: the browser suites
+End-to-end tests run what ships, built, against a real API and its database where the app has
+one: the browser suites
 with Playwright ([below](#browser-end-to-end)).
 <!-- prometeo:begin mobile -->
 
@@ -511,6 +586,14 @@ its apps. The suites:
   not-found page, `robots.txt` and the sitemap.
 
 <!-- prometeo:end landing -->
+<!-- prometeo:begin site -->
+
+- **`site`** (`e2e/site/site.e2e.ts`): the built portfolio site on its preview server,
+  `http://localhost:4371`: the home page and its way into the work, a project and the next one,
+  the work index, both languages, the email link, the skip link, the sample site kept out of search
+  results, and every page running no script and loading nothing from another origin.
+
+<!-- prometeo:end site -->
 <!-- prometeo:begin mobile -->
 
 - **`app-links`** (`e2e/landing/app-links.e2e.ts`): the public web image a project without a web
@@ -544,10 +627,14 @@ its apps. The suites:
 
 ```sh
 pnpm exec playwright install chromium   # once: the browser
-pnpm services:up                        # PostgreSQL and Mailpit, for the suites with an API
 pnpm test:e2e                           # every suite of this project, its apps built first
 E2E_SUITES=<suite>,<suite> pnpm test:e2e
 ```
+
+<!-- prometeo:begin api,audit -->
+
+The suites with an API need PostgreSQL and Mailpit first: `pnpm services:up`.
+<!-- prometeo:end api,audit -->
 
 The suites serve each app's build (its `dist/`): `pnpm test:e2e` (`scripts/e2e.mjs`) first builds,
 with Turborepo, the apps the selected suites serve and what they import, and replays the cache when
@@ -593,6 +680,11 @@ In CI, each suite runs in a job of its own, which uploads the report and the tra
   services, after building Audit Hub's API and panel.
 
 <!-- prometeo:end audit -->
+<!-- prometeo:begin site -->
+
+- "End-to-end tests (portfolio site)": the `site` suite.
+
+<!-- prometeo:end site -->
 <!-- prometeo:begin mobile -->
 
 ### Mobile end-to-end
@@ -794,7 +886,7 @@ and writes nothing, so it is safe against production. Every check prints `ok` or
 reason, and any failure exits 1.
 
 ```sh
-pnpm smoke --url <public URL> --api <API URL> [--release <commit SHA>] [--require-app-links] [--platform product|audit]
+pnpm smoke --url <public URL> --api <API URL> [--release <commit SHA>] [--require-app-links] [--platform product|audit|site]
 ```
 
 Either URL may be left out to check one side only. `--release` makes another release a failure, as
@@ -802,6 +894,15 @@ the deploy workflows run it after a rollout. What the public URL serves depends 
 checkout: run it from the commit that was deployed. `--api` checks the API's own probes,
 `/api/health/live` and `/api/health/ready` (a `degraded` readiness, an optional dependency down,
 passes), from inside the server's network: the probes are not public.
+<!-- prometeo:begin site -->
+
+**`--platform site`**: the portfolio site's image, with no API (leave `--api` out). The web
+server's health (`/healthz`), the release it serves (`/release.json`), the home page and the
+Spanish one (`/es/`), and an unknown address answered 404 with the site's not-found page. After a
+deployment of the image: `pnpm smoke --url <address> --platform site --release <commit SHA>`.
+GitHub Pages serves no `/healthz`: check a site published there by opening it.
+
+<!-- prometeo:end site -->
 <!-- prometeo:begin api -->
 
 **`--platform product`**, the default: the public web image and the product API. Through the public
@@ -849,8 +950,13 @@ and the probes kept private. Against the local stack (Compose's `audit-stack` pr
 `pnpm test:scripts` runs the tests of the repository's tooling with `node --test`:
 `scripts/**/*.test.mjs`, `tooling/**/*.test.mjs` (the `pnpm prometeo` CLI and its markers), and
 the `*.test.mjs` next to an app's or a package's scripts. They run the real scripts on real files:
-the hooks, the gates, the dependency policy, the deployments (`scripts/deploy-vps.test.mjs`) and the
-development servers. A script without its test is not done.
+the hooks, the gates, the dependency policy, the deployment scripts and the development servers.
+A script without its test is not done.
+<!-- prometeo:begin site -->
+
+The portfolio site's image (its not-found pages, its placeholder origin, its Content-Security-Policy,
+its pinned base images): `scripts/site-image.test.mjs`.
+<!-- prometeo:end site -->
 <!-- prometeo:begin landing,web,audit -->
 
 The nginx images' configuration checks: `scripts/validate-runtime-config.test.mjs`.
@@ -894,8 +1000,8 @@ spec expects: that wiring is left to each project
 `pnpm profiles:check` (CI's "Profiles" workflow) proves that every profile a project can be
 created with keeps working: for each one, a throwaway copy of the repository is shaped with
 `pnpm prometeo init`, installed, and put through the gates that need no services: the
-consistency check (`pnpm prometeo check`), `pnpm lint`, `pnpm typecheck`, `pnpm test` and
-`pnpm test:scripts`. A profile stops at its first failing gate, and the summary says which
+consistency check (`pnpm prometeo check`), the docs' links (`pnpm docs:check`), `pnpm lint`,
+`pnpm typecheck`, `pnpm test` and `pnpm test:scripts`. A profile stops at its first failing gate, and the summary says which
 (`FAILED at <gate>`). A marker in the wrong place, an import of a dropped app or a test that
 assumed every app was there fails here, not in the first project that hits it. Only the template
 has this check.
@@ -931,6 +1037,12 @@ release, also:
   (the pages need none).
 
 <!-- prometeo:end landing -->
+<!-- prometeo:begin site -->
+
+- **The portfolio site**: both languages, on a phone and a desktop, light and dark, with reduced
+  motion on and off, the browser's zoom at 200 %, and every project's cover where it shows.
+
+<!-- prometeo:end site -->
 <!-- prometeo:begin mobile -->
 
 - **The mobile app**: release builds on a small Android phone and a recent iPhone; the largest font
@@ -982,6 +1094,13 @@ working with what changed:
   what each side keeps accepting.
 
 <!-- prometeo:end audit -->
+<!-- prometeo:begin site -->
+
+- **The portfolio site**: a page already open keeps the styles and pictures it loaded, whose names
+  change with each build; a published project keeps its file name, which is its address in the
+  links people saved and shared.
+
+<!-- prometeo:end site -->
 
 ## Flaky tests
 

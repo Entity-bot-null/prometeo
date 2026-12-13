@@ -88,10 +88,11 @@ The modules and the request pipeline: [docs/architecture.md](architecture.md).
 
 <!-- prometeo:end landing -->
 
+<!-- prometeo:begin api,audit -->
+
 ## API and data
 
 The rules of every HTTP API in the repository and of the clients that call it.
-<!-- prometeo:begin api,audit -->
 
 - Each API generates its contract (`openapi/*.json`) and its clients' types with the code that
   needs them (`pnpm contract`), committed and drift-checked on both sides
@@ -175,6 +176,8 @@ The settings and their checks are in [SECURITY.md](../SECURITY.md#dependency-pol
 
 <!-- prometeo:end mobile -->
 
+<!-- prometeo:begin api,audit -->
+
 ## Operations and observability
 
 | Rule                                                                                                    | Enforced by                     |
@@ -188,6 +191,8 @@ The settings and their checks are in [SECURITY.md](../SECURITY.md#dependency-pol
 | A new alert comes with its runbook                                                                      | `pnpm observability:check`      |
 
 Details: [docs/observability.md](observability.md), [docs/environment.md](environment.md).
+
+<!-- prometeo:end api,audit -->
 
 ## Performance
 

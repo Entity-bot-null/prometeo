@@ -22,6 +22,9 @@ const envOf = (/** @type {string} */ name) => `apps/${name}/.env`;
 const plain = (_format, text) => text;
 const DEFAULTS = FALLBACK_COMPOSE_PORTS;
 const EVERY_APP = ['api', 'audit-api', 'audit-panel', 'landing', 'mobile', 'web'];
+/** The development services (docker-compose.yml) exist only for an API: none in a project without one. */
+const NO_API =
+  !hasApp('api') && !hasApp('audit-api') && 'no API in this project, so no docker-compose.yml';
 
 /** @param {string} path relative to the root */
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -51,7 +54,7 @@ describe('composeDefaults', () => {
     assert.deepEqual(composeDefaults('services: {}'), FALLBACK_COMPOSE_PORTS);
   });
 
-  test("this repository's docker-compose.yml names every one of them", () => {
+  test("this repository's docker-compose.yml names every one of them", { skip: NO_API }, () => {
     const compose = read('docker-compose.yml');
     for (const name of Object.keys(FALLBACK_COMPOSE_PORTS)) {
       assert.match(compose, new RegExp(String.raw`\$\{${name}:-\d+\}`), name);
@@ -266,7 +269,7 @@ describe('apiSettings', () => {
 });
 
 describe("each API's .env.example", () => {
-  const defaults = composeDefaults(read('docker-compose.yml'));
+  const defaults = composeDefaults(NO_API ? undefined : read('docker-compose.yml'));
   for (const name of /** @type {(keyof typeof APIS)[]} */ (Object.keys(APIS))) {
     test(
       `apps/${name}/.env.example points at the services Compose publishes`,

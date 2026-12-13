@@ -2,6 +2,7 @@
 
 # Generated and committed: written by tools, checked by drift gates.
 pnpm-lock.yaml
+# prometeo:begin api,audit
 # The contracts (pnpm contract): openapi/api.json, openapi/audit-api.json.
 openapi/*.json
 # Each client's types, generated from its contract (web, mobile, audit-panel).
@@ -10,6 +11,7 @@ apps/*/src/api/schema.d.ts
 packages/audit-contract/schema/
 # The migrations of each API (prisma migrate): never edited once committed.
 apps/*/prisma/migrations/
+# prometeo:end api,audit
 # The Prisma clients (prisma generate), also gitignored.
 apps/*/src/prisma/generated/
 # Written by release-please (.github/workflows/release.yml).

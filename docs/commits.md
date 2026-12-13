@@ -20,9 +20,11 @@ squash merge turns the title into the commit on `main`.
 - **summary:** imperative, lowercase start, no final period; the header stays within 100
   characters.
 - **Breaking change:** `!` after the type or scope and a `BREAKING CHANGE:` footer explaining the
-  migration path. An API change that would break clients already deployed or installed is not
-  shipped as a breaking change: it is split into additive steps
-  ([api-conventions.md](api-conventions.md)).
+  migration path.
+  <!-- prometeo:begin api,audit -->
+- **An API change** that would break clients already deployed or installed is not shipped as a
+  breaking change: it is split into additive steps ([api-conventions.md](api-conventions.md)).
+  <!-- prometeo:end api,audit -->
 - **References:** a tracker key or an issue in a footer: `Refs: ABC-123`, `Closes #42`.
 - **The release version:** `Release-As: <version>` in a footer chooses the next version instead of
   the one the types imply.

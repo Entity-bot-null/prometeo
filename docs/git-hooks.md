@@ -10,11 +10,18 @@ Installed by `pnpm install` (the root `prepare` script runs Husky, which sets `c
 |              | every file: secretlint, also on files forced past `.gitignore`                                           | a secret is found                                  |
 |              | `*.ts, *.tsx, *.js, *.mjs, *.cjs, *.astro`: each file's own package's ESLint with `--fix`, then Prettier | a lint error cannot be fixed automatically         |
 |              | `*.json, *.md, *.yml, *.yaml, *.css, *.html`: Prettier                                                   |                                                    |
-|              | an API's migrations: `scripts/check-migrations.mjs` ([database.md](database.md#expand-and-contract))     | a contract step has no `-- contract:` reason       |
 | `commit-msg` | `commitlint` ([commits.md](commits.md))                                                                  | the message is not a Conventional Commit           |
 | `pre-push`   | `scripts/git/pre-push.mjs`: refuses pushes to `main`/`master` and badly named branches                   | pushing to a protected branch, branch name invalid |
 |              | `pnpm typecheck`: every package (each client's contract types included), then the tooling scripts        | type errors, a stale `schema.d.ts`                 |
 |              | `pnpm test`: every package's unit and component tests                                                    | a failing test, a stale contract                   |
+
+<!-- prometeo:begin api,audit -->
+
+With an API, `pre-commit` also runs `scripts/check-migrations.mjs` on its staged migrations, and
+blocks a contract step without its `-- contract:` reason
+([database.md](database.md#expand-and-contract)).
+
+<!-- prometeo:end api,audit -->
 
 ESLint runs per package: a staged file is linted by the configuration and the ESLint version of the
 package it belongs to (`pnpm --dir <package> exec eslint`), and the repository's own files

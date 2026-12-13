@@ -14,8 +14,6 @@ import { dirname, join, resolve } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { checkRepository } from '../../scripts/check-observability.mjs';
-
 import {
   applyPlan,
   checkProject,
@@ -28,6 +26,7 @@ import {
   readManifest,
   resolveTargets,
 } from './project.mjs';
+
 import {
   droppedPaths,
   OWNERSHIP,
@@ -36,6 +35,16 @@ import {
   TARGETS,
   TEMPLATE_ONLY,
 } from './targets.mjs';
+
+// The observability checker goes with the APIs (a portfolio-only project
+// drops it): where it is, every shaped profile's observability/ must pass it.
+const OBSERVABILITY_CHECK = new URL('../../scripts/check-observability.mjs', import.meta.url);
+/** @type {((root: string) => { problems: string[] }) | undefined} */
+const checkRepository = existsSync(OBSERVABILITY_CHECK)
+  ? /** @type {{ checkRepository: (root: string) => { problems: string[] } }} */ (
+      await import(OBSERVABILITY_CHECK.href)
+    ).checkRepository
+  : undefined;
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const scratch = mkdtempSync(join(tmpdir(), 'prometeo-test-'));
@@ -267,6 +276,18 @@ describe('previewProfile', () => {
     assert.ok(!messages.some((line) => line.startsWith('notes.mjs:')));
     assert.ok(!messages.some((line) => line.startsWith('docs/monorepo.md:')));
   });
+
+  it("leaves a dropped root file's name alone when a kept app has a file of that name", () => {
+    const root = fixture();
+    writeFileSync(join(root, '.env.example'), 'DB_PORT=5470\n');
+    writeFileSync(join(root, 'apps/site/.env.example'), '# PUBLIC_URL=\n');
+    writeFileSync(join(root, 'notes.md'), 'Copy `.env.example`; start `docker-compose.yml`.\n');
+    const messages = previewProfile(root, ['site'], 'site').map(
+      ({ file, message }) => `${file}: ${message}`,
+    );
+    assert.ok(messages.includes('notes.md: refers to docker-compose.yml, which was dropped'));
+    assert.ok(!messages.some((line) => line.includes('.env.example')));
+  });
 });
 
 describe('checkProject', () => {
@@ -420,7 +441,7 @@ describe('every profile of the template', () => {
       // Its observability/ holds the signals of its own targets, every one
       // consistent (catalogs, dashboards, rules, tests, runbook sections of
       // the shaped docs): pnpm observability:check without Docker.
-      assert.deepEqual(checkRepository(root).problems, []);
+      if (checkRepository) assert.deepEqual(checkRepository(root).problems, []);
       assert.deepEqual(signalsOfDroppedTargets(root, kept), [], profile);
     });
   }

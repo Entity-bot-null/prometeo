@@ -2,8 +2,8 @@
 // Docker Compose), then the dev servers of this project's apps (pnpm
 // --parallel, their output passed through as it comes): the product API
 // (3070), Audit Hub's API (3071), the web app (5170), the Audit Hub panel
-// (5171) and the site (4370), whichever the project has
-// (scripts/lib/workspace.mjs). Then the box of scripts/dev-banner.mjs under
+// (5171), the landing (4370) and the portfolio site (4371), whichever the
+// project has (scripts/lib/workspace.mjs). Then the box of scripts/dev-banner.mjs under
 // their logs, each time an API has started or restarted after a change and
 // the servers answer: the addresses stay at the bottom of the terminal
 // instead of scrolling away with the start-up logs. The mobile app runs apart

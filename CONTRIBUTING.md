@@ -31,10 +31,12 @@ this project has ([docs/monorepo.md](docs/monorepo.md)).
 1. **Issue.** Use the feature or bug template: acceptance criteria, screens and states, release
    impact. A story starts once it is ready ([docs/definition-of-ready.md](docs/definition-of-ready.md)).
 2. **Branch** from an up-to-date `main` ([below](#branches)). Never commit to `main`.
+   <!-- prometeo:begin api,audit -->
 3. **The API first** when a contract changes: the route and its schemas in the API, then
    `pnpm contract`, and commit the contract and the clients' types it regenerates
    ([openapi/README.md](openapi/README.md)); a database change comes with its migration
    ([docs/database.md](docs/database.md)).
+   <!-- prometeo:end api,audit -->
 4. **Code and tests together**, following
    [docs/engineering-standards.md](docs/engineering-standards.md) and
    [docs/testing.md](docs/testing.md); [docs/how-to.md](docs/how-to.md) has the recipes for the
@@ -168,7 +170,7 @@ steps above:
 - Preview what a profile would leave behind, without shaping this copy:
   `pnpm prometeo check --profile <profile>`.
 - Check that every profile still works: `pnpm profiles:check` (or `--profile <a,b>`) shapes a copy
-  to each one and runs the consistency check, lint, types, the unit suites and the script tests
+  to each one and runs the consistency check, the docs' links, lint, types, the unit suites and the script tests
   there; the **Profiles** workflow runs it on every pull request. It installs each copy: it takes
   minutes and needs the network.
 - The guide for people creating a project from the template is [docs/template/](docs/template/bootstrap.md).

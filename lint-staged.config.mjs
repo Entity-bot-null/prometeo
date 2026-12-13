@@ -42,7 +42,9 @@ export default {
   '*': 'secretlint --maskSecrets --no-gitignore',
   '*.{ts,tsx,js,mjs,cjs,astro}': [eslintCommands, 'prettier --write'],
   '*.{json,md,yml,yaml,css,html}': 'prettier --write',
+  // prometeo:begin api,audit
   // A contract step (dropping or renaming what the running version reads)
   // needs its reason (docs/database.md#expand-and-contract), in either API.
   'apps/{api,audit-api}/prisma/migrations/**/migration.sql': 'node scripts/check-migrations.mjs',
+  // prometeo:end api,audit
 };

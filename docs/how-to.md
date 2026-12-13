@@ -56,13 +56,21 @@ Contents, by the part of the project each recipe changes:
   - [Record a new action](#record-a-new-action)
 
 <!-- prometeo:end audit -->
+<!-- prometeo:begin site -->
+
+- [The portfolio site](#the-portfolio-site)
+  - [Change the portfolio site: a text, a project, the look, a language](#change-the-portfolio-site)
+
+<!-- prometeo:end site -->
 
 - [Every project](#every-project)
   - [Add a dependency](#add-a-dependency)
   - [Add an environment variable](#add-an-environment-variable)
+    <!-- prometeo:begin api,audit -->
   - [Run with or without Redis](#run-with-or-without-redis)
   - [Turn on error tracking](#turn-on-error-tracking)
   - [Turn on tracing and metrics](#turn-on-tracing-and-metrics)
+    <!-- prometeo:end api,audit -->
   - [Pull changes from the team](#pull-changes-from-the-team)
   - [Raise coverage thresholds or a budget](#raise-coverage-thresholds-or-a-budget)
   - [Add another app or a background worker](#add-another-app-or-a-background-worker)
@@ -1504,6 +1512,50 @@ base catalog, and are recorded with `AuditService` in the transaction of the cha
 
 <!-- prometeo:end audit -->
 
+<!-- prometeo:begin site -->
+
+## The portfolio site
+
+### Change the portfolio site
+
+The portfolio site (`apps/site`) is static pages built by Astro and styled with Tailwind CSS, in
+English at `/` and in Spanish at `/es/`. It is HTML and CSS only: no script in the browser, no
+inline `style`, nothing loaded from another origin, and its Content-Security-Policy
+(`script-src 'none'`) says so. Run it with `pnpm dev` (or `pnpm --filter site dev`) at
+http://localhost:4371. [site.md](site.md) lists every file that carries the sample person.
+
+- **A text.** Every text lives in `apps/site/src/i18n/en.ts` and `es.ts`, in the shape
+  `messages.ts` declares. Change both languages in the same commit: the site does not compile until
+  both dictionaries have a text, and `pnpm --filter site test` fails when a list has another length
+  in one language.
+- **The person.** The name, how it breaks on two lines, the monogram, the email address and the
+  profiles elsewhere: `OWNER`, `EMAIL` and `ELSEWHERE` in `src/lib/site.ts`. The share picture is
+  `public/og.png` (1200 × 630), the tab icon `public/favicon.svg`. Once nothing of the sample is
+  left, `SAMPLE` goes to `false` in the same file: until then every page says `noindex`.
+- **A project.** One Markdown file per language with the same name, its address:
+  `src/content/work/en/<slug>.md` and `src/content/work/es/<slug>.md`, front matter as
+  [site.md](site.md#projects) shows. `featured: true` puts it on the home page; `draft: true` in
+  every language leaves it out everywhere. Its cover goes in `src/assets/work/`, already compressed
+  (WebP or AVIF, about 2000 px wide, 50 to 150 kB): the build refuses one narrower than 1600 px.
+- **The look.** The colours (each with its light and dark value), the type sizes, the spacing and
+  the motion are the tokens at the top of `src/styles/global.css`; components use them through
+  Tailwind classes. `pnpm lint` checks the classes against that stylesheet and their order. Keep
+  body text in the full ink and contrast at 4.5:1 or more; motion stays CSS only, and still under
+  `prefers-reduced-motion`.
+- **A typeface.** Served by the site itself, from a `@fontsource-variable` package
+  ([site.md](site.md#typefaces)): a font from another site is refused by the policy and by
+  `pnpm perf:check`.
+- **A language.** Its code in `src/i18n/locales.ts`, its dictionary, its pages under
+  `src/pages/<code>/`, its projects, and its line in the image's not-found map
+  (`apps/site/nginx/default.conf.template`; `scripts/site-image.test.mjs` checks they agree).
+- **A script.** There is none, and the policy refuses one: the JavaScript budget
+  (`apps/site/performance-budget.json`) is 0 kB.
+
+Check: `pnpm --filter site test`, `pnpm verify` (its `perf:check` reads the built pages), and
+`E2E_SUITES=site pnpm test:e2e`.
+
+<!-- prometeo:end site -->
+
 ## Every project
 
 ### Add a dependency
@@ -1542,6 +1594,13 @@ Add it to the package that uses it, never to the root unless it is repository to
   `pnpm --filter audit-panel add <dependency>`.
 
 <!-- prometeo:end audit -->
+<!-- prometeo:begin site -->
+
+- **The portfolio site:** `pnpm --filter site add -D <dependency>`: it builds static pages, so its
+  dependencies are build tools; a typeface whose files the pages serve is a dependency
+  (`pnpm --filter site add <dependency>`), as its two are.
+
+<!-- prometeo:end site -->
 
 1. **Justify it** in the pull request: maintained, its license, its size (the budgets will tell),
    no simpler alternative. A dependency that two or more packages use is declared once, in the
@@ -1632,12 +1691,25 @@ readable by anyone who has it: never a secret.
 **Audit Hub:** [Add an Audit Hub setting](#add-an-audit-hub-setting).
 
 <!-- prometeo:end audit -->
+<!-- prometeo:begin site -->
+
+**The portfolio site** reads variables only while it builds, and everything it builds is public:
+never a secret. A new one is read in `apps/site/astro.config.mjs` (validated there, failing the
+build with its name), and listed with its example in `apps/site/.env.example`. The site's image
+reads `SITE_ORIGIN` when it starts; a new runtime setting is checked in
+`apps/site/nginx/18-validate-runtime-config.sh`.
+
+<!-- prometeo:end site -->
+
+<!-- prometeo:begin api,audit -->
 
 ### Run with or without Redis
 
 The development Redis runs in Docker Compose, on 127.0.0.1:6470 with the password `app`. Without
 Redis, every feature falls back to its in-process implementation: rate limits, cache, locks and
 idempotency hold within one instance only.
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin api -->
 
 **The product API** uses it by default. `pnpm services:up` (and `pnpm dev`) starts it with the
@@ -1657,6 +1729,8 @@ starts one only when the project has the product API too. To use it, start it wi
 
 <!-- prometeo:end audit -->
 
+<!-- prometeo:begin api,audit -->
+
 1. **Check:** the box `pnpm dev` prints shows Redis, the API logs `Redis connected (<host>)` and its
    boot line says `Redis on`, and readiness (`/api/health/ready`) shows `"redis": "ok"`.
    `docker compose stop redis` shows the degraded mode, and `docker compose start redis` the
@@ -1674,6 +1748,8 @@ Errors reach Sentry when a DSN is set; without one they are only logged
 `APP_ENVIRONMENT` everywhere. Deploy images built by CI (their release is the commit SHA). Then
 check that the boot line says `error tracking on`, and set alert rules in Sentry for every
 project ([alerting.md](alerting.md#alert-catalog)).
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin api -->
 
 **The product API** (a Node.js project): `SENTRY_DSN` in each server's `api.env`.
@@ -1702,6 +1778,8 @@ appears with a readable stack trace.
 
 <!-- prometeo:end audit -->
 
+<!-- prometeo:begin api,audit -->
+
 ### Turn on tracing and metrics
 
 Every API exports traces and metrics over OTLP when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, and loads
@@ -1720,6 +1798,8 @@ no OpenTelemetry code when it is not ([observability.md](observability.md#opente
 4. **Kill switch:** `OTEL_SDK_DISABLED=true`.
 
 What each app exports:
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin api -->
 
 **The product API:** `apps/api/.env`; the dashboards `api-service.json` and `api-slo.json`, the
@@ -1751,17 +1831,18 @@ Vitals included ([operations.md](audit/operations.md#web-vitals)).
 After `git pull`, or after switching branches:
 
 - `pnpm-lock.yaml` changed: `pnpm install`.
+  <!-- prometeo:begin api,audit -->
 - An API's migrations changed: `pnpm db:migrate` (`--app api` or `--app audit-api` when the project
   has both). It applies them and regenerates the client.
 - An `.env.example` changed: copy the new variables into your `.env` files.
 - A file of `openapi/` changed: nothing, the generated types come in the same commit.
+  <!-- prometeo:end api,audit -->
   <!-- prometeo:begin mobile -->
 - The mobile app's native configuration changed (`apps/mobile/app.config.ts`, a module with native
   code): `pnpm prebuild`, then `pnpm android` or `pnpm ios` for a new development build.
   <!-- prometeo:end mobile -->
 
-`pnpm dev`, `pnpm lint`, `pnpm typecheck` and the test commands regenerate the Prisma clients and
-the other generated files; if the editor still shows old types, run "TypeScript: Restart TS
+`pnpm dev`, `pnpm lint`, `pnpm typecheck` and the test commands regenerate the generated files; if the editor still shows old types, run "TypeScript: Restart TS
 Server".
 
 ### Raise coverage thresholds or a budget
@@ -1805,6 +1886,12 @@ Where each app keeps them:
   `apps/audit-panel/performance-budget.json`.
 
 <!-- prometeo:end audit -->
+<!-- prometeo:begin site -->
+
+- **The portfolio site:** the thresholds in `apps/site/vitest.config.ts` (100 %), the budget in
+  `apps/site/performance-budget.json` (JavaScript at 0 kB).
+
+<!-- prometeo:end site -->
 
 ### Add another app or a background worker
 
@@ -1816,7 +1903,10 @@ run them through Turborepo ([monorepo.md](monorepo.md#rules-every-change-follows
 share goes in `packages/`, under `@prometeo/*`. If it runs as a container, give it a Dockerfile; its
 own CI jobs (an integration suite, an image) need it in `APPS` of `scripts/ci/plan.mjs`
 ([ci-cd.md](ci-cd.md)). Say which target owns it in `tooling/prometeo/targets.mjs`, so
-`pnpm prometeo` keeps or drops it with that target ([monorepo.md](monorepo.md#the-registry)). A
-background worker fed by a job queue follows the API's patterns
+`pnpm prometeo` keeps or drops it with that target ([monorepo.md](monorepo.md#the-registry)).
+<!-- prometeo:begin api,audit -->
+
+A background worker fed by a job queue follows the API's patterns
 ([architecture.md](architecture.md#job-queues)): a validated environment, structured logs, the
 same shutdown sequence, idempotent jobs, and ids rather than personal data in its payloads.
+<!-- prometeo:end api,audit -->

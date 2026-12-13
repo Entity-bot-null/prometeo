@@ -1,8 +1,16 @@
 # CI/CD
 
 The GitHub Actions workflows: what each one checks or ships, how they are protected, and how to set
-up a new repository. A deployment of a platform's server side is [Deployment](#deployment), on the
-server of [deploy-vps.md](deploy-vps.md).
+up a new repository.
+<!-- prometeo:begin api,audit -->
+
+A deployment of a platform's server side is [Deployment](#deployment), on the server of
+[deploy-vps.md](deploy-vps.md).
+<!-- prometeo:end api,audit -->
+<!-- prometeo:begin site -->
+
+The portfolio site is published by **Deploy the site** ([The portfolio site](#the-portfolio-site)).
+<!-- prometeo:end site -->
 <!-- prometeo:begin mobile -->
 
 What a release of the mobile app is (profiles, versions, updates, rollbacks) is in
@@ -20,28 +28,46 @@ What a release of the mobile app is (profiles, versions, updates, rollbacks) is 
 - [Setting up the repository](#setting-up-the-repository)
 - [Images](#images)
 - [Workflow security](#workflow-security)
+  <!-- prometeo:begin api,audit -->
 - [Infrastructure as code](#infrastructure-as-code)
 - [Deployment](#deployment)
+  <!-- prometeo:end api,audit -->
+  <!-- prometeo:begin site -->
+- [The portfolio site](#the-portfolio-site)
+  <!-- prometeo:end site -->
 - [Pinning](#pinning)
 - [Keeping the stack current](#keeping-the-stack-current)
 
 ## Workflows
 
-| Workflow                    | Trigger                                                                   | Secrets                                       | Does                                                                                                                                                                                 |
-| --------------------------- | ------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ci.yml`                    | pull request, push to `main`, manual                                      | none                                          | dependency review (opt-in), the quality gates, **CI passed**                                                                                                                         |
-| `conventions.yml`           | pull request, again when its title is edited; dispatched by `release.yml` | none                                          | branch name and PR title (Conventional Commits); its check **Conventions** is required                                                                                               |
-| `quality-gates.yml`         | called by CI and by every workflow that ships a commit                    | none                                          | the [gates](#quality-gates) on a given commit, planned per app                                                                                                                       |
-| `docker-images.yml`         | called by the quality gates                                               | none                                          | builds the server images the plan lists and scans them with Trivy; never pushes ([Images](#images))                                                                                  |
-| `codeql.yml`                | pull request, push to `main`, weekly (opt-in)                             | none                                          | CodeQL security analysis of the whole workspace (needs a public repo or GitHub Advanced Security)                                                                                    |
-| `cerberus.yml`              | pull request                                                              | `CERBERUS_SSH_KEY`                            | Cerberus security sweep of the change (stack rules, routes without authentication, learned rules); the engine is checked out from the private `Entity-bot-null/cerberus`; advisory   |
-| `release.yml`               | push to `main`                                                            | `RELEASE_PLEASE_TOKEN` (optional)             | release pull request and CI on it; on merge, tag, GitHub release and SBOM ([Release pull requests](#release-pull-requests))                                                          |
-| `main-guard.yml`            | push to `main`                                                            | none                                          | checks that each pushed commit is a merged pull request; otherwise fails and opens an issue                                                                                          |
-| `dependabot-auto-merge.yml` | approval of a Dependabot pull request                                     | none                                          | merges a patch or minor update once **CI passed** (checks the approval and CI itself)                                                                                                |
-| `deploy-server.yml`         | called by the deploy workflows                                            | `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` (env.) | one platform's deployment: the commit, its gates, then the server target or the platform's release job ([Deployment](#deployment))                                                   |
-| `dast.yml`                  | weekly, manual                                                            | none                                          | OWASP ZAP on each public surface the project holds: its production stack started on the runner, or a passive scan of staging; ADVISORY ([security.md](security.md#dynamic-analysis)) |
+| Workflow                    | Trigger                                                                   | Secrets                           | Does                                                                                                                                                                               |
+| --------------------------- | ------------------------------------------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml`                    | pull request, push to `main`, manual                                      | none                              | dependency review (opt-in), the quality gates, **CI passed**                                                                                                                       |
+| `conventions.yml`           | pull request, again when its title is edited; dispatched by `release.yml` | none                              | branch name and PR title (Conventional Commits); its check **Conventions** is required                                                                                             |
+| `quality-gates.yml`         | called by CI and by every workflow that ships a commit                    | none                              | the [gates](#quality-gates) on a given commit, planned per app                                                                                                                     |
+| `docker-images.yml`         | called by the quality gates                                               | none                              | builds the server images the plan lists and scans them with Trivy; never pushes ([Images](#images))                                                                                |
+| `codeql.yml`                | pull request, push to `main`, weekly (opt-in)                             | none                              | CodeQL security analysis of the whole workspace (needs a public repo or GitHub Advanced Security)                                                                                  |
+| `cerberus.yml`              | pull request                                                              | `CERBERUS_SSH_KEY`                | Cerberus security sweep of the change (stack rules, routes without authentication, learned rules); the engine is checked out from the private `Entity-bot-null/cerberus`; advisory |
+| `release.yml`               | push to `main`                                                            | `RELEASE_PLEASE_TOKEN` (optional) | release pull request and CI on it; on merge, tag, GitHub release and SBOM ([Release pull requests](#release-pull-requests))                                                        |
+| `main-guard.yml`            | push to `main`                                                            | none                              | checks that each pushed commit is a merged pull request; otherwise fails and opens an issue                                                                                        |
+| `dependabot-auto-merge.yml` | approval of a Dependabot pull request                                     | none                              | merges a patch or minor update once **CI passed** (checks the approval and CI itself)                                                                                              |
 
 The workflows of the project's apps:
+<!-- prometeo:begin api,audit -->
+
+| Workflow            | Trigger                        | Secrets                                       | Does                                                                                                                                                                                 |
+| ------------------- | ------------------------------ | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `deploy-server.yml` | called by the deploy workflows | `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` (env.) | one platform's deployment: the commit, its gates, then the server target or the platform's release job ([Deployment](#deployment))                                                   |
+| `dast.yml`          | weekly, manual                 | none                                          | OWASP ZAP on each public surface the project holds: its production stack started on the runner, or a passive scan of staging; ADVISORY ([security.md](security.md#dynamic-analysis)) |
+
+<!-- prometeo:end api,audit -->
+<!-- prometeo:begin site -->
+
+| Workflow          | Trigger                  | Secrets | Does                                                                                                                                                  |
+| ----------------- | ------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `deploy-site.yml` | manual, from `main` only | none    | the portfolio site to GitHub Pages, through the `github-pages` environment, after the gates on the commit ([The portfolio site](#the-portfolio-site)) |
+
+<!-- prometeo:end site -->
 <!-- prometeo:begin api -->
 
 | Workflow     | Trigger                  | Secrets                  | Does                                                                                                                                 |
@@ -75,10 +101,11 @@ The workflows of the project's apps:
 
 <a id="profiles"></a>**Profiles** (`profiles.yml`, `pnpm profiles:check`, Prometeo itself only). For
 each profile a project can be created with, `full` aside (`web`, `app`, `platform`, `web-audit`,
-`app-audit`, `platform-audit` and `audit`; `pnpm prometeo profiles` lists them), one job of a
+`app-audit`, `platform-audit`, `audit` and `site`; `pnpm prometeo profiles` lists them), one job of a
 matrix runs `scripts/ci/profiles.mjs`, which shapes a throwaway copy of the repository with `pnpm prometeo init`,
 installs it and runs the gates that need no services there: the consistency check
-(`pnpm prometeo check`), lint, type checking, the unit suites and the script tests. A marker in the
+(`pnpm prometeo check`), the docs' links, lint, type checking, the unit suites and the script
+tests. A marker in the
 wrong place, an import of a dropped app or a test that assumed every app was there fails there, not
 in the first project that hits it. The `full` profile is the template itself, which CI checks.
 `pnpm prometeo init` deletes this workflow and its script from a project created from the template,
@@ -107,8 +134,10 @@ a pull request:
   `ci.yml`, `quality-gates.yml`, `docker-images.yml`, `scripts/ci/`, `scripts/lib/`, the tool
   images) plans every app;
 - a change to an app's folder, or to a workspace package it depends on, plans that app;
-- a change to a contract (`openapi/`) plans its API and the clients generated from it; a change to
-  a browser suite plans the apps it runs;
+  <!-- prometeo:begin api,audit -->
+- a change to a contract (`openapi/`) plans its API and the clients generated from it;
+  <!-- prometeo:end api,audit -->
+- a change to a browser suite plans the apps it runs;
 - a diff that cannot be read plans every app.
 
 When in doubt it plans more, never less. The run's summary lists each app, whether the repository
@@ -116,18 +145,27 @@ holds it and whether its jobs run, with the images and the public browser suites
 
 The repository-wide jobs:
 
-| Job                                             | Runs                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Plan                                            | `scripts/ci/plan.mjs` (above)                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Tool images                                     | resolves the pinned PostgreSQL, Redis and Mailpit images of `scripts/tool-images/Dockerfile` (through the mirror when it has them) for the service containers of the integration and browser jobs                                                                                                                                                                                                                               |
-| Format, lint, types, workflows                  | `pnpm format:check`; `pnpm docs:check` (every relative link and anchor of the Markdown resolves); `pnpm lint`; `pnpm typecheck` (each client's generated types against its API's contract included); `pnpm test:scripts` (the repository tooling's tests: the dependency policy, the tool images, the plan, the migrations' contract steps, the deployment scripts, the observability files); `node scripts/lint-workflows.mjs` |
-| Infrastructure as code (Terraform)              | `node scripts/check-iac.mjs` ([Infrastructure as code](#infrastructure-as-code))                                                                                                                                                                                                                                                                                                                                                |
-| Static analysis (Semgrep)                       | `node scripts/sast.mjs`: code, Dockerfiles and nginx configuration; any finding fails                                                                                                                                                                                                                                                                                                                                           |
-| Observability as code (dashboards, alert rules) | `pnpm observability:check`, for each API the repository holds: the dashboards and alert rules against its metric catalog and runbooks, then promtool on the configuration, the rules, every dashboard query and the rules' unit tests ([observability.md](observability.md#dashboards-and-alerts-as-code))                                                                                                                      |
-| Unit and component tests, coverage              | `pnpm test:coverage` with the thresholds of every package (each API's OpenAPI drift spec included); the HTML reports as an artifact                                                                                                                                                                                                                                                                                             |
-| Security (dependencies, licenses, secrets)      | `pnpm security` (audit, dependency policy, secrets in the tree) and gitleaks on the full history                                                                                                                                                                                                                                                                                                                                |
-| Build and budgets                               | `pnpm build` (every package's build) and `pnpm perf:check` (the budgets of the apps that have one)                                                                                                                                                                                                                                                                                                                              |
-| Images                                          | `docker-images.yml` with the images the plan lists: built and scanned by Trivy (fixable HIGH and CRITICAL fail); nothing is pushed ([Images](#images))                                                                                                                                                                                                                                                                          |
+| Job                                        | Runs                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Plan                                       | `scripts/ci/plan.mjs` (above)                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Format, lint, types, workflows             | `pnpm format:check`; `pnpm docs:check` (every relative link and anchor of the Markdown resolves); `pnpm lint`; `pnpm typecheck` (each client's generated types against its API's contract included); `pnpm test:scripts` (the repository tooling's tests: the dependency policy, the tool images, the plan, the migrations' contract steps, the deployment scripts, the observability files); `node scripts/lint-workflows.mjs` |
+| Static analysis (Semgrep)                  | `node scripts/sast.mjs`: code, Dockerfiles and nginx configuration; any finding fails                                                                                                                                                                                                                                                                                                                                           |
+| Unit and component tests, coverage         | `pnpm test:coverage` with the thresholds of every package (each API's OpenAPI drift spec included); the HTML reports as an artifact                                                                                                                                                                                                                                                                                             |
+| Security (dependencies, licenses, secrets) | `pnpm security` (audit, dependency policy, secrets in the tree) and gitleaks on the full history                                                                                                                                                                                                                                                                                                                                |
+| Build and budgets                          | `pnpm build` (every package's build) and `pnpm perf:check` (the budgets of the apps that have one)                                                                                                                                                                                                                                                                                                                              |
+| Images                                     | `docker-images.yml` with the images the plan lists: built and scanned by Trivy (fixable HIGH and CRITICAL fail); nothing is pushed ([Images](#images))                                                                                                                                                                                                                                                                          |
+
+<!-- prometeo:begin api,audit -->
+
+With an API, the services and the servers' code:
+
+| Job                                             | Runs                                                                                                                                                                                                                                                                                                       |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tool images                                     | resolves the pinned PostgreSQL, Redis and Mailpit images of `scripts/tool-images/Dockerfile` (through the mirror when it has them) for the service containers of the integration and browser jobs                                                                                                          |
+| Infrastructure as code (Terraform)              | `node scripts/check-iac.mjs` ([Infrastructure as code](#infrastructure-as-code))                                                                                                                                                                                                                           |
+| Observability as code (dashboards, alert rules) | `pnpm observability:check`, for each API the repository holds: the dashboards and alert rules against its metric catalog and runbooks, then promtool on the configuration, the rules, every dashboard query and the rules' unit tests ([observability.md](observability.md#dashboards-and-alerts-as-code)) |
+
+<!-- prometeo:end api,audit -->
 
 The jobs of one app, each run when the plan says so:
 <!-- prometeo:begin api -->
@@ -171,6 +209,13 @@ that let the phones claim the app's links.
 | Connector check (Audit Hub's connectors in the product apps)     | `pnpm connector:check`: each connector installed in a throwaway copy of the repository's own product apps, whose gates then run there ([ADR 0017](audit/adr/0017-check-the-connectors-against-the-product-apps.md)); when Audit Hub or a product app is affected |
 
 <!-- prometeo:end audit -->
+<!-- prometeo:begin site -->
+
+| Job                               | Runs                                                                                                                                                                                               |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| End-to-end tests (portfolio site) | `pnpm test:e2e` with `E2E_SUITES=site`: the site's built pages in a real browser, in both languages; the report and traces as an artifact on failure ([testing.md](testing.md#browser-end-to-end)) |
+
+<!-- prometeo:end site -->
 
 Pull requests from Dependabot run the same gates; they skip only the conventions job (bots name
 branches their own way).
@@ -181,9 +226,10 @@ Dependabot opens the update pull requests every week (`.github/dependabot.yml`),
 repository's root: one `npm` entry for the whole workspace (every `package.json`, the catalog of
 `pnpm-workspace.yaml` and the one lockfile together: a dependency several packages share is
 declared once, in pnpm's catalog, so one pull request moves it everywhere); the workflows and the
-shared actions (`github-actions`); the images (`docker` and `docker-compose`: the server images'
-base images, the tool images, the development services and the servers' images, in one `images`
-pull request); and the Terraform providers (`terraform`). Each one runs the full CI. A maintainer
+shared actions (`github-actions`); the images (`docker`: the server images' base images and the
+tool images; with an API, `docker-compose` too: the development services and the servers' images),
+in one `images` pull request; and, with an API, the Terraform providers (`terraform`). Each one runs
+the full CI. A maintainer
 reads it (the changelog links in its description) and **approves** it, and **Dependabot
 auto-merge** (`dependabot-auto-merge.yml`) merges it with a squash. The workflow checks every
 condition itself, so it works without branch protection:
@@ -204,6 +250,8 @@ It then starts CI on `main`, since a merge made with the workflow token triggers
 major update, an update to the workflows, or a pull request the workflow declined (its run says
 why) is merged by hand, after reading its release notes. On an update to the workflows, the job
 stops before running any action: the workflow comes from the pull request, with its new pins.
+<!-- prometeo:begin api,audit -->
+
 Prisma's CLI, client and driver adapter come in one pull request of their own (the `prisma` group),
 and `pnpm deps:check` fails one that moves them apart
 ([release sets](../SECURITY.md#dependency-policy)): when the trust policy refuses one of the new
@@ -212,6 +260,8 @@ refused version passes (30 days after its release, `trustPolicyIgnoreAfter`) or 
 OpenTelemetry's packages come the same way, in the `opentelemetry` group, majors included: its
 stable 3.x and experimental 0.x lines work only together, and the contrib instrumentations follow
 them.
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin mobile -->
 
 Expo SDK packages move together through SDK upgrades; only their patch releases within the SDK's
@@ -284,6 +334,10 @@ The product's server: **Deploy** ([Deployment](#deployment)).
 
 Audit Hub's server: **Deploy Audit Hub** ([Deployment](#deployment)).
 <!-- prometeo:end audit -->
+<!-- prometeo:begin site -->
+
+The portfolio site: **Deploy the site** ([The portfolio site](#the-portfolio-site)).
+<!-- prometeo:end site -->
 <!-- prometeo:begin mobile -->
 
 The mobile app: **EAS build** and **EAS update** ([EAS builds](#eas-builds)); its `package.json`
@@ -304,10 +358,21 @@ No pull request can build, sign, submit, publish or deploy anything:
 4. The production environments require a reviewer's approval for each run.
 5. Every run that ships new code executes the full gates on the exact commit first.
 
+<!-- prometeo:begin api,audit -->
+
 The server deployments (`deploy-server.yml`, called by each platform's deploy workflow) reach a
 server only from the platform's environments, whose `DEPLOY_SSH_KEY` no other workflow can read.
 The database, Redis and JWT secrets never leave the server
 ([deploy-vps.md](deploy-vps.md#6-the-files-on-the-server)).
+
+<!-- prometeo:end api,audit -->
+<!-- prometeo:begin site -->
+
+**Deploy the site** follows the same rules: it resolves the ref to a commit on `main`, runs the
+gates on it, and only then builds and publishes, through the `github-pages` environment. It holds
+no secret: Pages trusts the run's own identity token.
+
+<!-- prometeo:end site -->
 <!-- prometeo:begin mobile -->
 
 The mobile app's workflows add their own:
@@ -396,20 +461,40 @@ Audit Hub's server (Deploy Audit Hub), with reviewers of its own:
 | `audit-production` | `main` only         | yes                | `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` (with the server target) |
 
 <!-- prometeo:end audit -->
+<!-- prometeo:begin site -->
+
+The portfolio site (Deploy the site): GitHub creates `github-pages` when Pages' source is set to
+**GitHub Actions**; limit it to `main` and, if someone besides the author approves what goes live,
+give it a reviewer.
+
+| Environment    | Deployment branches | Required reviewers | Secrets |
+| -------------- | ------------------- | ------------------ | ------- |
+| `github-pages` | `main` only         | optional           | none    |
+
+<!-- prometeo:end site -->
 
 ## Secrets and variables
 
-| Name                         | Kind                        | Where                     | For                                                                                              |
-| ---------------------------- | --------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------ |
-| `RELEASE_PLEASE_TOKEN`       | secret (optional)           | repository                | release pull requests that run every pull request workflow ([above](#release-pull-requests))     |
-| `CERBERUS_SSH_KEY`           | secret                      | repository and Dependabot | read-only deploy key of the private Cerberus engine repository (`cerberus.yml`)                  |
-| `ENABLE_CODEQL`              | variable (optional, `true`) | repository                | turn on CodeQL                                                                                   |
-| `ENABLE_DEPENDENCY_REVIEW`   | variable (optional, `true`) | repository                | turn on dependency review                                                                        |
-| `IMAGE_PREFIX`               | variable                    | repository                | `ghcr.io/<owner>/<repository>`, lowercase: where the deploy workflows push the images            |
-| `DEPLOY_HOST`, `PUBLIC_URL`  | variable                    | each server environment   | the server's host name and the public origin the smoke test checks                               |
-| `DEPLOY_USER`, `DEPLOY_PATH` | variable (optional)         | each server environment   | default `deploy` and the platform's folder on the server ([deploy-vps.md](deploy-vps.md))        |
-| `DEPLOY_SSH_KEY`             | secret                      | each server environment   | the deploy user's private key ([deploy-vps.md](deploy-vps.md#4-the-deploy-user-and-its-ssh-key)) |
-| `DEPLOY_KNOWN_HOSTS`         | secret                      | each server environment   | the server's host key, checked on every connection                                               |
+| Name                       | Kind                        | Where                     | For                                                                                          |
+| -------------------------- | --------------------------- | ------------------------- | -------------------------------------------------------------------------------------------- |
+| `RELEASE_PLEASE_TOKEN`     | secret (optional)           | repository                | release pull requests that run every pull request workflow ([above](#release-pull-requests)) |
+| `CERBERUS_SSH_KEY`         | secret                      | repository and Dependabot | read-only deploy key of the private Cerberus engine repository (`cerberus.yml`)              |
+| `ENABLE_CODEQL`            | variable (optional, `true`) | repository                | turn on CodeQL                                                                               |
+| `ENABLE_DEPENDENCY_REVIEW` | variable (optional, `true`) | repository                | turn on dependency review                                                                    |
+
+<!-- prometeo:begin api,audit -->
+
+The servers':
+
+| Name                         | Kind                | Where                   | For                                                                                              |
+| ---------------------------- | ------------------- | ----------------------- | ------------------------------------------------------------------------------------------------ |
+| `IMAGE_PREFIX`               | variable            | repository              | `ghcr.io/<owner>/<repository>`, lowercase: where the deploy workflows push the images            |
+| `DEPLOY_HOST`, `PUBLIC_URL`  | variable            | each server environment | the server's host name and the public origin the smoke test checks                               |
+| `DEPLOY_USER`, `DEPLOY_PATH` | variable (optional) | each server environment | default `deploy` and the platform's folder on the server ([deploy-vps.md](deploy-vps.md))        |
+| `DEPLOY_SSH_KEY`             | secret              | each server environment | the deploy user's private key ([deploy-vps.md](deploy-vps.md#4-the-deploy-user-and-its-ssh-key)) |
+| `DEPLOY_KNOWN_HOSTS`         | secret              | each server environment | the server's host key, checked on every connection                                               |
+
+<!-- prometeo:end api,audit -->
 
 Each platform's own, beside those:
 <!-- prometeo:begin api -->
@@ -458,8 +543,10 @@ Once, after creating the repository from this template (REQUIERE CONFIGURACIÓN)
    `required_approving_review_count` to `0` and `require_code_owner_review` and
    `require_last_push_approval` to `false` before importing `main.json`.
 2. CODEOWNERS: replace the placeholders in `.github/CODEOWNERS` and uncomment.
-3. The environments of the project's workflows, with their secrets ([above](#environments)); a
-   server's part, with the server itself: [deploy-vps.md](deploy-vps.md#7-github-settings).
+3. The environments of the project's workflows, with their secrets ([above](#environments)).
+   <!-- prometeo:begin api,audit -->
+   A server's part, with the server itself: [deploy-vps.md](deploy-vps.md#7-github-settings).
+   <!-- prometeo:end api,audit -->
 4. Optional variables and secrets ([above](#secrets-and-variables)).
 5. Settings → Actions → General: allow GitHub Actions to create pull requests (release-please), and
    keep workflow permissions read-only by default.
@@ -491,19 +578,30 @@ the change affects:
   (`apps/audit-panel/Dockerfile`: the panel behind nginx, with `/api` forwarded to its API);
 
 <!-- prometeo:end audit -->
+<!-- prometeo:begin site -->
 
-each tagged with the commit SHA and built with `APP_RELEASE=<commit SHA>`, the release every log
-line, error report and span of the image carries ([observability.md](observability.md#identity)),
-cached in the GitHub Actions cache, and scanned with Trivy before any push: a fixable HIGH or
-CRITICAL advisory fails the job ([security.md](security.md#container-images)). The builds pass the
-day as `OS_UPGRADE_DATE`: the operating system upgrade in the Dockerfiles runs again once a day
-instead of coming from the cache until the base image changes. The base images come through the
-mirror by digest where it has them (`scripts/tool-image.mjs --build-contexts`). CI never pushes. To
-publish, set `IMAGE_PREFIX` (for example `ghcr.io/owner/repo`), add the registry login step marked
-in the file (and `packages: write` for GHCR), and call it with `push: true`; the deploy workflows'
-`publish` job does exactly that for the server target ([Deployment](#deployment)). Pushed images
-carry their SBOM and SLSA provenance as attestations; signed GitHub attestations are one commented
-step away ([security.md](security.md#artifact-integrity)).
+- `site`: the portfolio site's image (`apps/site/Dockerfile`), its static pages behind nginx, for a
+  server of your own ([site.md](site.md#the-image));
+
+<!-- prometeo:end site -->
+
+each tagged with the commit SHA and built with `APP_RELEASE=<commit SHA>`, cached in the GitHub
+Actions cache, and scanned with Trivy before any push: a fixable HIGH or CRITICAL advisory fails
+the job. The builds pass the day as `OS_UPGRADE_DATE`: the operating system upgrade in the
+Dockerfiles runs again once a day instead of coming from the cache until the base image changes.
+The base images come through the mirror by digest where it has them
+(`scripts/tool-image.mjs --build-contexts`). CI never pushes.
+<!-- prometeo:begin api,audit -->
+
+The release is what every log line, error report and span of the image carries
+([observability.md](observability.md#identity)); the scan's policy:
+[security.md](security.md#container-images). To publish, set `IMAGE_PREFIX` (for example
+`ghcr.io/owner/repo`), add the registry login step marked in the file (and `packages: write` for
+GHCR), and call it with `push: true`; the deploy workflows' `publish` job does exactly that for the
+server target ([Deployment](#deployment)). Pushed images carry their SBOM and SLSA provenance as
+attestations; signed GitHub attestations are one commented step away
+([security.md](security.md#artifact-integrity)).
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin mobile -->
 
 With the mobile app, the public web image also serves the files that let the phones open the app's
@@ -552,6 +650,8 @@ in CI):
 - zizmor's exceptions are listed, with their reason, in `.github/zizmor.yml`.
 - shellcheck also checks the Git hooks in `.husky/`.
 
+<!-- prometeo:begin api,audit -->
+
 ## Infrastructure as code
 
 `infra/terraform/digitalocean` provisions a platform's server on DigitalOcean
@@ -584,6 +684,8 @@ which the gate enforces.
 
 Each platform has its deploy workflow, a thin caller of the reusable `deploy-server.yml` with the
 platform's images, server files and environments:
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin api -->
 
 - **Deploy** (`deploy.yml`), the product: the API (`api`), its migration job (`api-migrate`) and
@@ -599,6 +701,7 @@ platform's images, server files and environments:
   `deploy/audit-vps`; its target is `AUDIT_DEPLOY_TARGET`, or `DEPLOY_TARGET` when it is unset.
 
 <!-- prometeo:end audit -->
+<!-- prometeo:begin api,audit -->
 
 Run it from `main` (it refuses any other branch) with the environment and the ref to deploy: a
 branch, a release tag or a commit SHA. The ref is resolved once to a commit, which must be on
@@ -660,6 +763,8 @@ any other platform, implement the release job in this order (the VPS target foll
 6. **On failure, roll back** to the digests recorded in step 2.
 
 What the smoke test checks depends on the platform.
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin api -->
 
 The product's smoke test (`--platform product`) checks the web server (`/healthz`, `/release.json`
@@ -687,6 +792,7 @@ Audit Hub's (`--platform audit`) checks the panel (`/healthz`, `/` with its secu
 `/app-config.json` naming the expected release), its API through the proxy and that the probes are
 not public.
 <!-- prometeo:end audit -->
+<!-- prometeo:begin api,audit -->
 
 Staging first: deploy to staging, verify (the DAST baseline can run against it), then deploy the
 same commit to production. Before the first production release, go through
@@ -711,6 +817,8 @@ releases: expand, migrate the readers and writers, contract. Nothing at run time
 step that came too early (readiness and the smoke test read no table), so the migration that
 contracts says why it is safe, `-- contract: <reason>` above the statement, and
 `scripts/check-migrations.mjs` refuses one without it (docs/database.md#expand-and-contract).
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin web -->
 
 On the wire, a browser keeps the web app it loaded until it loads it again: during and after a
@@ -723,6 +831,8 @@ version still installed, not only the previous release, until the minimum suppor
 it ([releases.md](releases.md#minimum-supported-version)). An OTA update can reach the installs of
 a runtime version in a day; a store release takes weeks to reach most of them.
 <!-- prometeo:end mobile -->
+
+<!-- prometeo:begin api,audit -->
 
 ### Rollback
 
@@ -739,20 +849,49 @@ its records 90 days; an image still in the registry is not enough, by design), a
 on an advisory published since that release. Keep it for planned rollbacks; in an incident,
 redeploy the recorded digests. Never roll back by reversing a migration in production.
 
+<!-- prometeo:end api,audit -->
+<!-- prometeo:begin site -->
+
+## The portfolio site
+
+**Deploy the site** (`deploy-site.yml`): Actions → Deploy the site → Run workflow, from `main`,
+with the ref to publish (a branch, a release tag or a commit on `main`; a release: its tag). It
+resolves the ref to a commit on `main`, runs the gates on it, builds `apps/site` for the address
+GitHub Pages gives the repository (its origin and, for a project site, its folder:
+`PUBLIC_BASE_PATH`), and publishes it through the `github-pages` environment. Once, in the
+repository's settings: Pages' source set to **GitHub Actions** ([site.md](site.md#github-pages)).
+The pages are static and hold no state: a rollback is the same workflow with an earlier tag.
+
+On a server of your own instead, the site's image ([Images](#images)) runs behind your TLS proxy
+with `SITE_ORIGIN`; after each deployment,
+`pnpm smoke --url <address> --platform site --release <commit SHA>` checks it
+([site.md](site.md#the-image)).
+
+<!-- prometeo:end site -->
+
 ## Pinning
 
-| What                                                                                                                                                                                                                                                                           | Pinned by                                                                | Updated by                                                                                  |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| GitHub Actions                                                                                                                                                                                                                                                                 | commit SHA (tag in a comment)                                            | Dependabot (`github-actions`)                                                               |
-| Runner image                                                                                                                                                                                                                                                                   | `runs-on: ubuntu-24.04` in every workflow                                | by hand, the next LTS ([Ubuntu](#ubuntu))                                                   |
-| Tool images (actionlint, zizmor, Semgrep, gitleaks, Terraform, TFLint, Ubuntu, Trivy, PostgreSQL, Redis, Mailpit, ZAP, promtool) and the BuildKit daemon that builds the application images (their Dockerfiles name no `# syntax=` image: BuildKit's own frontend parses them) | tag and digest in `scripts/tool-images/Dockerfile`                       | Dependabot (`docker`); PostgreSQL and Redis majors by hand ([below](#postgresql-and-redis)) |
-| The server images' base images (Node.js, nginx)                                                                                                                                                                                                                                | tag and digest in each server image's Dockerfile                         | Dependabot (`docker`); the Node.js major by hand                                            |
-| Development services (PostgreSQL, Redis, Mailpit)                                                                                                                                                                                                                              | tag and digest in `docker-compose.yml`, the same as CI's                 | Dependabot (`docker-compose`); majors by hand                                               |
-| The servers' images (Caddy, PostgreSQL, Redis)                                                                                                                                                                                                                                 | tag and digest in each server deployment's `compose.yaml`                | Dependabot (`docker-compose`); majors by hand                                               |
-| Terraform providers (`infra/terraform`)                                                                                                                                                                                                                                        | exact version in `versions.tf`, checksums in `.terraform.lock.hcl`       | Dependabot (`terraform`), version and checksums together                                    |
-| npm dependencies                                                                                                                                                                                                                                                               | `pnpm-lock.yaml` (shared versions in the catalog); seven-day release age | Dependabot (`npm`)                                                                          |
-| pnpm                                                                                                                                                                                                                                                                           | `packageManager` in `package.json`                                       | by hand ([pnpm](#pnpm))                                                                     |
-| Node.js                                                                                                                                                                                                                                                                        | one exact version: `.nvmrc` (CI and the Git hooks)                       | by hand ([Node.js](#nodejs))                                                                |
+| What                                                                                                                                                                                                                                                                           | Pinned by                                                                | Updated by                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| GitHub Actions                                                                                                                                                                                                                                                                 | commit SHA (tag in a comment)                                            | Dependabot (`github-actions`)                              |
+| Runner image                                                                                                                                                                                                                                                                   | `runs-on: ubuntu-24.04` in every workflow                                | by hand, the next LTS ([Ubuntu](#ubuntu))                  |
+| Tool images (actionlint, zizmor, Semgrep, gitleaks, Terraform, TFLint, Ubuntu, Trivy, PostgreSQL, Redis, Mailpit, ZAP, promtool) and the BuildKit daemon that builds the application images (their Dockerfiles name no `# syntax=` image: BuildKit's own frontend parses them) | tag and digest in `scripts/tool-images/Dockerfile`                       | Dependabot (`docker`); PostgreSQL and Redis majors by hand |
+| The server images' base images (Node.js, nginx)                                                                                                                                                                                                                                | tag and digest in each server image's Dockerfile                         | Dependabot (`docker`); the Node.js major by hand           |
+| npm dependencies                                                                                                                                                                                                                                                               | `pnpm-lock.yaml` (shared versions in the catalog); seven-day release age | Dependabot (`npm`)                                         |
+| pnpm                                                                                                                                                                                                                                                                           | `packageManager` in `package.json`                                       | by hand ([pnpm](#pnpm))                                    |
+| Node.js                                                                                                                                                                                                                                                                        | one exact version: `.nvmrc` (CI and the Git hooks)                       | by hand ([Node.js](#nodejs))                               |
+
+<!-- prometeo:begin api,audit -->
+
+With an API, the services and the servers ([PostgreSQL and Redis](#postgresql-and-redis) for their majors):
+
+| What                                              | Pinned by                                                          | Updated by                                               |
+| ------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------- |
+| Development services (PostgreSQL, Redis, Mailpit) | tag and digest in `docker-compose.yml`, the same as CI's           | Dependabot (`docker-compose`); majors by hand            |
+| The servers' images (Caddy, PostgreSQL, Redis)    | tag and digest in each server deployment's `compose.yaml`          | Dependabot (`docker-compose`); majors by hand            |
+| Terraform providers (`infra/terraform`)           | exact version in `versions.tf`, checksums in `.terraform.lock.hcl` | Dependabot (`terraform`), version and checksums together |
+
+<!-- prometeo:end api,audit -->
 
 **Registries.** Docker Hub limits anonymous pulls per address, and CI runners share theirs, so a
 busy day of pull requests fails jobs with `toomanyrequests`. Where an image is published elsewhere
@@ -795,19 +934,30 @@ ignored).
 Dependabot's pull requests are the weekly routine ([Dependency updates](#dependency-updates)). What
 it never proposes is moved by a person, on its own branch, with the full CI on its pull request:
 
-| Part                                    | Dependabot proposes                                                                  | Moved by hand                                                                   |
-| --------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| npm packages                            | minors and patches (grouped), majors (one per pull request; Prisma's three together) | merging a major after its release notes; ESLint's majors                        |
-| TypeScript                              | patches                                                                              | [minors and majors](#typescript)                                                |
-| Node.js, `@types/node`                  | `@types/node` minors and patches                                                     | [Node.js](#nodejs)                                                              |
-| pnpm                                    | nothing (it never edits `packageManager`)                                            | [pnpm](#pnpm)                                                                   |
-| GitHub Actions                          | new SHA and version comment, in the workflows and `.github/actions/*`                | merging: the auto-merge never merges a change to a workflow or an action        |
-| Tool images                             | tag and digest together                                                              | PostgreSQL and Redis majors ([PostgreSQL and Redis](#postgresql-and-redis))     |
-| The server images and the compose files | tag and digest together, Node.js minors                                              | the Node.js major ([Node.js](#nodejs)); PostgreSQL and Redis majors             |
-| Terraform providers, Terraform          | the providers' version and checksums together (`terraform`)                          | Terraform's own minor: `required_version` in `versions.tf`, with the tool image |
-| Ubuntu (the runners)                    | nothing                                                                              | [Ubuntu](#ubuntu)                                                               |
+| Part                                    | Dependabot proposes                                                                  | Moved by hand                                                            |
+| --------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| npm packages                            | minors and patches (grouped), majors (one per pull request; Prisma's three together) | merging a major after its release notes; ESLint's majors                 |
+| TypeScript                              | patches                                                                              | [minors and majors](#typescript)                                         |
+| Node.js, `@types/node`                  | `@types/node` minors and patches                                                     | [Node.js](#nodejs)                                                       |
+| pnpm                                    | nothing (it never edits `packageManager`)                                            | [pnpm](#pnpm)                                                            |
+| GitHub Actions                          | new SHA and version comment, in the workflows and `.github/actions/*`                | merging: the auto-merge never merges a change to a workflow or an action |
+| Tool images                             | tag and digest together                                                              | PostgreSQL and Redis majors                                              |
+| The server images and the compose files | tag and digest together, Node.js minors                                              | the Node.js major ([Node.js](#nodejs)); PostgreSQL and Redis majors      |
+| Ubuntu (the runners)                    | nothing                                                                              | [Ubuntu](#ubuntu)                                                        |
 
-Ubuntu, PostgreSQL and Redis, Node.js, pnpm and TypeScript have their steps below.
+<!-- prometeo:begin api,audit -->
+
+With an API, the servers' infrastructure:
+
+| Part                           | Dependabot proposes                                         | Moved by hand                                                                   |
+| ------------------------------ | ----------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Terraform providers, Terraform | the providers' version and checksums together (`terraform`) | Terraform's own minor: `required_version` in `versions.tf`, with the tool image |
+
+PostgreSQL and Redis majors: [PostgreSQL and Redis](#postgresql-and-redis).
+
+<!-- prometeo:end api,audit -->
+
+What moves by hand has its steps below.
 <!-- prometeo:begin mobile -->
 
 The mobile app's parts, with E2E (Android) on the pull request too:
@@ -823,21 +973,27 @@ The mobile app's parts, with E2E (Android) on the pull request too:
 
 ### Ubuntu
 
-CI's runners and the servers run the same Ubuntu LTS, 24.04: `runs-on: ubuntu-24.04` in every
-workflow, never `ubuntu-latest`, the servers' release ([deploy-vps.md](deploy-vps.md#1-what-you-need);
-`droplet_image` in `infra/terraform/digitalocean`), and the `ubuntu` tool image of the cloud-init
-check. GitHub moves `ubuntu-latest` to a new release on its own schedule (Ubuntu 26.04, from
-October 2026), which would change the system of every job without a commit. Dependabot proposes
-only the `ubuntu` image's new digests, since it would read an interim release (24.10, whose
-package archive closes when its nine months of support end) as a minor update. The next LTS moves
-the runners, the servers and that image together, in one pull request with the full CI, once what
-the jobs install on the runner (`apt-get`, Playwright's browser dependencies) supports it and the
-servers' guides have been followed on it.
+CI's runners run one Ubuntu LTS, 24.04: `runs-on: ubuntu-24.04` in every workflow, never
+`ubuntu-latest`. GitHub moves `ubuntu-latest` to a new release on its own schedule (Ubuntu 26.04,
+from October 2026), which would change the system of every job without a commit. The next LTS moves
+in one pull request with the full CI, once what the jobs install on the runner (`apt-get`,
+Playwright's browser dependencies) supports it.
+<!-- prometeo:begin api,audit -->
+
+The servers run the same release ([deploy-vps.md](deploy-vps.md#1-what-you-need); `droplet_image`
+in `infra/terraform/digitalocean`), and so does the `ubuntu` tool image of the cloud-init check.
+Dependabot proposes only that image's new digests, since it would read an interim release (24.10,
+whose package archive closes when its nine months of support end) as a minor update. The next LTS
+moves the runners, the servers and that image together, once the servers' guides have been
+followed on it.
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin mobile -->
 
 With the mobile app, the next LTS also waits for E2E (Android) on it: ccache and the Android
 emulator on the new runner image.
 <!-- prometeo:end mobile -->
+
+<!-- prometeo:begin api,audit -->
 
 ### PostgreSQL and Redis
 
@@ -870,6 +1026,8 @@ moves by hand, every file together, in one pull request with the full CI:
    `pnpm db:migrate` and `pnpm db:seed` for each API ([database.md](database.md)). Redis keeps
    nothing the APIs cannot rebuild: its volume can go.
 5. `pnpm test:integration` and `pnpm iac:check` locally, then CI.
+
+<!-- prometeo:end api,audit -->
 
 ### Node.js
 

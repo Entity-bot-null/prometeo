@@ -50,6 +50,14 @@ repository root.
   the connectors already installed. It generates `openapi/audit-api.json`.
 
 <!-- prometeo:end audit -->
+<!-- prometeo:begin site -->
+
+- **`apps/site`** (package `site`): a static portfolio for a person or a small studio, Astro pages
+  in English and Spanish with no client JavaScript, published on GitHub Pages or served by its own
+  nginx image. A project of its own, unrelated to the product and to Audit Hub. Prioritize
+  accessibility, the Content-Security-Policy and the page budgets.
+
+<!-- prometeo:end site -->
 
 ## Read first
 
@@ -61,6 +69,7 @@ suite; [docs/troubleshooting.md](docs/troubleshooting.md) the errors and their f
 [docs/definition-of-done.md](docs/definition-of-done.md).
 
 - The monorepo, its targets and markers: [docs/monorepo.md](docs/monorepo.md).
+  <!-- prometeo:begin api,audit -->
 - The APIs: [docs/architecture.md](docs/architecture.md),
   [docs/api-conventions.md](docs/api-conventions.md), [docs/authorization.md](docs/authorization.md),
   [docs/database.md](docs/database.md), [docs/error-handling.md](docs/error-handling.md),
@@ -68,6 +77,11 @@ suite; [docs/troubleshooting.md](docs/troubleshooting.md) the errors and their f
   [docs/environment.md](docs/environment.md).
 - The servers: [docs/deploy-vps.md](docs/deploy-vps.md), [docs/ci-cd.md](docs/ci-cd.md),
   [docs/incident-response.md](docs/incident-response.md), [docs/alerting.md](docs/alerting.md).
+  <!-- prometeo:end api,audit -->
+  <!-- prometeo:begin site -->
+- The portfolio site: [docs/site.md](docs/site.md) (running it, making it yours, what its pages
+  may load, publishing it); the workflows: [docs/ci-cd.md](docs/ci-cd.md).
+  <!-- prometeo:end site -->
 - Security and data: [SECURITY.md](SECURITY.md).
   <!-- prometeo:begin mobile -->
 - The mobile app: [docs/mobile-architecture.md](docs/mobile-architecture.md) (layers, navigation,
@@ -113,22 +127,32 @@ pnpm only (`pnpm-lock.yaml`); never `npm`, `yarn` or `bunx` for the project. Run
 repository root; `pnpm --filter <package> <script>` runs one package's own script.
 
 ```sh
-pnpm dev                           # PostgreSQL, Redis, Mailpit up, then every dev server (--only <apps>)
-pnpm db:migrate --name <name>      # a migration from schema.prisma, applied, client regenerated (--app with two APIs)
-pnpm db:seed                       # the development accounts
+pnpm dev                           # the services the apps need, then every dev server (--only <apps>)
 pnpm lint                          # every package's ESLint, then the root's; zero warnings
-pnpm typecheck                     # every package (each client's contract types included), then the tooling
+pnpm typecheck                     # every package, then the tooling
 pnpm test                          # every package's unit and component suites
-pnpm test:integration              # each API against PostgreSQL, Redis and Mailpit (services up)
 pnpm test:e2e                      # the Playwright suites, their apps built first (E2E_SUITES=<suite>,... for some)
 pnpm test:scripts                  # tests of the repository's scripts and of the prometeo CLI
-pnpm contract                      # each API's openapi/*.json, then each client's types
 pnpm prometeo check                # nothing refers to a dropped target; markers well formed
 pnpm verify                        # the local gates: run before declaring a task done
 ```
 
-Run `pnpm lint`, `pnpm typecheck` and `pnpm test` before declaring any task done,
-`pnpm test:integration` when an API changed, and `pnpm verify` before a pull request.
+Run `pnpm lint`, `pnpm typecheck` and `pnpm test` before declaring any task done, and
+`pnpm verify` before a pull request.
+<!-- prometeo:begin api,audit -->
+
+The APIs (PostgreSQL, Redis and Mailpit run in Docker Compose; `pnpm dev` starts them):
+
+```sh
+pnpm db:migrate --name <name>      # a migration from schema.prisma, applied, client regenerated (--app with two APIs)
+pnpm db:seed                       # the development accounts
+pnpm test:integration              # each API against PostgreSQL, Redis and Mailpit (services up)
+pnpm contract                      # each API's openapi/*.json, then each client's types
+```
+
+Run `pnpm test:integration` too when an API changed.
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin mobile -->
 
 The mobile app (EAS CLI is not a project dependency, expo-doctor refuses it: `eas <command>` from a
@@ -191,6 +215,9 @@ needs goes in a `template` block or in `TEMPLATE_ONLY` of the registry
   the layout docs/monorepo.md gives for Markdown; a file of one target goes in `OWNERSHIP` of
   `tooling/prometeo/targets.mjs` ([docs/monorepo.md](docs/monorepo.md#target-markers)).
   `pnpm prometeo check` must pass.
+
+<!-- prometeo:begin api,audit -->
+
 - **Configuration**: an API reads `process.env` only in its `src/env/env.ts` (lint rule); a new
   variable goes in its `src/env/env.schema.ts`, its `.env.example` and docs/environment.md.
   Optional integrations keep working when unconfigured.
@@ -211,6 +238,9 @@ needs goes in a `template` block or in `TEMPLATE_ONLY` of the registry
   `createExternalHttpClient`; `CacheService`, `LockService` and `IdempotencyService`, never Redis,
   Sentry or the OpenTelemetry SDK directly (lint rule). Never `console.log`, never tokens, passwords
   or personal data in logs, analytics or error reports.
+
+<!-- prometeo:end api,audit -->
+
 - **Tests** next to the code: `*.spec.ts(x)` for unit and component tests, `*.int.spec.ts` for an
   API's integration tests (the real app over HTTP on PostgreSQL, with the authorization matrix of
   every owned record), `e2e/<suite>/*.e2e.ts` for the browser suites. Never weaken a test, a lint
@@ -347,3 +377,22 @@ needs goes in a `template` block or in `TEMPLATE_ONLY` of the registry
   `call()`, the access token in memory, Sentry through `src/monitoring` only.
 
 <!-- prometeo:end audit -->
+<!-- prometeo:begin site -->
+
+### The portfolio site
+
+- Every text in `apps/site/src/i18n/en.ts` and `es.ts` in the same change, and every published
+  project in both languages under `src/content/work/<language>/` with the same file name (the
+  build refuses a missing one).
+- No client JavaScript, no inline style, nothing from another origin: the Content-Security-Policy
+  (`script-src 'none'`) refuses them and the JavaScript budget is 0 kB
+  (`apps/site/performance-budget.json`). Motion is CSS only, and still under
+  `prefers-reduced-motion`.
+- Tailwind classes from `apps/site/src/styles/global.css` only, in Tailwind's order (lint); the
+  look changes through the tokens at the top of that file.
+- Covers committed already compressed (WebP or AVIF, about 2000 px wide): no image optimizer runs
+  at build time, and the build refuses one narrower than 1600 px.
+- `SAMPLE` in `src/lib/site.ts` stays `true` until the sample person and projects are replaced;
+  [docs/site.md](docs/site.md) lists every file to change.
+
+<!-- prometeo:end site -->

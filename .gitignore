@@ -54,6 +54,7 @@ e2e-results/
 *.env
 .envrc
 
+# prometeo:begin api,audit
 # Terraform (infra/terraform): the state holds every password of an
 # environment, .terraform/ the downloaded providers, and the variable and
 # backend files one environment's values; only their examples, the tests'
@@ -68,6 +69,7 @@ e2e-results/
 backend.hcl
 crash.log
 crash.*.log
+# prometeo:end api,audit
 
 # Logs
 *.log

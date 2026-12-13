@@ -14,13 +14,14 @@ checked" is not. The pull request template repeats the essentials as a checklist
 
 ## Quality
 
-- [ ] `pnpm verify` passes: format, lint, types (the contract types included), tests with coverage,
-      build, budgets and security; `pnpm test:integration` too when an API changed.
-- [ ] Tests cover the change: unit tests for logic, component tests for new interface, and in an
-      API, unit tests for services and guards and an integration test (HTTP → PostgreSQL) for every
-      route, with the authorization matrix of each owned record
-      ([docs/authorization.md](authorization.md#tests)); an end-to-end test for a new or changed
-      critical journey ([docs/testing.md](testing.md)).
+- [ ] `pnpm verify` passes: format, lint, types, tests with coverage, build, budgets and security.
+- [ ] Tests cover the change: unit tests for logic, component tests for new interface, and an
+      end-to-end test for a new or changed critical journey ([docs/testing.md](testing.md)).
+      <!-- prometeo:begin api,audit -->
+- [ ] In an API: `pnpm test:integration` passes; unit tests for services and guards and an
+      integration test (HTTP → PostgreSQL) for every route, with the authorization matrix of each
+      owned record ([docs/authorization.md](authorization.md#tests)).
+      <!-- prometeo:end api,audit -->
 - [ ] A bug fix comes with the test that failed before the fix.
 - [ ] No new `eslint-disable`, `nosemgrep`, `@ts-expect-error` or type assertion without its reason.
 - [ ] Content that applies to some targets only carries their markers, and `pnpm prometeo check`
@@ -69,9 +70,11 @@ The places the change runs, each tried where it applies.
 - [ ] No tokens, passwords or personal data in logs, breadcrumbs, error reports or analytics.
 - [ ] External input validated: every body, query and parameter by its schema in an API; API
       responses, links and route parameters in the clients.
+      <!-- prometeo:begin api,audit -->
 - [ ] API routes: `@Auth(...)` unless deliberately public, ownership in the query (another user's
       record answers 404), rate limits counted per person or account, not per address alone
       ([docs/security.md](security.md)).
+      <!-- prometeo:end api,audit -->
 - [ ] New data an app keeps or sends has its row in the data inventory
       ([SECURITY.md](../SECURITY.md#data-inventory)), and what belongs to a user is cleared at
       sign-out.
@@ -86,16 +89,25 @@ The places the change runs, each tried where it applies.
 
 ## Contract, configuration and release
 
+      <!-- prometeo:begin api,audit -->
+
 - [ ] API changes: the contract regenerated (`pnpm contract`, the contract and the clients' types
       committed), and backwards compatible with the clients already deployed or installed.
 - [ ] Database changes: a committed migration, safe while the previous version still runs
       ([docs/database.md](database.md#expand-and-contract)).
 - [ ] New variables in the app's env schema, its `.env.example` and the doc that lists them
       ([docs/environment.md](environment.md)).
+      <!-- prometeo:end api,audit -->
+      <!-- prometeo:begin site -->
+- [ ] The portfolio site: every text and every published project in both languages, nothing the
+      Content-Security-Policy refuses, within its budgets ([docs/site.md](site.md)).
+      <!-- prometeo:end site -->
 - [ ] Release impact identified: what each app needs to ship it (a deployment, a migration, a
       variable on the server, a feature flag).
+      <!-- prometeo:begin api,audit -->
 - [ ] Logs, metrics and error reports make the new flow's failures visible; a new alert has its
       runbook.
+      <!-- prometeo:end api,audit -->
       <!-- prometeo:begin mobile -->
 - [ ] The mobile app: the API change works with the app versions still installed, or ships with a
       raised minimum version ([docs/releases.md](releases.md#minimum-supported-version)); new

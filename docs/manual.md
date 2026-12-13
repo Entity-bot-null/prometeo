@@ -36,9 +36,16 @@ Conventions:
   <!-- prometeo:begin audit -->
 - [Audit Hub](#audit-hub)
   <!-- prometeo:end audit -->
+  <!-- prometeo:begin site -->
+- [The portfolio site](#the-portfolio-site)
+  <!-- prometeo:end site -->
+  <!-- prometeo:begin api,audit -->
 - [Environment and configuration](#environment-and-configuration)
+  <!-- prometeo:end api,audit -->
 - [Deployment](#deployment)
+  <!-- prometeo:begin api,audit -->
 - [Operations](#operations)
+  <!-- prometeo:end api,audit -->
 - [Repository settings](#repository-settings)
 - [CI/CD](#cicd)
 - [Keeping the project up to date](#keeping-the-project-up-to-date)
@@ -48,14 +55,17 @@ Conventions:
 
 ## What this project is
 
-A pnpm and Turborepo monorepo created from Prometeo, a template for web, mobile and audit
-projects. A project keeps only the apps of the profile it was created with; `pnpm prometeo status`
+A pnpm and Turborepo monorepo created from Prometeo, a template for web, mobile, audit and
+portfolio projects. A project keeps only the apps of the profile it was created with; `pnpm prometeo status`
 prints that profile and its targets. This project holds:
 
 - **Shared tooling** at the root: the Git hooks, the quality gates, CI/CD, the supply-chain
-  settings, the browser suites (`e2e/`), the contracts (`openapi/`), the server deployments
-  (`deploy/`), Terraform (`infra/`), dashboards and alert rules (`observability/`), and the
-  `pnpm prometeo` command (`tooling/prometeo/`).
+  settings, the browser suites (`e2e/`) and the `pnpm prometeo` command (`tooling/prometeo/`).
+  <!-- prometeo:begin api,audit -->
+- **The server side**, shared by the APIs: the contracts (`openapi/`), the server deployments
+  (`deploy/`), Terraform (`infra/`), dashboards and alert rules (`observability/`), the
+  development services (`docker-compose.yml`).
+  <!-- prometeo:end api,audit -->
   <!-- prometeo:begin api -->
 - **The product API**, the package `api` in `apps/api`: NestJS, PostgreSQL and Redis. Identity
   only (accounts, sessions, sign-up, password recovery, roles, invitations, account deletion);
@@ -79,10 +89,20 @@ prints that profile and its targets. This project holds:
   `apps/audit-panel`), the event contract and the connectors (`packages/audit-*`). It generates
   `openapi/audit-api.json`. Its own guides start at [audit/operations.md](audit/operations.md).
   <!-- prometeo:end audit -->
+  <!-- prometeo:begin site -->
+- **The portfolio site**, the package `site` in `apps/site`: a static portfolio (Astro), in English
+  and Spanish, without client JavaScript; published on GitHub Pages or served by its own nginx
+  image. A project of its own, with no API and no server.
+  <!-- prometeo:end site -->
 
 The layout, the targets, the profiles and the rules every change follows:
-[monorepo.md](monorepo.md). What the stack includes and leaves out on purpose:
+[monorepo.md](monorepo.md).
+<!-- prometeo:begin mobile -->
+
+What the mobile app's stack includes and leaves out on purpose:
 [adr/0001-stack.md](adr/0001-stack.md).
+
+<!-- prometeo:end mobile -->
 
 ## Before you start
 
@@ -92,12 +112,17 @@ The tools, with the version the project expects:
 - **pnpm** 12.5.1 (`packageManager`): `corepack enable` once; from Node.js 25, install Corepack
   first (`npm install -g corepack`).
 - **Git**, current. On Windows, Git for Windows: it brings Git Bash and `openssl`.
-- **Docker** with Compose v2: the development services, the production images, `pnpm sast`,
-  `pnpm lint:workflows`, `pnpm iac:check` and `pnpm observability:check`.
+- **Docker**: the production images, `pnpm sast` and `pnpm lint:workflows`.
+  <!-- prometeo:begin api,audit -->
+- **Docker Compose** v2: the development services, `pnpm iac:check` and
+  `pnpm observability:check`.
+  <!-- prometeo:end api,audit -->
 - **GitHub CLI** (`gh`): the repository settings and the workflows.
 - **Chromium for Playwright**, for the browser suites: `pnpm exec playwright install chromium`,
   once per machine.
+  <!-- prometeo:begin api,audit -->
 - **Terraform** 1.17 (optional): only to build the servers on DigitalOcean.
+  <!-- prometeo:end api,audit -->
   <!-- prometeo:begin mobile -->
 - **Android Studio** with the Android SDK, an emulator and **JDK 17**: Android builds.
 - **Xcode** (macOS only), the version the Expo SDK requires: iOS builds and the simulator.
@@ -138,11 +163,12 @@ push extends it.
 | `app-audit`      | api, mobile, landing, audit      | a mobile product with its own Audit Hub |
 | `platform-audit` | api, web, mobile, landing, audit | both apps with their own Audit Hub      |
 | `audit`          | audit                            | an Audit Hub instance, alone            |
+| `site`           | site                             | a static portfolio, alone               |
 | `full`           | every target                     | the template itself                     |
 
 Only the product's clients combine: the web app, the mobile app or both, always with the product
 API and the landing. Audit Hub runs alone, or embedded in a product (the `-audit` profiles), where
-its connectors can audit the product's own apps.
+its connectors can audit the product's own apps. The portfolio site always runs alone.
 
 ```sh
 pnpm prometeo profiles                                   # the profiles and their targets
@@ -157,8 +183,8 @@ pnpm prometeo remove <target>                            # drop one more target 
 `init` runs on a clean working tree (commit or stash first, or `--force`). It lists what it deletes
 and asks before it applies anything (`--yes` skips the question). Then it deletes the apps,
 folders, root scripts and marked blocks of every target the profile leaves out, renames the root
-package (`--name`), writes `prometeo.json`, runs `pnpm install` to update the lockfile and
-`pnpm contract` to regenerate the APIs' contracts and the clients' types (unless `--no-install`)
+package (`--name`), writes `prometeo.json`, runs `pnpm install` to update the lockfile and, with
+an API, `pnpm contract` to regenerate the contracts and the clients' types (unless `--no-install`)
 and ends with `The project is consistent.` Commit the result. `--targets api,web`
 takes an explicit list instead of a profile; a target that needs another (`web` and `mobile` need
 `api`, `mobile` needs `landing`, `landing` needs `web` or `mobile`) is refused without it. A dropped target cannot be added back.
@@ -208,6 +234,8 @@ generates the code the packages need (each API's Prisma client). It refuses Node
 `engines`, packages published less than seven days ago (`minimumReleaseAge`) and install scripts
 nobody reviewed ([When something fails](#when-something-fails)).
 
+<!-- prometeo:begin api,audit -->
+
 ### Create the environment files
 
 Every `.env` stays on your machine: `.gitignore`, the pre-commit hook and the secret scans refuse
@@ -218,6 +246,8 @@ cp .env.example .env   # the ports Docker Compose publishes; the defaults are fi
 ```
 
 Then one file per app that needs one.
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin api -->
 
 The product API needs one value to start, its token signing secret:
@@ -255,6 +285,8 @@ cp apps/mobile/.env.example apps/mobile/.env
 Every `EXPO_PUBLIC_*` value is compiled into the app and readable by anyone: never a secret.
 <!-- prometeo:end mobile -->
 
+<!-- prometeo:begin api,audit -->
+
 The other apps need no `.env`: nothing reads one. Their `.env.example` lists the few settings they
 take from the command's environment instead ([Environment and configuration](#environment-and-configuration)).
 
@@ -267,12 +299,18 @@ pnpm services:up       # the services the APIs need, on 127.0.0.1 only, waiting 
 ```
 
 It starts PostgreSQL and Mailpit, which every API uses.
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin api -->
 
 With the product API it also starts Redis, which the API's `.env` turns on.
 <!-- prometeo:end api -->
 
+<!-- prometeo:begin api,audit -->
+
 Then each API's database.
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin api -->
 
 <a id="51-first-time"></a>The product API's database (`app`), with the two development accounts:
@@ -302,6 +340,8 @@ The seed prints four accounts, one per role (`admin@example.com` / `admin-passwo
 `pnpm dev:totp` for the current code.
 <!-- prometeo:end audit -->
 
+<!-- prometeo:begin api,audit -->
+
 `--app` names the API; with one API in the project it may be left out. The PostgreSQL volume is
 created with the development and test databases (`deploy/local/db-init.sh` lists them); the
 end-to-end ones (`<db>_e2e`) are created by their suites. A volume
@@ -309,17 +349,18 @@ created before a database was added lacks it: `docker compose down --volumes` (i
 development data) or create it by hand,
 `docker compose exec db psql -U app -c 'CREATE DATABASE <name> OWNER app'`.
 
+<!-- prometeo:end api,audit -->
+
 ### Run it
 
 ```sh
 pnpm dev
 ```
 
-It starts the services if they are stopped, then the dev servers of this project's apps with live
-reload, and prints a box with their addresses under the logs, again after every restart of an API.
-`pnpm dev --only <app>[,<app>]` starts some of them only (and the services only when one is an API);
-`--no-services` skips Docker. `Ctrl+C` stops the servers; `pnpm db:down` stops the services (their
-data stays in Docker volumes). The addresses:
+It starts the services the APIs need if they are stopped, then the dev servers of this project's
+apps with live reload, and prints a box with their addresses under the logs, again after every
+restart of an API. `pnpm dev --only <app>[,<app>]` starts some of them only (and the services only
+when one is an API); `--no-services` skips Docker. `Ctrl+C` stops the servers. The addresses:
 <!-- prometeo:begin api -->
 
 **The product API**: `http://127.0.0.1:3070/api`, its documentation (Swagger UI, never in
@@ -349,9 +390,18 @@ raise alerts within five minutes.
 
 **The mobile app** runs apart, because Metro is interactive: [Run it on a device](#run-it-on-a-device).
 <!-- prometeo:end mobile -->
+<!-- prometeo:begin site -->
+
+**The portfolio site**: `http://localhost:4371`, in Spanish at `/es/`, reloaded on every change
+([The portfolio site](#the-portfolio-site)).
+
+<!-- prometeo:end site -->
+<!-- prometeo:begin api,audit -->
 
 Every email an API sends locally lands in **Mailpit**, `http://localhost:8070`; nothing leaves
-the machine.
+the machine. `pnpm db:down` stops the services (their data stays in Docker volumes).
+
+<!-- prometeo:end api,audit -->
 
 ### Check that every gate passes
 
@@ -359,17 +409,26 @@ Once now, so you know the machine is set up like CI:
 
 ```sh
 pnpm verify              # format, lint, types, tests with coverage, build, budgets, security
-pnpm test:integration    # each API against PostgreSQL, Redis and Mailpit (services up)
 pnpm test:scripts        # the repository scripts' own tests
 pnpm test:e2e            # the browser suites, on the built apps (it builds them first)
 pnpm sast                # Semgrep (Docker)
 pnpm lint:workflows      # actionlint, zizmor, shellcheck (Docker)
+```
+
+What each command prints when it passes:
+[step-by-step.md](step-by-step.md#prove-every-gate-passes).
+<!-- prometeo:begin api,audit -->
+
+The server side's own, then the production-like stacks
+([below](#the-production-like-stacks)):
+
+```sh
+pnpm test:integration    # each API against PostgreSQL, Redis and Mailpit (services up)
 pnpm observability:check # dashboards and alert rules, promtool tests (Docker)
 pnpm iac:check           # Terraform, TFLint, Trivy, cloud-init, the database roles (Docker)
 ```
 
-Then the production-like stacks ([below](#the-production-like-stacks)). What each command prints
-when it passes: [step-by-step.md](step-by-step.md#prove-every-gate-passes).
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin mobile -->
 
 The mobile app's end-to-end flows run on an emulator: [The mobile app's tests](#the-mobile-apps-tests).
@@ -382,17 +441,22 @@ The mobile app's end-to-end flows run on an emulator: [The mobile app's tests](#
 ```sh
 git switch main && git pull
 pnpm install             # when the lockfile changed
-pnpm db:migrate --app <api>   # when someone added a migration
 pnpm dev
 ```
+
+<!-- prometeo:begin api,audit -->
+
+When someone added a migration, apply it before `pnpm dev`: `pnpm db:migrate --app <api>`.
+
+<!-- prometeo:end api,audit -->
 
 ### From a branch to main
 
 1. A branch: `git switch -c <type>/<description>` (types: `feat`, `fix`, `chore`, `docs`,
    `refactor`, `test`, `ci`, `build`, `perf`, `hotfix`, `release`).
 1. The change, code and tests together, following the recipe of [how-to.md](how-to.md) for its
-   kind (a table, an endpoint, a page, a screen, a variable).
-1. `pnpm verify`, and `pnpm test:integration` when an API changed.
+   kind.
+1. `pnpm verify` (and `pnpm test:integration`, when the project has an API and it changed).
 1. Commit with a Conventional Commits message, `feat(<area>): <what>`
    ([CONTRIBUTING.md](../CONTRIBUTING.md#commits)). The hooks: `pre-commit` (staged files: no
    `.env`, secret scan, lint with fixes, format), `commit-msg` (commitlint), `pre-push` (no pushes
@@ -400,6 +464,8 @@ pnpm dev
 1. `git push -u origin HEAD`, `gh pr create --fill`: the pull request template asks what and why,
    how it was tested and the release impact.
 1. **Squash and merge** once **CI passed** and **Conventions** are green and a reviewer approved.
+
+<!-- prometeo:begin api,audit -->
 
 ### Databases and migrations
 
@@ -414,6 +480,8 @@ pnpm db:down                                # stop every service (the data stays
 ```
 
 `<api>` is the API's package; with one API in the project, `--app` may be left out.
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin api -->
 
 `api` is the product API: its schema `apps/api/prisma/schema.prisma`, its database `app`.
@@ -422,6 +490,8 @@ pnpm db:down                                # stop every service (the data stays
 
 `audit-api` is Audit Hub's: its schema `apps/audit-api/prisma/schema.prisma`, its database `audit`.
 <!-- prometeo:end audit -->
+
+<!-- prometeo:begin api,audit -->
 
 Commit each migration; never edit one that was applied, and a step that drops or renames what the
 running version reads needs its `-- contract:` reason
@@ -438,6 +508,8 @@ pnpm contract
 
 It regenerates, for each API of the project, its OpenAPI document, then its clients' types
 (`src/api/schema.d.ts` in each client app).
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin api -->
 
 The product API's document is `openapi/api.json`.
@@ -448,9 +520,13 @@ Audit Hub's is `openapi/audit-api.json`, after its event contract's JSON Schemas
 (`packages/audit-contract/schema/`).
 <!-- prometeo:end audit -->
 
+<!-- prometeo:begin api,audit -->
+
 Commit what changed; never edit them by hand. Each API's drift spec and each client's typecheck fail on a
 contract that no longer matches ([openapi/README.md](../openapi/README.md)). Changes stay
 additive: older clients keep working ([api-conventions.md](api-conventions.md)).
+
+<!-- prometeo:end api,audit -->
 
 ### Tests
 
@@ -459,8 +535,10 @@ The suites, each next to its code ([testing.md](testing.md) says how to write th
 - `pnpm test` (Vitest, or Jest where a package uses it): every package's unit and component tests,
   the OpenAPI drift specs included. `pnpm test:coverage` adds the thresholds, reports in
   `apps/*/coverage/`.
+  <!-- prometeo:begin api,audit -->
 - `pnpm test:integration`: each API over HTTP against PostgreSQL, Redis and Mailpit, on its test
   database (`<db>_test`); the services up.
+  <!-- prometeo:end api,audit -->
 - `pnpm test:e2e`: the browser suites (Playwright), each with the servers it needs, on the
   apps it builds first; with the services up for the suites with an API. `E2E_SUITES=<suite>[,<suite>]`
   runs some only.
@@ -490,7 +568,12 @@ The suites, each next to its code ([testing.md](testing.md) says how to write th
   `E2E_SUITES=audit` (the built API on 3300 and the built panel on 4273, on `audit_e2e`); after a
   change to a connector, `pnpm connector:check`.
   <!-- prometeo:end audit -->
-- `pnpm smoke`: read-only checks of a deployment or a local stack ([Operations](#operations)).
+  <!-- prometeo:begin site -->
+- Portfolio site: `apps/site/src/**/*.spec.ts` (100 % coverage); its browser suite,
+  `E2E_SUITES=site` (the built pages on Astro's preview server).
+  <!-- prometeo:end site -->
+- `pnpm smoke`: read-only checks of a deployment or a local stack
+  ([testing.md](testing.md#smoke-test)).
 
 ### Lint, types and the local gate
 
@@ -526,9 +609,8 @@ refused ([CONTRIBUTING.md](../CONTRIBUTING.md#adding-a-dependency)).
 The API of the product's clients, in `apps/api`: identity only, with the routes each client needs.
 There is no example business feature, table or seed beyond the development
 accounts: your features add modules ([how-to.md](how-to.md#add-an-api-module)), and the contract
-follows. There is no stand-in API either: every client and suite uses this one
-([adr/0013-real-api-only.md](adr/0013-real-api-only.md)). Its modules and layers:
-[architecture.md](architecture.md).
+follows. There is no stand-in API either: every client and suite uses this one. Its modules and
+layers: [architecture.md](architecture.md).
 
 ### Accounts and administrators <a id="56-accounts-and-administrators"></a>
 
@@ -875,6 +957,40 @@ application: [audit/connection-guide.md](audit/connection-guide.md). Its securit
 [audit/incident-response.md](audit/incident-response.md); the legal documents:
 [audit/privacy/README.md](audit/privacy/README.md).
 <!-- prometeo:end audit -->
+<!-- prometeo:begin site -->
+
+## The portfolio site
+
+A static portfolio for a person or a small studio, in `apps/site`: their name, their selected
+work, who they are, what they offer and how to write to them, in English and Spanish. Astro builds
+it into plain HTML and CSS; no page runs JavaScript, and its Content-Security-Policy says so. It
+has no API, no database and no server of its own to look after.
+
+```sh
+pnpm --filter site dev        # http://localhost:4371, reloaded on every change
+pnpm --filter site build      # checks the types and the content, writes apps/site/dist
+pnpm --filter site preview    # serves the build on http://localhost:4371
+pnpm --filter site test       # the specs, 100 % coverage
+E2E_SUITES=site pnpm test:e2e # the browser suite on the built pages
+```
+
+- **Make it yours** (REQUIERE CONFIGURACIÓN): the template ships a sample person and four sample
+  projects. Replace the name, the texts in both languages, the projects and their covers, the
+  share picture and the icon, then set `SAMPLE` to `false` in `apps/site/src/lib/site.ts`: until
+  then every page asks search engines to leave it out. Every file, and the rules for texts,
+  projects, pictures and typefaces: [site.md](site.md#make-it-yours).
+- **The look**: colours, typefaces, sizes and spacing are tokens at the top of
+  `apps/site/src/styles/global.css`, light and dark.
+- **What the pages may load**: this origin only, no script, no inline style; `pnpm perf:check`
+  holds the JavaScript budget at 0 kB and reads every page for anything the policy refuses
+  ([site.md](site.md#what-the-pages-may-load)).
+- **Publishing**: the **Deploy the site** workflow publishes it on GitHub Pages; the image
+  (`apps/site/Dockerfile`) serves it from a server of your own, checked after each deployment with
+  `pnpm smoke --url <origin> --platform site` ([site.md](site.md#publish-it)).
+
+<!-- prometeo:end site -->
+
+<!-- prometeo:begin api,audit -->
 
 ## Environment and configuration
 
@@ -882,7 +998,10 @@ Where configuration lives:
 
 - `.env` (root, from `.env.example`): the ports Docker Compose publishes and the production-like
   stacks' secrets. Never committed.
+
+<!-- prometeo:end api,audit -->
   <!-- prometeo:begin api -->
+
 - `apps/api/.env` (from `apps/api/.env.example`): the product API's settings (database, secrets,
   email, Redis, limits, optional integrations). The API reads them only in
   `apps/api/src/env/env.ts` and refuses to boot with an invalid one, naming it. Every variable, its
@@ -915,6 +1034,9 @@ Where configuration lives:
   its dev server takes its settings from the command's environment
   (`apps/audit-panel/.env.example`).
   <!-- prometeo:end audit -->
+
+<!-- prometeo:begin api,audit -->
+
 - On a server: one file per container in the deployment folder (`api.env`, `migrate.env`, …),
   copied from the `*.env.example` files of `deploy/`; in GitHub, the environments' variables and
   secrets ([Repository settings](#repository-settings)).
@@ -939,7 +1061,18 @@ Each API runs without these and keeps working when one is down ([architecture.md
   `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4378` and Grafana at `http://localhost:3072`
   ([observability.md](observability.md#local-backend)).
 
+<!-- prometeo:end api,audit -->
+
 ## Deployment
+
+<!-- prometeo:begin site -->
+
+The portfolio site is published by hand from the Actions tab (**Deploy the site**, on GitHub
+Pages), or served by its own image from a server of yours: [site.md](site.md#publish-it).
+
+<!-- prometeo:end site -->
+
+<!-- prometeo:begin api,audit -->
 
 Each API of the project deploys with its images to a Linux server of its own, with Docker: the
 reference target ([deploy-vps.md](deploy-vps.md)). Each server holds Caddy for TLS, the images, PostgreSQL with a nightly
@@ -947,6 +1080,8 @@ backup (or a managed one) and Redis. A workflow started by a person publishes th
 commit, checks the server's files, migrates, rolls out, runs the smoke test and rolls back by
 itself; staging first, then the same commit to production after a reviewer approves. On
 DigitalOcean, Terraform builds each server (`infra/terraform/digitalocean`, `pnpm iac:database`).
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin api -->
 
 **The product's server** (`deploy/vps`, on the server `/srv/app`): the API, its migration job and
@@ -982,6 +1117,8 @@ repository holds a product, Audit Hub runs apart from it: its own server, databa
 reviewers.
 <!-- prometeo:end audit -->
 
+<!-- prometeo:begin api,audit -->
+
 Where each part is explained:
 
 - Set up a server: [deploy-vps.md](deploy-vps.md); step by step, with a check after each step:
@@ -994,6 +1131,8 @@ Where each part is explained:
 
 Docker Compose builds the production images from their Dockerfiles and runs them with production
 settings on your machine: not a deployment (no TLS, local credentials, loopback only).
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin api -->
 
 <a id="55-the-production-like-stack"></a>The product:
@@ -1014,6 +1153,8 @@ at `/api`, at `http://localhost:8091`. It needs `AUDIT_JWT_ACCESS_SECRET`, `AUDI
 `pnpm smoke --platform audit --url http://localhost:8091` checks it.
 <!-- prometeo:end audit -->
 
+<!-- prometeo:begin api,audit -->
+
 Each uses the development database. Stop with `Ctrl+C`, then
 `docker compose --profile <profile> down`.
 
@@ -1022,12 +1163,18 @@ Each uses the development database. Stop with `Ctrl+C`, then
 - **Smoke test:** `pnpm smoke --url <public URL> [--api <API URL>] [--release <commit>]` checks a
   deployment or a local stack, read-only, so it is safe against production; the deployment
   workflows run it after every rollout ([testing.md](testing.md#smoke-test)).
+
+<!-- prometeo:end api,audit -->
   <!-- prometeo:begin audit -->
-  `--platform audit` checks Audit Hub's.
+
+`--platform audit` checks Audit Hub's.
   <!-- prometeo:end audit -->
   <!-- prometeo:begin mobile -->
-  `--require-app-links` fails while the mobile app's link files are missing.
+
+`--require-app-links` fails while the mobile app's link files are missing.
   <!-- prometeo:end mobile -->
+<!-- prometeo:begin api,audit -->
+
 - **Backups and restores:** with the database on the server, a nightly backup kept on it and
   copied off it; with a managed database, the provider's backups and point-in-time recovery
   ([deploy-vps.md](deploy-vps.md#backups), [disaster-recovery.md](disaster-recovery.md)). A restore
@@ -1037,11 +1184,17 @@ Each uses the development database. Stop with `Ctrl+C`, then
   [alerting.md](alerting.md)); `pnpm observability:check` tests them locally as CI does. The uptime
   checks: [observability.md](observability.md#uptime-monitoring).
 - **Incidents:** the runbooks, one per alert, in [incident-response.md](incident-response.md).
+
+<!-- prometeo:end api,audit -->
   <!-- prometeo:begin audit -->
+
 - **Audit Hub's operations:** its runbooks ([audit/incident-response.md](audit/incident-response.md)),
   the integrity checkpoints kept outside it, privacy requests and the end of an application
   ([audit/operations.md](audit/operations.md#privacy-requests-accounts-and-the-end-of-an-application)).
   <!-- prometeo:end audit -->
+
+<!-- prometeo:begin api,audit -->
+
 - **The servers:** old images removed and a reboot when needed, every month
   ([deploy-vps.md](deploy-vps.md#keep-the-server-healthy)); a setting or a secret changed
   ([deploy-vps.md](deploy-vps.md#change-a-setting-or-a-secret)); a server lost
@@ -1049,6 +1202,8 @@ Each uses the development database. Stop with `Ctrl+C`, then
 
 `pnpm iac:check` and `pnpm observability:check` check the servers' code locally (Docker), as CI
 does.
+
+<!-- prometeo:end api,audit -->
 
 ## Repository settings
 
@@ -1104,6 +1259,10 @@ The environments and what each holds:
   secrets `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`. The repository variable `AUDIT_DEPLOY_TARGET=vps`
   (`DEPLOY_TARGET` when it is unset).
   <!-- prometeo:end audit -->
+  <!-- prometeo:begin site -->
+- `github-pages`: the portfolio site's publication, created by GitHub when Pages is set to
+  **GitHub Actions** (Settings → Pages); add a required reviewer if publishing needs one.
+  <!-- prometeo:end site -->
 
 Every secret and variable, where it lives and what reads it:
 [ci-cd.md](ci-cd.md#secrets-and-variables).
@@ -1140,6 +1299,10 @@ Every secret and variable, where it lives and what reads it:
   `preview` or `production` (optionally submitted), an OTA update (optionally staged), or a
   rollback.
   <!-- prometeo:end mobile -->
+  <!-- prometeo:begin site -->
+- **Deploy the site** (by hand): the site built for its Pages address and published
+  ([The portfolio site](#the-portfolio-site)).
+  <!-- prometeo:end site -->
 
 No pull request can publish, deploy, sign or release: [ci-cd.md](ci-cd.md#what-protects-production).
 Every workflow, its trigger and its secrets: [ci-cd.md](ci-cd.md#workflows).
@@ -1159,20 +1322,29 @@ Every workflow, its trigger and its secrets: [ci-cd.md](ci-cd.md#workflows).
   <!-- prometeo:end mobile -->
 - **What Dependabot never proposes:** a Node.js LTS major (each October), pnpm, TypeScript,
   PostgreSQL and Redis majors, the pinned tool versions ([ci-cd.md](ci-cd.md#keeping-the-stack-current)).
-  A PostgreSQL major is a dump and restore ([ci-cd.md](ci-cd.md#postgresql-and-redis)).
+  <!-- prometeo:begin api,audit -->
+- **A PostgreSQL major** is a dump and restore ([ci-cd.md](ci-cd.md#postgresql-and-redis)).
+  <!-- prometeo:end api,audit -->
 - **Prometeo itself:** a project created from it does not follow it automatically; compare a
   release's changes and bring over what you need.
 
 The maintenance calendar:
 
-| When                        | What                                                                                                                                                                                                                            |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Every week                  | Dependabot's pull requests; the DAST results (Mondays)                                                                                                                                                                          |
-| Every month (each server)   | Remove old images, keeping the running release and the rollback target; reboot when `/var/run/reboot-required` exists ([deploy-vps.md](deploy-vps.md#keep-the-server-healthy))                                                  |
-| Every quarter               | The audit exceptions (`audit.ignore`) and security `overrides` of `pnpm-workspace.yaml` (remove an override once `pnpm why <package>` shows a fixed version without it); the pinned tool versions; tokens that expire           |
-| Every quarter (each server) | A restore drill ([disaster-recovery.md](disaster-recovery.md#restore-testing)), a test alert through the routing ([alerting.md](alerting.md#escalation-requiere-configuración)), the copy of the backups off the server checked |
+| When          | What                                                                                                                                                                                                                  |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every week    | Dependabot's pull requests; the DAST results (Mondays)                                                                                                                                                                |
+| Every quarter | The audit exceptions (`audit.ignore`) and security `overrides` of `pnpm-workspace.yaml` (remove an override once `pnpm why <package>` shows a fixed version without it); the pinned tool versions; tokens that expire |
 
-The calendar above holds for every server of the project.
+<!-- prometeo:begin api,audit -->
+
+Each server of the project also:
+
+| When          | What                                                                                                                                                                                                                            |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every month   | Remove old images, keeping the running release and the rollback target; reboot when `/var/run/reboot-required` exists ([deploy-vps.md](deploy-vps.md#keep-the-server-healthy))                                                  |
+| Every quarter | A restore drill ([disaster-recovery.md](disaster-recovery.md#restore-testing)), a test alert through the routing ([alerting.md](alerting.md#escalation-requiere-configuración)), the copy of the backups off the server checked |
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin mobile -->
 
 With the mobile app also: every release, a preview build tested on devices before production;
@@ -1192,12 +1364,14 @@ Root scripts, `pnpm <script>`. A project has those of its apps only.
 ### Development
 
 - `pnpm install`: dependencies, the Git hooks, each package's generated code.
-- `pnpm dev [--only <app>[,<app>]] [--no-services]`: the services, then the dev servers, and a box
-  with their addresses.
+- `pnpm dev [--only <app>[,<app>]] [--no-services]`: the services the APIs need, then the dev
+  servers, and a box with their addresses.
+- `pnpm generate`: each package's generated code (an API's Prisma client, Astro's types).
+  <!-- prometeo:begin api,audit -->
 - `pnpm services:up`: the services the APIs need (PostgreSQL, Mailpit, Redis), in Docker, waiting
   until healthy.
 - `pnpm db:up` / `pnpm db:down`: PostgreSQL alone / stop every service (the data stays).
-- `pnpm generate`: each package's generated code (an API's Prisma client, for example).
+  <!-- prometeo:end api,audit -->
   <!-- prometeo:begin mobile -->
 - `pnpm start`: Metro for an installed development build. `pnpm android` / `pnpm ios`: compile,
   install and run a development build. `pnpm prebuild`: regenerate `apps/mobile/android/` and
@@ -1208,6 +1382,8 @@ Root scripts, `pnpm <script>`. A project has those of its apps only.
   development accounts' current code.
   <!-- prometeo:end audit -->
 
+<!-- prometeo:begin api,audit -->
+
 ### Databases and contracts
 
 - `pnpm db:migrate [--app <api>] [--name <name>]`: create a migration from the schema's changes,
@@ -1215,6 +1391,8 @@ Root scripts, `pnpm <script>`. A project has those of its apps only.
 - `pnpm db:deploy [--app <api>]`: apply the committed migrations only.
 - `pnpm db:seed [--app <api>]`: the development accounts (local databases only).
 - `pnpm contract`: the contracts, then the clients' types.
+
+<!-- prometeo:end api,audit -->
 
 ### Quality
 
@@ -1230,7 +1408,9 @@ Root scripts, `pnpm <script>`. A project has those of its apps only.
 ### Tests
 
 - `pnpm test` / `pnpm test:coverage`: unit and component tests.
+  <!-- prometeo:begin api,audit -->
 - `pnpm test:integration`: each API against PostgreSQL, Redis and Mailpit.
+  <!-- prometeo:end api,audit -->
 - `pnpm test:e2e`: the browser suites; `E2E_SUITES` picks some.
 - `pnpm test:scripts`: the repository scripts' tests.
   <!-- prometeo:begin mobile -->
@@ -1249,10 +1429,12 @@ Root scripts, `pnpm <script>`. A project has those of its apps only.
 
 - `pnpm smoke`: the read-only smoke test (`--url`, `--api`, `--release`, `--platform`,
   `--require-app-links`).
+  <!-- prometeo:begin api,audit -->
 - `pnpm iac:check`: Terraform (fmt, validate, tests), TFLint, Trivy, cloud-init, the database roles
   (Docker). `pnpm iac:database`: the managed database's roles, from the server Terraform built.
 - `pnpm observability:check`: the dashboards and alert rules against the metric catalogs and the
   runbooks, then promtool (Docker).
+  <!-- prometeo:end api,audit -->
   <!-- prometeo:begin audit -->
 - `pnpm connector <command> --target <project>` and `pnpm connector:check`: Audit Hub's
   connectors.
@@ -1265,17 +1447,25 @@ task of one package with its dependencies.
 ## When something fails
 
 Every message the tools print, with its fix: [troubleshooting.md](troubleshooting.md); the
-end-to-end specifics: [testing.md](testing.md#end-to-end); when production misbehaves:
-[incident-response.md](incident-response.md). The most common:
+end-to-end specifics: [testing.md](testing.md#end-to-end).
+<!-- prometeo:begin api,audit -->
+
+When production misbehaves: [incident-response.md](incident-response.md).
+
+<!-- prometeo:end api,audit -->
+
+The most common:
 
 - `ERR_PNPM_NO_MATURE_MATCHING_VERSION`: a release younger than seven days; use the previous one
   or wait.
 - `ERR_PNPM_UNSUPPORTED_ENGINE`: Node.js older than 24.15.
+  <!-- prometeo:begin api,audit -->
 - `pnpm services:up`: "port is already allocated": another project holds it; another port in the
   root `.env`, and the URL in the APIs' `.env` files to match.
 - An API stops at boot naming a variable: fix it in its `.env` ([environment.md](environment.md)).
 - `Cannot reach PostgreSQL` in `pnpm test:integration`: `pnpm services:up` (or `DATABASE_URL`
   pointing at a server).
+  <!-- prometeo:end api,audit -->
 - `prometeo: the project still refers to what was dropped`: the lines it lists name a dropped
   app, or (in a doc) a file of a dropped target; mark them for their target or remove them, then `pnpm prometeo check`.
   <!-- prometeo:begin mobile -->
@@ -1302,11 +1492,19 @@ end-to-end specifics: [testing.md](testing.md#end-to-end); when production misbe
 
 ### Local ports
 
-Each moves from the root `.env`:
+<!-- prometeo:begin api,audit -->
+
+The services' move from the root `.env`:
 
 - PostgreSQL 5470; Redis 6470; Mailpit SMTP 1070 and web UI 8070.
 - The OpenTelemetry backend: OTLP 4378, Grafana 3072, Prometheus 9170.
+
+<!-- prometeo:end api,audit -->
+
+The apps':
+
   <!-- prometeo:begin api -->
+
 - The product API 3070; the production-like stack 8090.
   <!-- prometeo:end api -->
   <!-- prometeo:begin web -->
@@ -1321,10 +1519,17 @@ Each moves from the root `.env`:
   <!-- prometeo:begin audit -->
 - Audit Hub's API 3071 and panel 5171; its stack 8091; end to end, the API 3300 and the panel 4273.
   <!-- prometeo:end audit -->
+  <!-- prometeo:begin site -->
+- The portfolio site's dev and preview server 4371.
+  <!-- prometeo:end site -->
+
+<!-- prometeo:begin api,audit -->
 
 ### Development accounts
 
 Local databases only; the seeds refuse any other.
+
+<!-- prometeo:end api,audit -->
 <!-- prometeo:begin api -->
 
 The product API: `admin@example.com` / `admin-password` and `member@example.com` /
@@ -1344,19 +1549,25 @@ second factor `JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP`.
 - [engineering-standards.md](engineering-standards.md),
   [definition-of-done.md](definition-of-done.md), [CONTRIBUTING.md](../CONTRIBUTING.md): the
   rules; when a change is done; the workflow.
-- [how-to.md](how-to.md), [template/bootstrap.md](template/bootstrap.md): recipes for the usual
-  changes; starting a project and its placeholders.
-- [testing.md](testing.md), [error-handling.md](error-handling.md): tests; errors end to end.
-- [environment.md](environment.md), [observability.md](observability.md),
-  [security.md](security.md), [SECURITY.md](../SECURITY.md): variables; logs, traces, metrics;
-  the security design; the threat model and the supply chain.
-- [ci-cd.md](ci-cd.md), [deploy-vps.md](deploy-vps.md), [disaster-recovery.md](disaster-recovery.md),
-  [load-testing.md](load-testing.md): workflows and settings; the servers; backups and restores;
-  load tests.
-- [alerting.md](alerting.md), [incident-response.md](incident-response.md),
-  [troubleshooting.md](troubleshooting.md), [production-readiness.md](production-readiness.md):
-  SLOs and alerts; the runbooks; every error message; the release checklist.
+- [how-to.md](how-to.md): recipes for the usual changes.
+  <!-- prometeo:begin template -->
+- [template/bootstrap.md](template/bootstrap.md): starting a project from the template and its
+  placeholders.
+  <!-- prometeo:end template -->
+- [testing.md](testing.md), [troubleshooting.md](troubleshooting.md): tests; every error message.
+- [SECURITY.md](../SECURITY.md), [ci-cd.md](ci-cd.md): the threat model and the supply chain;
+  workflows and settings.
 - [adr/](adr/README.md): the decisions and their reasons.
+  <!-- prometeo:begin api,audit -->
+- [error-handling.md](error-handling.md), [environment.md](environment.md),
+  [observability.md](observability.md), [security.md](security.md): errors end to end; variables;
+  logs, traces, metrics; the security design.
+- [deploy-vps.md](deploy-vps.md), [disaster-recovery.md](disaster-recovery.md),
+  [load-testing.md](load-testing.md): the servers; backups and restores; load tests.
+- [alerting.md](alerting.md), [incident-response.md](incident-response.md),
+  [production-readiness.md](production-readiness.md): SLOs and alerts; the runbooks; the release
+  checklist.
+  <!-- prometeo:end api,audit -->
 - [branching.md](branching.md), [commits.md](commits.md), [code-review.md](code-review.md),
   [git-hooks.md](git-hooks.md), [definition-of-ready.md](definition-of-ready.md): branches,
   commit titles, review, hooks, when a story can start.
@@ -1375,3 +1586,6 @@ second factor `JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP`.
   [audit/connection-guide.md](audit/connection-guide.md), [audit/security.md](audit/security.md),
   [audit/incident-response.md](audit/incident-response.md), [audit/adr/](audit/adr/): Audit Hub.
   <!-- prometeo:end audit -->
+  <!-- prometeo:begin site -->
+- [site.md](site.md): the portfolio site.
+  <!-- prometeo:end site -->

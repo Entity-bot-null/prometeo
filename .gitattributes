@@ -13,8 +13,10 @@
 *.woff binary
 *.woff2 binary
 
+# prometeo:begin api,audit
 # Derived from the contracts (openapi/*.json): collapsed in pull request
 # diffs. The contracts themselves are NOT marked, their diff is what reviewers
 # must read. Nor is pnpm-lock.yaml: a supply-chain change shows only there.
 apps/*/src/api/schema.d.ts linguist-generated=true
 packages/audit-contract/schema/** linguist-generated=true
+# prometeo:end api,audit

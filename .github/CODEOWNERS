@@ -64,7 +64,9 @@
 # Schema, migrations and the API contracts.
 # /apps/api/prisma/                          @your-org/backend
 # prometeo:end api
+# prometeo:begin api,audit
 # /openapi/                                  @your-org/backend @your-org/frontend @your-org/mobile
+# prometeo:end api,audit
 # prometeo:begin mobile
 # Native configuration, signing and releases: a mistake here ships to stores.
 # /apps/mobile/app.config.ts                 @your-org/mobile-leads
@@ -79,6 +81,7 @@
 # Server images and the local services.
 # Dockerfile                                 @your-org/backend
 # /.dockerignore                             @your-org/backend
+# prometeo:begin api,audit
 # /docker-compose.yml                        @your-org/backend
 # The servers (the product's deploy/vps, Audit Hub's deploy/audit-vps):
 # their deployments, their infrastructure, and the dashboards and alerts
@@ -86,13 +89,22 @@
 # /deploy/                                   @your-org/backend
 # /infra/                                    @your-org/backend
 # /observability/                            @your-org/backend
+# prometeo:end api,audit
+# prometeo:begin landing,web
 # The public web image's routes and headers: after /deploy/, so they win.
 # /deploy/web-image/nginx/                   @your-org/security-reviewers
+# prometeo:end landing,web
+# prometeo:begin site
+# The portfolio site's web server: its headers and Content-Security-Policy.
+# /apps/site/nginx/                          @your-org/security-reviewers
+# prometeo:end site
 # Gates: CI, hooks and the checks they run. Owning these is what keeps the
 # rules above from being edited away.
 # /.github/                                  @your-org/maintainers
+# prometeo:begin api,audit
 # The rules of the dynamic analysis live in .github/: after it, so they win.
 # /.github/zap-rules*.tsv                    @your-org/security-reviewers
+# prometeo:end api,audit
 # /.husky/                                   @your-org/maintainers
 # /scripts/                                  @your-org/maintainers
 # /eslint.config.mjs                         @your-org/maintainers

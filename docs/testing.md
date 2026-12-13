@@ -822,6 +822,7 @@ The build is the slow part, and is kept short:
 ```sh
 pnpm dev --only api                             # terminal 1: PostgreSQL, Redis, Mailpit, the API on :3070
 # terminal 2, with the emulator running:
+pnpm db:migrate --app api                       # once, on a new database: its tables
 pnpm db:seed --app api                          # before every run: the example accounts
 export APP_VARIANT=e2e EXPO_PUBLIC_APP_ENV=development EXPO_PUBLIC_API_URL=http://localhost:4010
 pnpm --filter mobile exec expo prebuild --platform android --clean --no-install
@@ -861,6 +862,13 @@ Afterwards `apps/mobile/android/` holds the `e2e` variant: `pnpm prebuild` befor
     in the repository, and CI keeps checking the isolated layout;
   - or avoid all of this: build in WSL 2, or with EAS (`eas build --profile e2e --platform android`
     in `apps/mobile`), and run only the emulator and Maestro on Windows.
+
+**On an Android phone** instead of an emulator: USB debugging on, the phone connected (`adb devices`
+lists it) and unlocked, and the release build for its architecture, `arm64-v8a` on almost every
+phone (`-PreactNativeArchitectures=arm64-v8a`); `adb reverse` gives the phone the same
+`localhost:4010`. Leave out the two `adb shell settings` lines and the launcher restart, which are
+for emulators. On a machine short of memory, build with `--max-workers=2`: in parallel, the Kotlin
+compiler and the C++ compilers of the native modules take several gigabytes at once.
 
 **The stack suite locally**, on the same build and with the API still running, after the main suite
 (or instead of it): `pnpm test:e2e:mobile:stack -e MAILPIT_URL=http://localhost:8070`. It signs up

@@ -92,7 +92,10 @@ jobs:
           tags: scan/${{ matrix.image }}:${{ steps.commit.outputs.sha }}
           build-contexts: ${{ steps.base.outputs.contexts }}
           cache-from: type=gha,scope=${{ matrix.image }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+          # The cache only saves time: when the cache service fails to store a
+          # layer (it answers "not_found" now and then), the image is still
+          # checked, with a warning instead of a failed gate.
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }},ignore-error=true
       # Operating system packages and every Node.js package in the image. Only
       # advisories with a published fix fail: those are the ones a rebuild or
       # an update can remove (docs/security.md#container-images).

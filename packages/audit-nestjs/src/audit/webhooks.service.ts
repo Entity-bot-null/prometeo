@@ -127,9 +127,17 @@ export class WebhooksService {
     data: ActionRequest,
     config: AuditConfig,
   ): Promise<WebhookStatus> {
-    const handler = this.handlers.responseActions?.[data.action];
+    // Only a handler the project registered itself (an own property, never one
+    // inherited from Object.prototype), for an action its configuration allows.
+    const handlers = this.handlers.responseActions;
+    const handler =
+      config.responseActions.includes(data.action) &&
+      handlers !== undefined &&
+      Object.hasOwn(handlers, data.action)
+        ? handlers[data.action]
+        : undefined;
     let result: 'succeeded' | 'failed' | 'refused' | 'unsupported';
-    if (!config.responseActions.includes(data.action) || handler === undefined) {
+    if (handler === undefined) {
       result = 'unsupported';
     } else if (Date.parse(data.expiresAt) <= this.clock()) {
       result = 'refused';

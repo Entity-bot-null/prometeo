@@ -13,6 +13,18 @@ runs:
       with:
         path: ~/.cache/ms-playwright
         key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+    # The runner's image also lists Microsoft's package repository, which the
+    # browser's dependencies do not come from. When that repository answers
+    # 403 or unsigned, apt-get update fails, and the job with it: Ubuntu's own
+    # archive is enough.
+    - name: Leave out the runner's Microsoft package source
+      shell: bash
+      run: |
+        for source in /etc/apt/sources.list.d/*; do
+          if grep -q 'packages.microsoft.com' "$source" 2>/dev/null; then
+            sudo rm -f -- "$source"
+          fi
+        done
     - name: Install the browser
       if: steps.browsers.outputs.cache-hit != 'true'
       shell: bash

@@ -457,6 +457,15 @@ describe('WebhooksService', () => {
         { responseActions: { disable_account: () => Promise.resolve('succeeded' as const) } },
         ['revoke_sessions', 'disable_account'],
       ],
+      [
+        'whose handler is only inherited, not registered',
+        {
+          responseActions: Object.create({
+            revoke_sessions: () => Promise.resolve('succeeded' as const),
+          }) as AuditHandlers['responseActions'],
+        },
+        ['revoke_sessions'],
+      ],
     ] satisfies [string, AuditHandlers, AuditConfig['responseActions']][])(
       'answers unsupported for an action %s, and records it',
       async (_case, handlers, responseActions) => {

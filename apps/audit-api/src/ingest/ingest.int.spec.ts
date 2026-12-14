@@ -162,6 +162,39 @@ describe('ingestion (integration)', () => {
       expect(Buffer.from(recomputed).equals(Buffer.from(row.contentHash))).toBe(true);
     });
 
+    it('stores a device location at its own precision, approximate or precise', async () => {
+      // A precise position (consent to it) reports its device's accuracy,
+      // under 1 km: five decimals. Any other is cut to two, 1 km at least.
+      const place = {
+        latitude: 19.432608,
+        longitude: -99.133209,
+        capturedAt: new Date().toISOString(),
+      };
+      const res = await send([
+        testEvent(version, 1, {
+          location: { ...place, accuracyM: 5000 },
+          clientDeclared: ['location'],
+        }),
+        testEvent(version, 2, {
+          location: { ...place, accuracyM: 8 },
+          clientDeclared: ['location'],
+        }),
+      ]).expect(200);
+      expect(envelopeOf<Results>(res).data).toMatchObject({ accepted: 2, rejected: 0 });
+      const rows = await t.prisma.eventLocation.findMany({ orderBy: { accuracyM: 'desc' } });
+      expect(
+        rows.map((row) => ({
+          decimals: row.coordinateDecimals,
+          accuracyM: row.accuracyM,
+          latitude: row.latitude.toFixed(row.coordinateDecimals),
+          longitude: row.longitude.toFixed(row.coordinateDecimals),
+        })),
+      ).toEqual([
+        { decimals: 2, accuracyM: 5000, latitude: '19.43', longitude: '-99.13' },
+        { decimals: 5, accuracyM: 8, latitude: '19.43261', longitude: '-99.13321' },
+      ]);
+    });
+
     it('judges every event on its own: one bad event never fails the batch', async () => {
       const res = await send([
         testEvent(version, 1),

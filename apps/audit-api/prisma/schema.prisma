@@ -728,6 +728,8 @@ model EventLocation {
   latitude           Decimal  @db.Decimal(7, 5)
   longitude          Decimal  @db.Decimal(8, 5)
   coordinateDecimals Int      @default(2) @map("coordinate_decimals") @db.SmallInt
+  // 1 km to 100 km for an approximate position, from 1 m for a precise one
+  // (CHECK event_locations_check, in the migrations).
   accuracyM          Int      @map("accuracy_m")
   capturedAt         DateTime @map("captured_at") @db.Timestamptz(3)
 

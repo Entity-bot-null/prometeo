@@ -173,10 +173,13 @@ jobs:
       # One more attempt only when a dependency or a plugin could not be
       # downloaded (the Gradle Plugin Portal and Maven Central refuse some
       # requests from the runners; a pull request's cache is read-only, so it
-      # resolves them all): any other failure fails the step at once.
+      # resolves them all): any other failure fails the step at once. The step
+      # runs with pipefail (shell: bash): without it, "| tee" answers for
+      # Gradle, a failed build never retried and the emulator found no APK.
       - name: Build the release APK (emulator architecture only)
         working-directory: apps/mobile/android
         timeout-minutes: 40
+        shell: bash
         run: |
           ccache --zero-stats > /dev/null
           build() {

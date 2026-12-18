@@ -433,9 +433,18 @@ describe('the registry', () => {
         assert.ok(Object.hasOwn(pkg.scripts, script), `root script ${script} (template)`);
       }
     }
+    // A path inside the folder of an app this project dropped went with it
+    // (a picture of the web app on the landing, in a project without one).
+    const goneApps = TARGET_NAMES.filter((name) => !kept.has(name)).flatMap(
+      (name) => TARGETS[name].apps,
+    );
+    const inGoneApp = (/** @type {string} */ path) =>
+      goneApps.some((app) => path.startsWith(`apps/${app}/`));
     for (const entry of OWNERSHIP) {
       for (const path of entry.paths) {
-        if (!dropped.has(path)) assert.ok(expandPath(REPO, path).length > 0, path);
+        if (!dropped.has(path) && !inGoneApp(path)) {
+          assert.ok(expandPath(REPO, path).length > 0, path);
+        }
       }
     }
   });

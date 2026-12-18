@@ -109,7 +109,10 @@ function checkProfile(profile, options) {
     // then Prettier on the files it rewrote (the copy had no Prettier when
     // `init` ran; the rest of the tree is formatted already).
     { name: 'contract', command: ['pnpm', 'run', '--if-present', 'contract'] },
-    { name: 'format', command: ['pnpm', 'format'] },
+    {
+      name: 'format',
+      command: ['pnpm', 'exec', 'prettier', '--write', '--log-level', 'warn', '.'],
+    },
     ...GATES,
   ];
   try {

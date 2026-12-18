@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { PRIVACY_EMAIL, SHARE_IMAGE, SITE_NAME } from './site';
+import { CONTACT_EMAIL, PRIVACY_EMAIL, SHARE_IMAGE, SITE_NAME } from './site';
 
 // The width and height of a PNG, from its IHDR chunk (the first one).
 function pngSize(file: Buffer) {
@@ -24,8 +24,9 @@ describe('SHARE_IMAGE', () => {
 });
 
 describe('the site', () => {
-  it('has the name of the app, and an address for privacy requests', () => {
+  it('has the name of the app, an address for privacy requests and one to write to', () => {
     expect(SITE_NAME.trim()).not.toBe('');
     expect(PRIVACY_EMAIL).toMatch(/^[^\s@]+@[^\s@]+\.[^\s@]+$/);
+    expect(CONTACT_EMAIL).toMatch(/^[^\s@]+@[^\s@]+\.[^\s@]+$/);
   });
 });

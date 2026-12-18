@@ -1367,15 +1367,30 @@ the profile a project chooses keeps its own. No setting decides it: the parts of
 [target markers](monorepo.md#target-markers) in the shared files and the registry's `OWNERSHIP`
 for its own files (`tooling/prometeo/targets.mjs`), so `pnpm prometeo init` leaves each profile a
 site with its clients only.
+
+The main actions come from `src/lib/actions.ts`: one per client the project has. With no client (a
+landing on its own), the hero's action writes to the project (`CONTACT_EMAIL` in
+`src/lib/site.ts`) and its statement takes the whole width, the get-started section and the hero's
+screens go (`GetStarted.astro` and `HeroScreens.astro`, kept with `web` or `mobile`), and so does
+the account deletion page, which comes with the product API's accounts
+(blocks marked `api`).
 <!-- prometeo:end landing -->
+<!-- prometeo:begin marketing -->
+
+The presentation (blocks marked `marketing`): `Capabilities.astro`, `HowItWorks.astro` and
+`CallToAction.astro` on the home page, their texts and their styles. A project that keeps the
+landing without it (the mobile app alone: the `app` profile) has a home page with the first screen
+and the way to start, the privacy policy and the account deletion page: what the stores require.
+<!-- prometeo:end marketing -->
 <!-- prometeo:begin web -->
 
 The web app (blocks marked `web`):
 
 - **The way in.** "Sign in" in the header and the footer, "Start in your browser" in the hero, the
-  close (`Actions.astro`) and the get-started section (`GetStarted.astro`): all open `/app/`
+  close (`src/lib/actions.ts`) and the get-started section (`GetStarted.astro`): all open `/app/`
   (`APP_LINKS_PATH`, the path the API's `APP_BASE_PATH` and the web image use).
-- **Its picture.** `src/components/fragments/BrowserHome.astro`, a browser window in the hero.
+- **Its picture.** `src/components/fragments/BrowserHome.astro`, a browser window in the hero
+  (`HeroScreens.astro`, which goes with the last client).
 - **Its texts.** What the browser sends and keeps, on the privacy page; "On the web", on the
   account deletion page.
 
@@ -1385,7 +1400,7 @@ The web app (blocks marked `web`):
 The mobile app (blocks marked `mobile`):
 
 - **The way in.** "Get the app" in the header, the footer, the hero and the close
-  (`Actions.astro`; the second button when the web app's is there too), to the get-started
+  (`src/lib/actions.ts`; the second button when the web app's is there too), to the get-started
   section's store badges (`#get-started`, `StoreBadges.astro`, `src/lib/stores.ts`).
 - **Its picture.** `src/components/fragments/HomeScreen.astro`, a phone in the hero (smaller, in
   front of the browser window, when the web app is there too).
@@ -1673,10 +1688,15 @@ parse it in `parseRuntimeConfig` (`apps/web/src/monitoring/runtimeConfig.ts`), a
 **The public web image** (`deploy/web-image`): its default in the `Dockerfile`'s `ENV`, and its
 check in `deploy/web-image/nginx/18-validate-runtime-config.sh`, tested by
 `scripts/validate-runtime-config.test.mjs`: a missing or malformed value stops the container and
-names the variable. `scripts/deploy-vps.test.mjs` checks that the server's settings file names only
-what the image reads.
+names the variable.
 
 <!-- prometeo:end landing,web -->
+<!-- prometeo:begin api -->
+
+On the server, `scripts/deploy-vps.test.mjs` checks that the public web image's settings file names
+only what the image reads.
+
+<!-- prometeo:end api -->
 <!-- prometeo:begin mobile -->
 
 **The mobile app:** its schema in `apps/mobile/src/config/env.schema.ts`, its line in

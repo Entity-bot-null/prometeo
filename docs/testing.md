@@ -1017,6 +1017,7 @@ has this check.
 ```sh
 pnpm profiles:check                               # every profile but full (minutes each)
 node scripts/ci/profiles.mjs --profile web,audit --keep   # some profiles; keep the copies to inspect
+pnpm prometeo check --all                         # the consistency check of every target set (seconds each)
 ```
 
 Both this check and `pnpm connector:check` install copies of the repository, about a gigabyte

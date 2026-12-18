@@ -10,6 +10,11 @@ export const SITE_NAME = 'Template App';
 // An address of the project that someone reads. REQUIERE CONFIGURACIÓN.
 export const PRIVACY_EMAIL = 'privacy@example.com';
 
+// Where people write to the project: the main action of a landing with no
+// client to open (lib/actions.ts). An address of the project that someone
+// reads. REQUIERE CONFIGURACIÓN.
+export const CONTACT_EMAIL = 'hello@example.com';
+
 // The picture shown when a page of the site is shared (Open Graph): a PNG in
 // public/, 1200 × 630 as social networks expect. Its texts are the name and
 // the language codes, so one picture serves every language, beside a sketch

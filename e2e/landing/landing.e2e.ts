@@ -11,8 +11,12 @@ test('the home page says what this is and leads into the product', async ({ page
   await page.goto('/');
   await expect(page).toHaveTitle('Template App · Your product, within reach');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your product, within reach.');
+  // prometeo:begin web,mobile
   const hero = page.getByRole('region', { name: 'Your product, within reach.' });
+  // prometeo:end web,mobile
+  // prometeo:begin marketing
   await expect(page.getByRole('heading', { name: 'What it does' })).toBeVisible();
+  // prometeo:end marketing
   // prometeo:begin web
   // The web app: the preview server has no /app/, the web image serves it.
   await expect(hero.getByRole('img', { name: /The app in a browser/ })).toBeVisible();
@@ -51,13 +55,18 @@ test('a visitor reads the site in Spanish and comes back to English', async ({ p
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 });
 
-test('the footer leads to the privacy and account deletion pages', async ({ page }) => {
+test('the footer leads to the privacy page', async ({ page }) => {
   await page.goto('/');
   const product = page.getByRole('navigation', { name: 'Product' });
   await product.getByRole('link', { name: 'Privacy' }).click();
   await expect(page).toHaveURL(`${LANDING_URL}/privacy/`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Privacy');
   await expect(page.getByText(/This page is a template/)).toBeVisible();
+});
+
+// prometeo:begin api
+test('the footer leads to the account deletion page', async ({ page }) => {
+  await page.goto('/privacy/');
   await page
     .getByRole('navigation', { name: 'Product' })
     .getByRole('link', { name: 'Delete your account' })
@@ -69,6 +78,7 @@ test('the footer leads to the privacy and account deletion pages', async ({ page
     'mailto:privacy@example.com?subject=Delete%20my%20account',
   );
 });
+// prometeo:end api
 
 test('the first key press offers to skip to the content', async ({ page }) => {
   await page.goto('/');
@@ -100,7 +110,14 @@ test('robots.txt and the sitemap give search engines the public pages in both la
   expect(robots).toContain('Disallow: /app/');
   expect(robots).toContain(`Sitemap: ${LANDING_URL}/sitemap-index.xml`);
   const sitemap = await (await request.get('/sitemap-0.xml')).text();
-  for (const path of ['/', '/privacy/', '/delete-account/']) {
+  const pages = [
+    '/',
+    '/privacy/',
+    // prometeo:begin api
+    '/delete-account/',
+    // prometeo:end api
+  ];
+  for (const path of pages) {
     expect(sitemap).toContain(`<loc>${LANDING_URL}${path}</loc>`);
     expect(sitemap).toContain(`<loc>${LANDING_URL}/es${path}</loc>`);
   }

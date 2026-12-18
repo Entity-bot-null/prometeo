@@ -66,10 +66,10 @@ manual, [docs/manual.md](docs/manual.md), explains how everything works and list
 español: [docs/manual.es.md](docs/manual.es.md)).
 <!-- prometeo:begin template -->
 
-**Creating a project from the template?** Choose a profile, shape your copy with
-`pnpm prometeo init`, and check it: the template guide,
-[docs/template/bootstrap.md](docs/template/bootstrap.md), covers it. Shaping a copy deletes the
-guide and this paragraph.
+**Creating a project from the template?** Run `pnpm prometeo init` in your copy: a menu asks what
+the project will have (the mobile app, the web app, the landing page, Audit Hub, the portfolio) and
+shapes the copy to it. The template guide, [docs/template/bootstrap.md](docs/template/bootstrap.md),
+covers it. Shaping a copy deletes the guide and this paragraph.
 
 <!-- prometeo:end template -->
 
@@ -90,32 +90,35 @@ A target is a part a project keeps or drops; a profile is a named set of targets
 ([docs/monorepo.md](docs/monorepo.md)). The template's, as `pnpm prometeo profiles` prints them;
 `prometeo.json` records the ones this project keeps, and `pnpm prometeo status` prints them.
 
-| Profile          | Targets                          | For                                                   |
-| ---------------- | -------------------------------- | ----------------------------------------------------- |
-| `web`            | api, web, landing                | a web product: the API, the web app, the public site  |
-| `app`            | api, mobile, landing             | a mobile product for Android and iOS                  |
-| `platform`       | api, web, mobile, landing        | a product with both clients on one API                |
-| `web-audit`      | api, web, landing, audit         | a web product with its own Audit Hub                  |
-| `app-audit`      | api, mobile, landing, audit      | a mobile product with its own Audit Hub               |
-| `platform-audit` | api, web, mobile, landing, audit | a product with both clients and its own Audit Hub     |
-| `audit`          | audit                            | an Audit Hub instance, for one application or several |
-| `site`           | site                             | a static portfolio for a person or a studio           |
-| `full`           | every target                     | the template itself                                   |
+| Profile                                          | Targets                                       | For                                                   |
+| ------------------------------------------------ | --------------------------------------------- | ----------------------------------------------------- |
+| `web`                                            | api, web                                      | a web product: the API and the web app                |
+| `app`                                            | api, mobile, landing                          | a mobile product, with the pages the stores require   |
+| `platform`                                       | api, web, mobile, landing                     | a product with both clients on one API                |
+| `landing`                                        | landing, marketing                            | a public site on its own                              |
+| `web-landing`, `app-landing`, `platform-landing` | the same as without `-landing`, and marketing | the same product with its public site                 |
+| `<profile>-audit`                                | the same, and audit                           | any of the above with its own Audit Hub               |
+| `audit`                                          | audit                                         | an Audit Hub instance, for one application or several |
+| `site`                                           | site                                          | a static portfolio for a person or a studio           |
+| `full`                                           | every target                                  | the template itself                                   |
 
-| Target    | Apps and packages                                           | Needs            |
-| --------- | ----------------------------------------------------------- | ---------------- |
-| `api`     | the product API                                             | nothing          |
-| `web`     | the web app                                                 | `api`            |
-| `mobile`  | the mobile app                                              | `api`, `landing` |
-| `landing` | the public site                                             | nothing          |
-| `audit`   | Audit Hub: its API, its panel, its contract, its connectors | nothing          |
-| `site`    | the portfolio site                                          | nothing          |
+| Target      | Apps and packages                                                      | Needs             |
+| ----------- | ---------------------------------------------------------------------- | ----------------- |
+| `api`       | the product API                                                        | `web` or `mobile` |
+| `web`       | the web app                                                            | `api`             |
+| `mobile`    | the mobile app                                                         | `api`, `landing`  |
+| `landing`   | the public site: home, privacy policy, account deletion, the app links | nothing           |
+| `marketing` | the landing's presentation: what the product does, how it works        | `landing`         |
+| `audit`     | Audit Hub: its API, its panel, its contract, its connectors            | nothing           |
+| `site`      | the portfolio site                                                     | nothing           |
 
-Only the product's clients combine: the web app, the mobile app or both, always with the API and
-the public site. Audit Hub runs alone, or embedded in a product, where its connectors can audit the
-product's own apps. The mobile app needs the landing because the stores require a public privacy
-policy and a page to request account deletion, and the landing needs a client to lead to. The
-portfolio site stands alone: a project of its own, with no API and no server.
+The product's clients combine: the web app, the mobile app or both, always with the API. The mobile
+app needs the landing because the stores require a public privacy policy and a page to request
+account deletion; without `marketing`, the landing is those pages and a home that leads to the
+stores. The landing can also stand alone, a public site whose main action is the project's contact
+address. Audit Hub runs alone, or embedded in a product, where its connectors can audit the
+product's own apps. The portfolio site stands alone: a project of its own, with no API and no
+server.
 
 ## Stack
 
@@ -222,7 +225,8 @@ providers are optional and off by default.
 
 ## Quick start
 
-A copy of the template is shaped first, `pnpm prometeo init --profile <profile>` with a profile from
+A copy of the template is shaped first, with `pnpm prometeo init` (a menu) or
+`pnpm prometeo init --profile <profile>` with a profile from
 [the table above](#profiles-and-targets); a project created from it already is. Then:
 
 ```sh

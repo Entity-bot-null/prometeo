@@ -25,11 +25,13 @@ import {
   JSON_EDITS,
   keptMarkers,
   PROFILES,
+  profileOf,
   REFERENCE_EXEMPT,
   TARGET_NAMES,
   TEMPLATE_ONLY,
   TARGETS,
   unmetRequirements,
+  withRequirements,
 } from './targets.mjs';
 
 /** @typedef {import('./targets.mjs').TargetName} TargetName */
@@ -227,9 +229,11 @@ export function mentions(line, token) {
 }
 
 /**
- * The targets a profile name or an explicit list stands for.
+ * The targets a profile name or an explicit list stands for. A list brings
+ * the targets its own need (`added`: `web` brings `api`), and takes the name
+ * of the profile it matches, or `custom`.
  * @param {{ profile?: string, targets?: string }} choice
- * @returns {{ profile: string, kept: TargetName[] }}
+ * @returns {{ profile: string, kept: TargetName[], added: { target: TargetName, by: TargetName }[] }}
  */
 export function resolveTargets(choice) {
   if (choice.targets) {
@@ -241,21 +245,16 @@ export function resolveTargets(choice) {
     if (unknown.length > 0) {
       throw new Error(`unknown targets: ${unknown.join(', ')} (known: ${TARGET_NAMES.join(', ')})`);
     }
-    const kept = /** @type {TargetName[]} */ (TARGET_NAMES.filter((name) => names.includes(name)));
-    if (kept.length === 0) throw new Error('a project keeps at least one target');
-    const profile =
-      Object.entries(PROFILES).find(
-        ([, targets]) =>
-          targets.length === kept.length && targets.every((name) => kept.includes(name)),
-      )?.[0] ?? 'custom';
-    return { profile, kept };
+    if (names.length === 0) throw new Error('a project keeps at least one target');
+    const { kept, added } = withRequirements(/** @type {TargetName[]} */ (names));
+    return { profile: profileOf(kept), kept, added };
   }
   const profile = choice.profile ?? '';
   const targets = PROFILES[profile];
   if (!targets) {
     throw new Error(`unknown profile "${profile}" (known: ${Object.keys(PROFILES).join(', ')})`);
   }
-  return { profile, kept: [...targets] };
+  return { profile, kept: [...targets], added: [] };
 }
 
 /**
@@ -318,8 +317,13 @@ function readRootScripts(root) {
  * @param {string} root
  * @param {Plan} plan
  * @param {{ profile: string, name?: string }} options
+ * @returns {string[]} the files it rewrote, relative: stripping a block or
+ *   rewriting a JSON file can leave them unformatted (a blank line too many, a
+ *   list Prettier would put on one line), so the caller formats them
  */
 export function applyPlan(root, plan, options) {
+  /** @type {Set<string>} */
+  const written = new Set();
   for (const path of plan.paths) {
     rmSync(join(root, path), { recursive: true, force: true });
     removeEmptyParents(root, dirname(path));
@@ -331,6 +335,7 @@ export function applyPlan(root, plan, options) {
       markdown: isMarkdown(file),
     });
     writeFileSync(path, text);
+    written.add(file);
   }
   const isDropped = (/** @type {string} */ path) =>
     plan.dropped.some((name) =>
@@ -343,6 +348,7 @@ export function applyPlan(root, plan, options) {
     const json = JSON.parse(text);
     edit(json, isDropped);
     writeFileSync(path, `${JSON.stringify(json, null, 2)}\n`);
+    written.add(file);
   }
   const pkgPath = join(root, 'package.json');
   const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
@@ -358,6 +364,8 @@ export function applyPlan(root, plan, options) {
     profile: options.profile,
     targets: plan.kept,
   });
+  written.add('package.json').add(MANIFEST);
+  return [...written].sort();
 }
 
 /**

@@ -43,7 +43,10 @@ has() {
 
 # The route files (nginx/routes/<name>.conf.template) for the apps present.
 routes() {
-  if has landing; then echo landing; else echo no-landing; fi
+  # prometeo:begin landing
+  if has landing; then echo landing; fi
+  # prometeo:end landing
+  if ! has landing; then echo no-landing; fi
   # prometeo:begin web
   if has web; then echo web; fi
   # prometeo:end web

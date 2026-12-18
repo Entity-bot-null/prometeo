@@ -168,7 +168,8 @@ steps above:
   (`tooling/prometeo/targets.mjs`); what only the template needs (this section, for example) goes
   in a `template` block or in `TEMPLATE_ONLY`.
 - Preview what a profile would leave behind, without shaping this copy:
-  `pnpm prometeo check --profile <profile>`.
+  `pnpm prometeo check --profile <profile>`, or every set the requirements allow:
+  `pnpm prometeo check --all`.
 - Check that every profile still works: `pnpm profiles:check` (or `--profile <a,b>`) shapes a copy
   to each one and runs the consistency check, the docs' links, lint, types, the unit suites and the script tests
   there; the **Profiles** workflow runs it on every pull request. It installs each copy: it takes

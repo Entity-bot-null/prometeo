@@ -163,16 +163,20 @@
       text-decoration-color: currentColor;
     }
 
+    /* prometeo:begin marketing */
     /* The capability under the pointer stays in full ink, the others step
        back to the muted ink (still 4.5:1 or more). */
     .capabilities:has(.capability:hover) .capability:not(:hover) .capability-name {
       color: var(--muted);
     }
+    /* prometeo:end marketing */
   }
 
+  /* prometeo:begin marketing */
   .capability-name {
     transition: color 180ms ease;
   }
+  /* prometeo:end marketing */
 
   /* The second of two buttons side by side (the web app's and the mobile
      app's actions): drawn in outline, in the colour of the text around it. */

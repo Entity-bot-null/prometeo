@@ -1,13 +1,10 @@
 ---
-// The main actions, one per client the project has: the web app opens at
-// /app/, the mobile app's way leads to the store badges further down the home
-// page (the only page with actions). With both, the second is drawn as the
-// secondary button (.button + .button in global.css). Side by side on small
-// screens, stacked beside the sentence on wider ones, where they share its row.
-import { messages, type Locale } from '../i18n';
-// prometeo:begin web
-import { APP_LINKS_PATH } from '../lib/links';
-// prometeo:end web
+// The main actions (lib/actions.ts): one per client the project has, or the
+// project's email without one. With two, the second is drawn as the secondary
+// button (.button + .button in global.css). Side by side on small screens,
+// stacked beside the sentence on wider ones, where they share its row.
+import type { Locale } from '../i18n';
+import { mainActions } from '../lib/actions';
 
 interface Props {
   locale: Locale;
@@ -16,18 +13,12 @@ interface Props {
 }
 
 const { locale, class: className } = Astro.props;
-const t = messages(locale).actions;
 ---
 
 <div class:list={['flex flex-col gap-3 sm:flex-row md:shrink-0 md:flex-col', className]}>
-  {/* prometeo:begin web */}
-  <a href={APP_LINKS_PATH} class="button">
-    {t.openWeb}
-  </a>
-  {/* prometeo:end web */}
-  {/* prometeo:begin mobile */}
-  <a href="#get-started" class="button">
-    {t.getApp}
-  </a>
-  {/* prometeo:end mobile */}
+  {mainActions(locale).map(({ href, label }) => (
+    <a href={href} class="button">
+      {label}
+    </a>
+  ))}
 </div>

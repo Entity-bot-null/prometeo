@@ -100,14 +100,16 @@ The workflows of the project's apps:
 | `profiles.yml` | pull request, push to `main`, weekly, manual | none    | Prometeo itself only: each profile a project can be created with keeps working ([below](#profiles)) |
 
 <a id="profiles"></a>**Profiles** (`profiles.yml`, `pnpm profiles:check`, Prometeo itself only). For
-each profile a project can be created with, `full` aside (`web`, `app`, `platform`, `web-audit`,
-`app-audit`, `platform-audit`, `audit` and `site`; `pnpm prometeo profiles` lists them), one job of a
-matrix runs `scripts/ci/profiles.mjs`, which shapes a throwaway copy of the repository with `pnpm prometeo init`,
-installs it and runs the gates that need no services there: the consistency check
-(`pnpm prometeo check`), the docs' links, lint, type checking, the unit suites and the script
-tests. A marker in the
-wrong place, an import of a dropped app or a test that assumed every app was there fails there, not
-in the first project that hits it. The `full` profile is the template itself, which CI checks.
+each profile, `full` aside (every set the menu of `pnpm prometeo init` can make: `web`, `app`,
+`platform`, `landing`, their `-landing` and `-audit` sets, `audit` and `site`;
+`pnpm prometeo profiles` lists them, and a test keeps the matrix equal to that list), one job of a
+matrix runs `scripts/ci/profiles.mjs`, which shapes a throwaway copy of the repository with
+`pnpm prometeo init`, installs it and runs the gates that need no services there: the consistency
+check (`pnpm prometeo check`), the docs' links, lint, type checking, the unit suites and the script
+tests. One more job, **Every target set**, runs `pnpm prometeo check --all`: the consistency check
+of a copy shaped to each set the requirements allow, the ones `--targets` can make too. A marker in
+the wrong place, an import of a dropped app or a test that assumed every app was there fails there,
+not in the first project that hits it. The `full` profile is the template itself, which CI checks.
 `pnpm prometeo init` deletes this workflow and its script from a project created from the template,
 which has chosen its profile ([monorepo.md](monorepo.md)).
 

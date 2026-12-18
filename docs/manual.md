@@ -154,41 +154,53 @@ push extends it.
 
 ### Choose a profile
 
-| Profile          | Keeps                            | For                                     |
-| ---------------- | -------------------------------- | --------------------------------------- |
-| `web`            | api, web, landing                | a web product                           |
-| `app`            | api, mobile, landing             | a mobile product (Android and iOS)      |
-| `platform`       | api, web, mobile, landing        | one API with both apps                  |
-| `web-audit`      | api, web, landing, audit         | a web product with its own Audit Hub    |
-| `app-audit`      | api, mobile, landing, audit      | a mobile product with its own Audit Hub |
-| `platform-audit` | api, web, mobile, landing, audit | both apps with their own Audit Hub      |
-| `audit`          | audit                            | an Audit Hub instance, alone            |
-| `site`           | site                             | a static portfolio, alone               |
-| `full`           | every target                     | the template itself                     |
+`pnpm prometeo init` asks in a menu what the project will have, and each choice brings what it
+needs: **Mobile app** (with the API and the landing's pages the stores require), **Web app** (with
+the API), **Landing page** (the public site with its presentation), **Audit Hub**, **Portfolio**.
+Arrow keys to move, space to select (or a choice's number), Enter to confirm, Esc to leave. The
+selection is recorded as a profile:
 
-Only the product's clients combine: the web app, the mobile app or both, always with the product
-API and the landing. Audit Hub runs alone, or embedded in a product (the `-audit` profiles), where
-its connectors can audit the product's own apps. The portfolio site always runs alone.
+| Profile           | Keeps                     | For                                                                      |
+| ----------------- | ------------------------- | ------------------------------------------------------------------------ |
+| `app`             | api, mobile, landing      | a mobile app, with the pages the stores ask                              |
+| `web`             | api, web                  | a web app, `/` opens it                                                  |
+| `landing`         | landing, marketing        | a public site alone                                                      |
+| `platform`        | api, web, mobile, landing | one API with both apps                                                   |
+| `<app>-landing`   | the same, and marketing   | `web-landing`, `app-landing`, `platform-landing`: with their public site |
+| `<profile>-audit` | the same, and audit       | any of those with its own Audit Hub                                      |
+| `audit`           | audit                     | an Audit Hub instance, alone                                             |
+| `site`            | site                      | a static portfolio, alone                                                |
+| `full`            | every target              | the template itself                                                      |
+
+The product's clients combine: the web app, the mobile app or both, always with the product API;
+the mobile app always keeps the landing's required pages (privacy policy, account deletion, its
+link files), and the landing page adds the presentation (`marketing`). Audit Hub runs alone, or
+embedded in a product (the `-audit` profiles), where its connectors can audit the product's own
+apps. The portfolio site always runs alone.
 
 ```sh
+pnpm prometeo init                                       # the menu: choose, review the plan, apply
 pnpm prometeo profiles                                   # the profiles and their targets
 pnpm prometeo check --profile <profile>                  # what a project of that profile would still refer to
+pnpm prometeo check --all                                # the same, for every set the requirements allow
 pnpm prometeo init --profile <profile> --name <package> --dry-run   # what it would delete
-pnpm prometeo init --profile <profile> --name <package>  # shape the project
+pnpm prometeo init --profile <profile> --name <package>  # shape the project without the menu
 pnpm prometeo status                                     # this project's profile and targets
 pnpm prometeo check                                      # anything that still refers to a dropped target
-pnpm prometeo remove <target>                            # drop one more target later
+pnpm prometeo remove <target>...                         # drop more targets later
 ```
 
-`init` runs on a clean working tree (commit or stash first, or `--force`). It lists what it deletes
-and asks before it applies anything (`--yes` skips the question). Then it deletes the apps,
-folders, root scripts and marked blocks of every target the profile leaves out, renames the root
-package (`--name`), writes `prometeo.json`, runs `pnpm install` to update the lockfile and, with
-an API, `pnpm contract` to regenerate the contracts and the clients' types (unless `--no-install`)
-and ends with `The project is consistent.` Commit the result. `--targets api,web`
-takes an explicit list instead of a profile; a target that needs another (`web` and `mobile` need
-`api`, `mobile` needs `landing`, `landing` needs `web` or `mobile`) is refused without it. A dropped target cannot be added back.
-Details: [monorepo.md](monorepo.md#profiles).
+`init` runs on a clean working tree (commit or stash first, or `--force`). The menu then asks the
+project's name (the root package's; Enter keeps it) and prints a summary of the plan with the same
+command without the menu; `--profile` and `--targets` list every path. It asks before it applies
+anything (`--yes` skips the question). Then it deletes the apps, folders, root scripts and marked
+blocks of every target left out, renames the root package (`--name`), writes `prometeo.json`, runs
+`pnpm install` to update the lockfile and, with an API, `pnpm contract` to regenerate the contracts
+and the clients' types (unless `--no-install`), formats the files it changed with Prettier, and
+ends with `The project is consistent.` Commit the result. `--targets mobile,web` takes an explicit list instead of a profile, and brings what
+each target needs (`web` and `mobile` bring `api`, `mobile` brings `landing`, `marketing` brings
+`landing`); only `api` without a client is refused. `remove` takes away with a target the ones that
+need it. A dropped target cannot be added back. Details: [monorepo.md](monorepo.md#profiles).
 
 ### Rename it (REQUIERE CONFIGURACIÓN)
 
@@ -927,8 +939,8 @@ What a product changes (REQUIERE CONFIGURACIÓN):
   <!-- prometeo:end mobile -->
   <!-- prometeo:begin landing -->
 
-How to change it: [how-to.md](how-to.md#change-the-landing); the site and the web image:
-[architecture.md](architecture.md#public-site-and-app-links-appslanding).
+How to change it, and how the public web image serves it:
+[how-to.md](how-to.md#change-the-landing).
 <!-- prometeo:end landing -->
 <!-- prometeo:begin audit -->
 

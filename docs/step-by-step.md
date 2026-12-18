@@ -326,13 +326,18 @@ pnpm install
 ### Shape it to its profile
 
 ```
-pnpm prometeo init --profile <profile> --name <repo> --dry-run
-pnpm prometeo init --profile <profile> --name <repo>
+pnpm prometeo init
 ```
 
-The dry run lists what goes: the apps and folders of the targets the profile leaves out, the
-blocks of shared files marked for them, their root scripts. The second command asks before it
-changes anything, then runs `pnpm install` to update the lockfile.
+A menu asks what the project will have: **Mobile app**, **Web app**, **Landing page**, **Audit
+Hub**, **Portfolio**. Arrow keys to move, space to select, Enter to confirm. Each choice brings what
+it needs (the mobile app brings the API and the landing's pages the stores require; the web app, the
+API), and the line under the choices shows the targets kept and the profile. Then it asks the
+project's name (type `<repo>`), prints a summary of what goes with the same command without the
+menu, and asks before it changes anything; then it runs `pnpm install` to update the lockfile and
+formats the files it changed.
+Without the menu: `pnpm prometeo init --profile <profile> --name <repo>`, with `--dry-run` first to
+list every path.
 
 **Check:** it ends with ``The project is consistent. Next: `pnpm verify`, then commit the result.``;
 `pnpm prometeo status` prints your profile and `Check:    consistent`; `ls apps` lists only the

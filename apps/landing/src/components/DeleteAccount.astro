@@ -20,6 +20,12 @@ interface Props {
 
 const { locale } = Astro.props;
 const t = messages(locale).deleteAccount;
+// prometeo:begin mobile
+const inApp = messages(locale).deleteInApp;
+// prometeo:end mobile
+// prometeo:begin web
+const onWeb = messages(locale).deleteOnWeb;
+// prometeo:end web
 const mailto = `mailto:${PRIVACY_EMAIL}?subject=${encodeURIComponent(t.byEmail.subject)}`;
 ---
 
@@ -33,9 +39,9 @@ const mailto = `mailto:${PRIVACY_EMAIL}?subject=${encodeURIComponent(t.byEmail.s
   <p class="text-lead">{t.lead}</p>
   {/* prometeo:begin mobile */}
   <section>
-    <h2>{t.inApp.heading}</h2>
+    <h2>{inApp.heading}</h2>
     <ol>
-      {t.inApp.steps.map((step) => (
+      {inApp.steps.map((step) => (
         <li>{step}</li>
       ))}
     </ol>
@@ -43,9 +49,9 @@ const mailto = `mailto:${PRIVACY_EMAIL}?subject=${encodeURIComponent(t.byEmail.s
   {/* prometeo:end mobile */}
   {/* prometeo:begin web */}
   <section>
-    <h2>{t.onWeb.heading}</h2>
+    <h2>{onWeb.heading}</h2>
     <ol>
-      {t.onWeb.steps.map((step) => (
+      {onWeb.steps.map((step) => (
         <li>{step}</li>
       ))}
     </ol>

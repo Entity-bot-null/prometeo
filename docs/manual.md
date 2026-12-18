@@ -143,8 +143,8 @@ those.
 
 ## Create a project from the template
 
-Once per project, in this order. The [step-by-step guide](step-by-step.md) walks through the same
-with a check after every step.
+Once per project, in this order. The [quick start](quick-start.md) is the short version; the
+[step-by-step guide](step-by-step.md) walks through the same with a check after every step.
 
 ### Get the code
 

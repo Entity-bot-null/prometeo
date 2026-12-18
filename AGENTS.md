@@ -255,9 +255,9 @@ needs goes in a `template` block or in `TEMPLATE_ONLY` of the registry
   human reviewer.
 - **Releases** (builds, store submissions, OTA updates, deployments) are started by people through
   the GitHub workflows, never by an agent.
-- **Bilingual docs**: `docs/manual.md`/`docs/manual.es.md` and `docs/step-by-step.md`/
-  `docs/step-by-step.es.md` exist in English and Spanish: a change to one (a command, a step, a
-  variable) goes to the other in the same change.
+- **Bilingual docs**: `docs/manual.md`/`docs/manual.es.md`, `docs/step-by-step.md`/
+  `docs/step-by-step.es.md` and `docs/quick-start.md`/`docs/quick-start.es.md` exist in English and
+  Spanish: a change to one (a command, a step, a variable) goes to the other in the same change.
 
 <!-- prometeo:begin api -->
 

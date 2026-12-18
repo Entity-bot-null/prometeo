@@ -1,7 +1,9 @@
 # Creating a project from Prometeo
 
 This guide is for the template's own copy: choosing a profile, shaping a copy of Prometeo to it,
-and checking the result. `pnpm prometeo init` deletes this folder, `docs/template/`, with
+and checking the result. The short version, from installing the tools to the running project, is
+the quick start ([quick-start.md](../quick-start.md); en español:
+[quick-start.es.md](../quick-start.es.md)). `pnpm prometeo init` deletes this folder, `docs/template/`, with
 everything else only the template uses ([monorepo.md](../monorepo.md#the-pnpm-prometeo-cli)). What
 comes after, in a shaped project, is in the README's
 [Start a new project](../../README.md#start-a-new-project) and the step-by-step guide

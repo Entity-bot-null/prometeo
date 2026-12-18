@@ -59,7 +59,9 @@ This repository holds:
 <!-- prometeo:end site -->
 
 Everything project-specific is a placeholder marked **REQUIERE CONFIGURACIÓN**: `git grep -n
-"REQUIERE CONFIGURACIÓN"` lists them. **Setting it up?** The step-by-step guide,
+"REQUIERE CONFIGURACIÓN"` lists them. **First time?** The quick start,
+[docs/quick-start.md](docs/quick-start.md), gets it running on your computer in a few steps (en
+español: [docs/quick-start.es.md](docs/quick-start.es.md)). **Setting it up?** The step-by-step guide,
 [docs/step-by-step.md](docs/step-by-step.md), says what to do, in order, with a check after every
 step (en español: [docs/step-by-step.es.md](docs/step-by-step.es.md)). **Using it day to day?** The
 manual, [docs/manual.md](docs/manual.md), explains how everything works and lists every command (en
@@ -642,6 +644,7 @@ product's own.
 
 | Document                                                                                                             | For                                                                                          |
 | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| [docs/quick-start.md](docs/quick-start.md), [.es](docs/quick-start.es.md)                                            | the short way to get it running on your computer, step by step                               |
 | [docs/step-by-step.md](docs/step-by-step.md), [.es](docs/step-by-step.es.md)                                         | what to do, in order, from zero to production                                                |
 | [docs/manual.md](docs/manual.md), [.es](docs/manual.es.md)                                                           | how everything works; every command                                                          |
 | [docs/monorepo.md](docs/monorepo.md)                                                                                 | the monorepo: layout, targets, profiles, the `pnpm prometeo` CLI, markers, the task contract |

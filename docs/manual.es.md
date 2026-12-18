@@ -146,8 +146,8 @@ WSL 2 o las builds de EAS lo evitan.
 
 ## Crea un proyecto a partir de la plantilla
 
-Una vez por proyecto, en este orden. La [guía paso a paso](step-by-step.es.md) recorre lo mismo con
-una comprobación después de cada paso.
+Una vez por proyecto, en este orden. La [guía rápida](quick-start.es.md) es la versión corta; la
+[guía paso a paso](step-by-step.es.md) recorre lo mismo con una comprobación después de cada paso.
 
 ### Obtén el código
 

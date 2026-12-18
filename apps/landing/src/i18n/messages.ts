@@ -4,10 +4,13 @@
 /** A headline as it is set: two lines, broken where the words read best. */
 export type TwoLines = readonly [string, string];
 
+// prometeo:begin marketing
+/** A capability, or a step of how it works: its name and its sentence. */
 export interface Capability {
   readonly name: string;
   readonly description: string;
 }
+// prometeo:end marketing
 
 /** A section of a text page (privacy): a heading and its paragraphs. */
 export interface TextSection {
@@ -27,9 +30,12 @@ export interface Messages {
   };
   /**
    * The ways into the product, one per client the project has: the header,
-   * the hero, the closing section and the footer offer each of them.
+   * the hero, the closing section and the footer offer each of them. With no
+   * client (a landing on its own), the hero offers to write to the project.
    */
   readonly actions: {
+    /** The main action without a client: an email to CONTACT_EMAIL (lib/site.ts). */
+    readonly contact: string;
     // prometeo:begin web
     /** The main action towards the web app (/app/). */
     readonly openWeb: string;
@@ -56,6 +62,7 @@ export interface Messages {
     readonly phone: string;
     // prometeo:end mobile
   };
+  // prometeo:begin marketing
   readonly capabilities: {
     readonly heading: string;
     readonly items: readonly [
@@ -71,6 +78,7 @@ export interface Messages {
     readonly heading: string;
     readonly steps: readonly [Capability, Capability, Capability];
   };
+  // prometeo:end marketing
   /** Where to start: one part per client the project has. */
   readonly getStarted: {
     readonly heading: string;
@@ -88,14 +96,18 @@ export interface Messages {
     };
     // prometeo:end mobile
   };
+  // prometeo:begin marketing
   readonly callToAction: {
     readonly heading: TwoLines;
     readonly body: string;
   };
+  // prometeo:end marketing
   readonly footer: {
     readonly product: string;
     readonly privacy: string;
+    // prometeo:begin api
     readonly deleteAccount: string;
+    // prometeo:end api
     readonly languages: string;
     readonly rights: string;
     readonly backToTop: string;
@@ -123,19 +135,24 @@ export interface Messages {
     readonly templateNotice: string;
     readonly sections: readonly TextSection[];
   };
+  // prometeo:begin api
+  /** The account deletion page: there are accounts only with the product API. */
   readonly deleteAccount: {
     readonly title: string;
     readonly description: string;
     readonly heading: string;
     readonly lead: string;
-    // prometeo:begin mobile
-    readonly inApp: { readonly heading: string; readonly steps: readonly string[] };
-    // prometeo:end mobile
-    // prometeo:begin web
-    readonly onWeb: { readonly heading: string; readonly steps: readonly string[] };
-    // prometeo:end web
     readonly byEmail: { readonly heading: string; readonly body: string; readonly subject: string };
     readonly deleted: TextSection;
     readonly kept: TextSection;
   };
+  // prometeo:end api
+  // prometeo:begin mobile
+  /** The account deletion page's way from the app. */
+  readonly deleteInApp: { readonly heading: string; readonly steps: readonly string[] };
+  // prometeo:end mobile
+  // prometeo:begin web
+  /** The account deletion page's way on the web. */
+  readonly deleteOnWeb: { readonly heading: string; readonly steps: readonly string[] };
+  // prometeo:end web
 }

@@ -1,7 +1,7 @@
 # The public web image (published as `web`): the product's site behind
 # nginx, one origin for everything public (same-origin refresh cookie, no
 # CORS). Which apps it serves depends on which the repository holds
-# (stage.sh); /api is forwarded to the API in every case:
+# (stage.sh), and /api is forwarded to the product API where it has one:
 # prometeo:begin landing
 #   the landing (apps/landing) at / and /es/;
 # prometeo:end landing
@@ -16,8 +16,8 @@
 # The build context is the repository root:
 #   docker build -f deploy/web-image/Dockerfile -t web .
 # APP_ORIGIN (the site's public origin) is required; API_UPSTREAM (default
-# http://api:3000) is where /api goes; the others are optional
-# (docs/environment.md#web-variables).
+# http://api:3000, with the product API) is where /api goes; the others are
+# optional (docs/environment.md#web-variables, where the project has it).
 # prometeo:begin audit
 # Audit Hub's panel has its own image (apps/audit-panel/Dockerfile).
 # prometeo:end audit
@@ -71,10 +71,14 @@ ARG APP_RELEASE=unversioned
 # Runtime settings (docs/environment.md#web-variables): APP_ORIGIN has no
 # default, so a deployment that forgets it stops at start with the variable's
 # name.
-ENV API_UPSTREAM=http://api:3000 \
-    APP_ORIGIN="" \
-    NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
+ENV APP_ORIGIN="" \
     APP_RELEASE=${APP_RELEASE}
+# prometeo:begin api
+# Where /api goes, looked up through the container's nameservers
+# (default.conf.template).
+ENV API_UPSTREAM=http://api:3000 \
+    NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
+# prometeo:end api
 # prometeo:begin web
 # The web app's settings, safe as they are: error tracking stays off until
 # WEB_SENTRY_DSN is set; every page load reports its Web Vitals to the API (0

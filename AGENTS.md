@@ -185,9 +185,11 @@ pnpm connector:check               # each connector in a copy of the product app
 <!-- prometeo:begin template -->
 
 This copy is the template itself, with every target: a change must hold for every profile
-(`web`, `app`, `platform`, `web-audit`, `app-audit`, `platform-audit`, `audit`). Check what a
-profile would leave behind with `pnpm prometeo check --profile <profile>`, and every profile's
-gates with `pnpm profiles:check` (slow: it installs a copy per profile). What only the template
+(`pnpm prometeo profiles`: `web`, `app`, `platform`, `landing`, their `-landing` and `-audit` sets,
+`audit`, `site`) and every other set the requirements allow. Check what a profile would leave
+behind with `pnpm prometeo check --profile <profile>`, every set with `pnpm prometeo check --all`
+(seconds), and every profile's gates with `pnpm profiles:check` (slow: it installs a copy per
+profile). What only the template
 needs goes in a `template` block or in `TEMPLATE_ONLY` of the registry
 ([CONTRIBUTING.md](CONTRIBUTING.md#changing-the-template-itself)).
 

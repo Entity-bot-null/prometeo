@@ -9,6 +9,7 @@ export const en = {
     navigation: 'Main',
   },
   actions: {
+    contact: 'Write to us',
     // prometeo:begin web
     openWeb: 'Start in your browser',
     signIn: 'Sign in',
@@ -32,6 +33,7 @@ export const en = {
       'The app on a phone: its home screen greets the member who signed in, with a button to the account and its settings.',
     // prometeo:end mobile
   },
+  // prometeo:begin marketing
   capabilities: {
     heading: 'What it does',
     items: [
@@ -80,6 +82,7 @@ export const en = {
       },
     ],
   },
+  // prometeo:end marketing
   getStarted: {
     heading: 'Start now',
     // prometeo:begin web
@@ -98,14 +101,18 @@ export const en = {
     },
     // prometeo:end mobile
   },
+  // prometeo:begin marketing
   callToAction: {
     heading: ['Take it', 'with you.'],
     body: 'Create your account, and everything is ready wherever you are.',
   },
+  // prometeo:end marketing
   footer: {
     product: 'Product',
     privacy: 'Privacy',
+    // prometeo:begin api
     deleteAccount: 'Delete your account',
+    // prometeo:end api
     languages: 'Languages',
     rights: 'All rights reserved.',
     backToTop: 'Back to top',
@@ -134,14 +141,21 @@ export const en = {
     description: `What ${SITE_NAME} collects, why, where it is kept, and how to delete it.`,
     heading: 'Privacy',
     templateNotice:
-      'This page is a template. Its sections follow the data the app actually handles; the legal text, the providers and the retention periods are for the project to write before publishing.',
+      'This page is a template. Its sections follow the data the product actually handles; the legal text, the providers and the retention periods are for the project to write before publishing.',
     sections: [
       {
         heading: 'What this covers',
         paragraphs: [
-          `This page explains what ${SITE_NAME} collects, why, where it is kept and how to delete it, for the app and this website.`,
+          `This page explains what ${SITE_NAME} collects, why, where it is kept and how to delete it.`,
         ],
       },
+      {
+        heading: 'What the server records',
+        paragraphs: [
+          'The server that delivers these pages records each request it receives (the address it came from, the page asked for, the time and the name of the browser), to keep the service running and secure. Our hosting provider runs it for us.',
+        ],
+      },
+      // prometeo:begin api
       {
         heading: 'What you give us',
         paragraphs: [
@@ -149,6 +163,7 @@ export const en = {
           'What you create in the app, and a new email address when you ask to change yours.',
         ],
       },
+      // prometeo:end api
       // prometeo:begin web
       {
         heading: 'What your browser sends',
@@ -178,12 +193,14 @@ export const en = {
         ],
       },
       // prometeo:end mobile
+      // prometeo:begin api
       {
         heading: 'Error reports',
         paragraphs: [
           'When error reports are turned on, they carry an anonymous identifier, your device or browser and its system, and what led to the error: never your email address, your name or what you typed.',
         ],
       },
+      // prometeo:end api
       // prometeo:begin mobile
       {
         heading: 'Usage analytics',
@@ -192,6 +209,7 @@ export const en = {
         ],
       },
       // prometeo:end mobile
+      // prometeo:begin api
       {
         heading: 'Emails',
         paragraphs: [
@@ -211,40 +229,24 @@ export const en = {
           'Backups of the database keep a copy until they rotate, after which nothing of a deleted account is left.',
         ],
       },
+      // prometeo:end api
       {
         heading: 'Your choices',
         paragraphs: [
+          // prometeo:begin api
           'You can change your email address and your password whenever you want, and delete your account and everything in it, by yourself or by email.',
+          // prometeo:end api
           `Questions about your data: ${PRIVACY_EMAIL}.`,
         ],
       },
     ],
   },
+  // prometeo:begin api
   deleteAccount: {
     title: 'Delete your account',
     description: `How to delete your ${SITE_NAME} account and everything in it, by yourself or by email.`,
     heading: 'Delete your account',
     lead: 'You can delete your account at any time. It is deleted for good, with everything you created in it.',
-    // prometeo:begin mobile
-    inApp: {
-      heading: 'From the app',
-      steps: [
-        'Open the app and sign in.',
-        'Go to Settings, then Delete account.',
-        'Enter your password and confirm. Your account is deleted at once, and every device signed in to it is signed out.',
-      ],
-    },
-    // prometeo:end mobile
-    // prometeo:begin web
-    onWeb: {
-      heading: 'On the web',
-      steps: [
-        `Open ${SITE_NAME} on the web and sign in.`,
-        'Go to Account, then Delete your account.',
-        'Enter your password and confirm. Your account is deleted at once, and every device signed in to it is signed out.',
-      ],
-    },
-    // prometeo:end web
     byEmail: {
       heading: 'By email',
       body: `If you cannot sign in, write to ${PRIVACY_EMAIL} from the address of your account. We reply to confirm that the request is yours, then delete the account.`,
@@ -265,4 +267,25 @@ export const en = {
       ],
     },
   },
+  // prometeo:end api
+  // prometeo:begin mobile
+  deleteInApp: {
+    heading: 'From the app',
+    steps: [
+      'Open the app and sign in.',
+      'Go to Settings, then Delete account.',
+      'Enter your password and confirm. Your account is deleted at once, and every device signed in to it is signed out.',
+    ],
+  },
+  // prometeo:end mobile
+  // prometeo:begin web
+  deleteOnWeb: {
+    heading: 'On the web',
+    steps: [
+      `Open ${SITE_NAME} on the web and sign in.`,
+      'Go to Account, then Delete your account.',
+      'Enter your password and confirm. Your account is deleted at once, and every device signed in to it is signed out.',
+    ],
+  },
+  // prometeo:end web
 } as const satisfies Messages;

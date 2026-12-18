@@ -839,8 +839,10 @@ Redis.
 
 The landing is static pages built by Astro and styled with Tailwind CSS, in English at `/` and
 Spanish at `/es/` with typed dictionaries (`src/i18n`): the home page, privacy, account deletion
-and the not-found page. It offers the clients the project keeps: the web app, the mobile app or
-both ([how-to.md](how-to.md#the-clients-on-the-landing)). Nothing runs per request and nothing
+(with the product API's accounts) and the not-found page. It offers the clients the project keeps:
+the web app, the mobile app or both, and with neither the project's contact address; the sections
+that present the product are the `marketing` target's
+([how-to.md](how-to.md#the-clients-on-the-landing)). Nothing runs per request and nothing
 ships to the browser but HTML and CSS: a 0 kB JavaScript budget (`performance-budget.json`,
 `pnpm perf:check`) and a CSP with `script-src 'none'` keep it so. What to change for a product (the
 name, the privacy address, the share picture): [manual](manual.md).

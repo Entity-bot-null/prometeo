@@ -4,7 +4,10 @@ import { DEFAULT_LOCALE, LOCALES, type Locale } from './locales';
 import type { Messages } from './messages';
 
 export { DEFAULT_LOCALE, isLocale, LOCALES, type Locale } from './locales';
-export type { Capability, Messages, TextSection, TwoLines } from './messages';
+export type { Messages, TextSection, TwoLines } from './messages';
+// prometeo:begin marketing
+export type { Capability } from './messages';
+// prometeo:end marketing
 
 const DICTIONARIES: Readonly<Record<Locale, Messages>> = { en, es };
 

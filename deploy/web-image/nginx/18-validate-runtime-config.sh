@@ -37,12 +37,14 @@ matches "${APP_ORIGIN:-}" '^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$' ||
 # as /release.json (and the web app's app-config.json).
 matches "${APP_RELEASE:-}" '^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$' ||
   fail APP_RELEASE 'letters, digits, ".", "_", "+", "-"'
+# prometeo:begin api
 # Where /api goes (the image's default: http://api:3000), into the nginx
 # string of proxy_pass: an origin, nothing after it. nginx sends a request to
 # a proxy_pass variable that carries a path to that path, not to its own, so
 # with one every /api/* call would reach the same URL.
 matches "${API_UPSTREAM:-}" '^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$' ||
   fail API_UPSTREAM 'where /api goes, such as http://api:3000: a scheme, a host and an optional port; no path, no trailing slash'
+# prometeo:end api
 
 # prometeo:begin web
 # The web app's runtime settings (app-config.json, its CSP's connect-src).
@@ -76,7 +78,9 @@ if [ -n "${ANDROID_PACKAGE:-}${ANDROID_SHA256_CERT_FINGERPRINTS:-}" ]; then
 fi
 # prometeo:end mobile
 
+# prometeo:begin api
 # From /etc/resolv.conf (15-local-resolvers.envsh): nginx looks API_UPSTREAM up
 # again through it (default.conf.template).
 [ -n "${NGINX_LOCAL_RESOLVERS:-}" ] ||
   fail NGINX_LOCAL_RESOLVERS 'no nameserver in /etc/resolv.conf to look API_UPSTREAM up with'
+# prometeo:end api

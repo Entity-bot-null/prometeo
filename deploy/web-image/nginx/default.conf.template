@@ -1,7 +1,7 @@
 # The public web image (deploy/web-image): one origin for everything public.
 # This file holds what every variant of the image serves: its health and
-# release, /api forwarded to the API, and nothing under /.well-known/ but the
-# files a route below declares. The routes of each app the repository holds
+# release, /api forwarded to the product API (where the project has it), and
+# nothing under /.well-known/ but the files a route below declares. The routes of each app the repository holds
 # are in routes/, staged by stage.sh when the image is built and included at
 # the end of the server block:
 # prometeo:begin landing
@@ -54,12 +54,14 @@ map "${WEB_SENTRY_DSN}" $error_tracking_origin {
 server {
     listen 8080;
     server_name _;
+    # prometeo:begin api
     # API_UPSTREAM is looked up again every 10 s, not once at start: a
     # redeployed API gets a new address, and its old one may by then belong to
     # another service, which would receive the requests (cookies and tokens
     # included). The nameservers come from /etc/resolv.conf (Docker's or the
     # cluster's DNS: NGINX_ENTRYPOINT_LOCAL_RESOLVERS in the Dockerfile).
     resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
+    # prometeo:end api
     root /usr/share/nginx/html;
     server_tokens off;
     access_log /var/log/nginx/access.log app;
@@ -86,6 +88,7 @@ server {
         return 200 '{"release":"${APP_RELEASE}"}';
     }
 
+    # prometeo:begin api
     # ^~: API paths that end like a file name (/api/files/report.pdf) are
     # proxied too, never matched by the static-file locations of the routes.
     location ^~ /api/ {
@@ -145,6 +148,7 @@ server {
         default_type application/json;
         return 413 '{"data":null,"message":"The request body is too large"}';
     }
+    # prometeo:end api
 
     # Nothing lives under /.well-known/ but the exact files a route declares
     # (the app's link files, routes/app-links.conf): an exact location wins

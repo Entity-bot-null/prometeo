@@ -1,6 +1,7 @@
 ---
 // The designed close: the name across the width first, then the product's
-// pages and the languages, then the legal line.
+// pages (the account deletion page with the product API's accounts) and the
+// languages, then the legal line.
 import { LOCALES, localePath, messages, type Locale } from '../i18n';
 // prometeo:begin web
 import { APP_LINKS_PATH } from '../lib/links';
@@ -46,11 +47,13 @@ const year = new Date().getFullYear();
             {t.footer.privacy}
           </a>
         </li>
+        {/* prometeo:begin api */}
         <li>
           <a href={localePath(locale, '/delete-account/')} class="link">
             {t.footer.deleteAccount}
           </a>
         </li>
+        {/* prometeo:end api */}
       </ul>
     </nav>
     <nav aria-labelledby="footer-languages" class="md:col-span-5 md:col-start-8">

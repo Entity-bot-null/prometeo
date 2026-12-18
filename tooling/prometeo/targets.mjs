@@ -6,7 +6,7 @@
 // only when every one of them is dropped.
 
 /**
- * @typedef {'api' | 'web' | 'mobile' | 'landing' | 'audit' | 'site'} TargetName
+ * @typedef {'api' | 'web' | 'mobile' | 'landing' | 'marketing' | 'audit' | 'site'} TargetName
  * @typedef {{
  *   description: string,
  *   requires: TargetName[],
@@ -28,6 +28,8 @@ export const TARGETS = Object.freeze({
   api: {
     description: 'the product API (NestJS, PostgreSQL): identity, openapi/api.json',
     requires: [],
+    // Its sessions are its clients': with neither, no one could sign in.
+    requiresOneOf: ['web', 'mobile'],
     apps: ['api'],
     scripts: [],
   },
@@ -54,12 +56,21 @@ export const TARGETS = Object.freeze({
     ],
   },
   landing: {
-    description: 'the public site (Astro), English and Spanish',
+    // On its own, the pages a published app needs: a home page that leads to
+    // each client (with none, to the project's contact address), the privacy
+    // policy, the account deletion page and the app's link files. The
+    // presentation is `marketing`'s.
+    description: 'the public site (Astro), English and Spanish: home, privacy, account deletion',
     requires: [],
-    // Its calls to action open the web app or the stores: with neither, it
-    // would have no way in.
-    requiresOneOf: ['web', 'mobile'],
     apps: ['landing'],
+    scripts: [],
+  },
+  marketing: {
+    // A part of the landing, not an app: the home page's sections that present
+    // the product (docs/how-to.md#change-the-landing).
+    description: "the landing's presentation: what the product does, how it works, a closing call",
+    requires: ['landing'],
+    apps: [],
     scripts: [],
   },
   audit: {
@@ -196,6 +207,35 @@ export const OWNERSHIP = Object.freeze([
       'apps/landing/src/lib/stores.spec.ts',
       'apps/landing/src/pages/open-in-app.astro',
       'apps/landing/src/pages/es/open-in-app.astro',
+    ],
+  },
+  // The landing's presentation: its sections of the home page, whose places
+  // in shared files are marked marketing.
+  {
+    targets: ['marketing'],
+    paths: [
+      'apps/landing/src/components/Capabilities.astro',
+      'apps/landing/src/components/HowItWorks.astro',
+      'apps/landing/src/components/CallToAction.astro',
+    ],
+  },
+  // Where to start, on each client: the target of the landing's "Get the
+  // app" links, with nothing to offer without a client.
+  {
+    targets: ['web', 'mobile'],
+    paths: [
+      'apps/landing/src/components/GetStarted.astro',
+      'apps/landing/src/components/HeroScreens.astro',
+    ],
+  },
+  // The landing's page on deleting an account: there are accounts only with
+  // the product API.
+  {
+    targets: ['api'],
+    paths: [
+      'apps/landing/src/components/DeleteAccount.astro',
+      'apps/landing/src/pages/delete-account.astro',
+      'apps/landing/src/pages/es/delete-account.astro',
     ],
   },
   // The public site.
@@ -438,21 +478,34 @@ export const REFERENCE_EXEMPT = Object.freeze([
 ]);
 
 /**
- * The profiles. Only the product's clients combine, always with the product
- * API and the public site: the web app, the mobile app or both. Audit Hub
- * runs alone, or embedded in a product (the `-audit` profiles), where its
- * connectors can audit the product's apps (`pnpm connector add`). The
- * portfolio site stands alone: it is a project of its own, and only the
- * template itself holds it next to the others.
+ * The profiles: the names of the sets a project usually keeps, the ones the
+ * menu of `pnpm prometeo init` can make (CHOICES), each checked by the
+ * template's CI. A product has one client or both, with the product API: the
+ * web app (`web`), the mobile app (`app`, which keeps the landing's pages the
+ * stores require) or both (`platform`); `-landing` adds the landing with its
+ * presentation. The landing can also stand alone. Audit Hub runs alone, or
+ * with any of them (`-audit`), where its connectors can audit the product's
+ * apps (`pnpm connector add`). The portfolio site stands alone: it is a
+ * project of its own, and only the template itself holds it next to the
+ * others. Any other set that meets the requirements works too
+ * (`--targets`), recorded as `custom`.
  * @type {Readonly<Record<string, readonly TargetName[]>>}
  */
 export const PROFILES = Object.freeze({
-  web: ['api', 'web', 'landing'],
+  web: ['api', 'web'],
   app: ['api', 'mobile', 'landing'],
   platform: ['api', 'web', 'mobile', 'landing'],
-  'web-audit': ['api', 'web', 'landing', 'audit'],
+  landing: ['landing', 'marketing'],
+  'web-landing': ['api', 'web', 'landing', 'marketing'],
+  'app-landing': ['api', 'mobile', 'landing', 'marketing'],
+  'platform-landing': ['api', 'web', 'mobile', 'landing', 'marketing'],
+  'web-audit': ['api', 'web', 'audit'],
   'app-audit': ['api', 'mobile', 'landing', 'audit'],
   'platform-audit': ['api', 'web', 'mobile', 'landing', 'audit'],
+  'landing-audit': ['landing', 'marketing', 'audit'],
+  'web-landing-audit': ['api', 'web', 'landing', 'marketing', 'audit'],
+  'app-landing-audit': ['api', 'mobile', 'landing', 'marketing', 'audit'],
+  'platform-landing-audit': ['api', 'web', 'mobile', 'landing', 'marketing', 'audit'],
   audit: ['audit'],
   site: ['site'],
   full: TARGET_NAMES,
@@ -460,16 +513,126 @@ export const PROFILES = Object.freeze({
 
 /** @type {Readonly<Record<string, string>>} */
 export const PROFILE_DESCRIPTIONS = Object.freeze({
-  web: 'a web product: the API, the SPA and the public site',
-  app: 'a mobile product: the API, the Expo app and the public site',
-  platform: 'a multiplatform product: one API, the SPA, the Expo app and the public site',
+  web: 'a web product: the API and the SPA, no public site',
+  app: 'a mobile product: the API, the Expo app and the public pages the stores require',
+  platform:
+    'a product on the web and on phones: one API, the SPA, the Expo app, the required pages',
+  landing: 'a public site on its own, with its presentation',
+  'web-landing': 'a web product with its public site',
+  'app-landing': 'a mobile product with its public site',
+  'platform-landing': 'a product on the web and on phones, with its public site',
   'web-audit': 'a web product with its own Audit Hub',
   'app-audit': 'a mobile product with its own Audit Hub',
-  'platform-audit': 'a multiplatform product with its own Audit Hub',
+  'platform-audit': 'a product on the web and on phones, with its own Audit Hub',
+  'landing-audit': 'a public site and an Audit Hub instance',
+  'web-landing-audit': 'a web product with its public site and its own Audit Hub',
+  'app-landing-audit': 'a mobile product with its public site and its own Audit Hub',
+  'platform-landing-audit':
+    'a product on the web and on phones, with its public site and Audit Hub',
   audit: 'an Audit Hub instance',
   site: 'a static portfolio site, on its own',
   full: 'every target: the template itself',
 });
+
+/**
+ * What the menu of `pnpm prometeo init` offers: each choice keeps its
+ * targets, and the targets they need come with them (withRequirements): the
+ * mobile app brings the API and the landing's required pages, the web app the
+ * API.
+ * @type {readonly { key: string, label: string, description: string, targets: readonly TargetName[] }[]}
+ */
+export const CHOICES = Object.freeze([
+  {
+    key: 'mobile',
+    label: 'Mobile app',
+    description: 'Android and iOS (Expo), with the API and the store pages',
+    targets: ['mobile'],
+  },
+  {
+    key: 'web',
+    label: 'Web app',
+    description: 'a React app at /app/, with the API',
+    targets: ['web'],
+  },
+  {
+    key: 'landing',
+    label: 'Landing page',
+    description: 'the public site that presents the product',
+    targets: ['landing', 'marketing'],
+  },
+  {
+    key: 'audit',
+    label: 'Audit Hub',
+    description: 'an audit log with its own API and admin panel',
+    targets: ['audit'],
+  },
+  {
+    key: 'site',
+    label: 'Portfolio',
+    description: 'a static portfolio site, a project of its own',
+    targets: ['site'],
+  },
+]);
+
+/**
+ * The name of a target set: its profile's, or `custom`.
+ * @param {readonly TargetName[]} kept
+ * @returns {string}
+ */
+export function profileOf(kept) {
+  const found = Object.entries(PROFILES).find(
+    ([, targets]) => targets.length === kept.length && targets.every((name) => kept.includes(name)),
+  );
+  return found?.[0] ?? 'custom';
+}
+
+/**
+ * A target set with every target it needs (`requires`, as far as they go),
+ * in the registry's order, and what was added for whom.
+ * @param {Iterable<TargetName>} chosen
+ * @returns {{ kept: TargetName[], added: { target: TargetName, by: TargetName }[] }}
+ */
+export function withRequirements(chosen) {
+  const kept = new Set(chosen);
+  /** @type {{ target: TargetName, by: TargetName }[]} */
+  const added = [];
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const name of TARGET_NAMES.filter((other) => kept.has(other))) {
+      for (const required of TARGETS[name].requires) {
+        if (kept.has(required)) continue;
+        kept.add(required);
+        added.push({ target: required, by: name });
+        grew = true;
+      }
+    }
+  }
+  return { kept: TARGET_NAMES.filter((name) => kept.has(name)), added };
+}
+
+/**
+ * What else goes when some targets are dropped: every kept target that needs
+ * one of them (`requires`) or no longer has any of the ones it needs one of
+ * (`requiresOneOf`), as far as that goes, and why.
+ * @param {readonly TargetName[]} kept the project's targets
+ * @param {readonly TargetName[]} removed
+ * @returns {{ kept: TargetName[], also: { target: TargetName, missing: string }[] }}
+ */
+export function withoutDependents(kept, removed) {
+  const left = new Set(kept.filter((name) => !removed.includes(name)));
+  /** @type {{ target: TargetName, missing: string }[]} */
+  const also = [];
+  for (let shrank = true; shrank;) {
+    shrank = false;
+    for (const { target, missing } of unmetRequirements(left)) {
+      if (!left.has(target)) continue;
+      left.delete(target);
+      also.push({ target, missing });
+      shrank = true;
+    }
+  }
+  return { kept: TARGET_NAMES.filter((name) => left.has(name)), also };
+}
 
 /**
  * @param {string} name
@@ -542,8 +705,8 @@ export function keptMarkers(kept) {
 }
 
 /**
- * The targets a set needs but leaves out: `web` without `api`, or `landing`
- * with neither `web` nor `mobile` (`missing` then names both: "web or mobile").
+ * The targets a set needs but leaves out: `web` without `api`, or `api` with
+ * neither `web` nor `mobile` (`missing` then names both: "web or mobile").
  * @param {ReadonlySet<TargetName>} kept
  * @returns {{ target: TargetName, missing: string }[]}
  */
@@ -560,4 +723,21 @@ export function unmetRequirements(kept) {
     }
   }
   return unmet;
+}
+
+/**
+ * Every non-empty set of the given targets that meets the requirements, each
+ * in the registry's order: what `pnpm prometeo check --all` shapes.
+ * @param {readonly TargetName[]} targets
+ * @returns {TargetName[][]}
+ */
+export function validCombinations(targets) {
+  const names = TARGET_NAMES.filter((name) => targets.includes(name));
+  /** @type {TargetName[][]} */
+  const sets = [];
+  for (let mask = 1; mask < 2 ** names.length; mask += 1) {
+    const set = names.filter((_, index) => (mask >> index) & 1);
+    if (unmetRequirements(new Set(set)).length === 0) sets.push(set);
+  }
+  return sets;
 }

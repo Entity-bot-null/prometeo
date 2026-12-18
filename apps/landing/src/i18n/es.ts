@@ -9,6 +9,7 @@ export const es = {
     navigation: 'Principal',
   },
   actions: {
+    contact: 'Escríbenos',
     // prometeo:begin web
     openWeb: 'Empieza en el navegador',
     signIn: 'Iniciar sesión',
@@ -32,6 +33,7 @@ export const es = {
       'La aplicación en un teléfono: su pantalla de inicio saluda a quien inició sesión, con un botón a la cuenta y sus ajustes.',
     // prometeo:end mobile
   },
+  // prometeo:begin marketing
   capabilities: {
     heading: 'Qué hace',
     items: [
@@ -80,6 +82,7 @@ export const es = {
       },
     ],
   },
+  // prometeo:end marketing
   getStarted: {
     heading: 'Empieza ya',
     // prometeo:begin web
@@ -98,14 +101,18 @@ export const es = {
     },
     // prometeo:end mobile
   },
+  // prometeo:begin marketing
   callToAction: {
     heading: ['Llévalo', 'contigo.'],
     body: 'Crea tu cuenta y tendrás todo listo donde estés.',
   },
+  // prometeo:end marketing
   footer: {
     product: 'Producto',
     privacy: 'Privacidad',
+    // prometeo:begin api
     deleteAccount: 'Borrar tu cuenta',
+    // prometeo:end api
     languages: 'Idiomas',
     rights: 'Todos los derechos reservados.',
     backToTop: 'Volver arriba',
@@ -134,14 +141,21 @@ export const es = {
     description: `Qué recoge ${SITE_NAME}, para qué, dónde se guarda y cómo borrarlo.`,
     heading: 'Privacidad',
     templateNotice:
-      'Esta página es una plantilla. Sus secciones siguen los datos que la aplicación maneja de verdad; el texto legal, los proveedores y los plazos de conservación los escribe el proyecto antes de publicarla.',
+      'Esta página es una plantilla. Sus secciones siguen los datos que el producto maneja de verdad; el texto legal, los proveedores y los plazos de conservación los escribe el proyecto antes de publicarla.',
     sections: [
       {
         heading: 'Qué cubre',
         paragraphs: [
-          `Esta página explica qué recoge ${SITE_NAME}, para qué, dónde se guarda y cómo borrarlo, en la aplicación y en este sitio web.`,
+          `Esta página explica qué recoge ${SITE_NAME}, para qué, dónde se guarda y cómo borrarlo.`,
         ],
       },
+      {
+        heading: 'Lo que registra el servidor',
+        paragraphs: [
+          'El servidor que entrega estas páginas registra cada petición que recibe (la dirección de la que llega, la página pedida, la hora y el nombre del navegador), para que el servicio funcione y esté protegido. Lo hace funcionar nuestro proveedor de alojamiento.',
+        ],
+      },
+      // prometeo:begin api
       {
         heading: 'Lo que nos das',
         paragraphs: [
@@ -149,6 +163,7 @@ export const es = {
           'Lo que creas en la aplicación, y una dirección de correo nueva cuando pides cambiar la tuya.',
         ],
       },
+      // prometeo:end api
       // prometeo:begin web
       {
         heading: 'Lo que envía tu navegador',
@@ -178,12 +193,14 @@ export const es = {
         ],
       },
       // prometeo:end mobile
+      // prometeo:begin api
       {
         heading: 'Informes de errores',
         paragraphs: [
           'Cuando los informes de errores están activados, llevan un identificador anónimo, tu dispositivo o navegador y su sistema, y lo que llevó al error: nunca tu correo, tu nombre ni lo que escribiste.',
         ],
       },
+      // prometeo:end api
       // prometeo:begin mobile
       {
         heading: 'Analítica de uso',
@@ -192,6 +209,7 @@ export const es = {
         ],
       },
       // prometeo:end mobile
+      // prometeo:begin api
       {
         heading: 'Correos',
         paragraphs: [
@@ -211,40 +229,24 @@ export const es = {
           'Las copias de seguridad de la base de datos guardan una copia hasta que rotan; después no queda nada de una cuenta borrada.',
         ],
       },
+      // prometeo:end api
       {
         heading: 'Tus opciones',
         paragraphs: [
+          // prometeo:begin api
           'Puedes cambiar tu correo y tu contraseña cuando quieras, y borrar tu cuenta y todo lo que contiene, por tu cuenta o por correo.',
+          // prometeo:end api
           `Preguntas sobre tus datos: ${PRIVACY_EMAIL}.`,
         ],
       },
     ],
   },
+  // prometeo:begin api
   deleteAccount: {
     title: 'Borrar tu cuenta',
     description: `Cómo borrar tu cuenta de ${SITE_NAME} y todo lo que contiene, por tu cuenta o por correo.`,
     heading: 'Borrar tu cuenta',
     lead: 'Puedes borrar tu cuenta cuando quieras. Se borra para siempre, con todo lo que creaste en ella.',
-    // prometeo:begin mobile
-    inApp: {
-      heading: 'Desde la aplicación',
-      steps: [
-        'Abre la aplicación e inicia sesión.',
-        'Ve a Ajustes y después a Borrar la cuenta.',
-        'Escribe tu contraseña y confirma. La cuenta se borra al momento, y se cierra la sesión en todos los dispositivos.',
-      ],
-    },
-    // prometeo:end mobile
-    // prometeo:begin web
-    onWeb: {
-      heading: 'En la web',
-      steps: [
-        `Abre ${SITE_NAME} en la web e inicia sesión.`,
-        'Ve a Cuenta y después a Borrar tu cuenta.',
-        'Escribe tu contraseña y confirma. La cuenta se borra al momento, y se cierra la sesión en todos los dispositivos.',
-      ],
-    },
-    // prometeo:end web
     byEmail: {
       heading: 'Por correo',
       body: `Si no puedes iniciar sesión, escribe a ${PRIVACY_EMAIL} desde la dirección de tu cuenta. Te respondemos para confirmar que la petición es tuya y después borramos la cuenta.`,
@@ -265,4 +267,25 @@ export const es = {
       ],
     },
   },
+  // prometeo:end api
+  // prometeo:begin mobile
+  deleteInApp: {
+    heading: 'Desde la aplicación',
+    steps: [
+      'Abre la aplicación e inicia sesión.',
+      'Ve a Ajustes y después a Borrar la cuenta.',
+      'Escribe tu contraseña y confirma. La cuenta se borra al momento, y se cierra la sesión en todos los dispositivos.',
+    ],
+  },
+  // prometeo:end mobile
+  // prometeo:begin web
+  deleteOnWeb: {
+    heading: 'En la web',
+    steps: [
+      `Abre ${SITE_NAME} en la web e inicia sesión.`,
+      'Ve a Cuenta y después a Borrar tu cuenta.',
+      'Escribe tu contraseña y confirma. La cuenta se borra al momento, y se cierra la sesión en todos los dispositivos.',
+    ],
+  },
+  // prometeo:end web
 } as const satisfies Messages;

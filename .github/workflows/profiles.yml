@@ -2,11 +2,13 @@ name: Profiles
 
 # The template's own promise: a project created with any profile works as if
 # it had been made for that profile alone (docs/monorepo.md#profiles). For each
-# profile, scripts/ci/profiles.mjs shapes a throwaway copy of the repository
-# with `pnpm prometeo init`, installs it and runs the gates that need no
-# services there: the consistency check, lint, type checking, the unit suites
-# and the script tests. A marker in the wrong place, an import of a dropped
-# app or a test that assumed every app was there fails here. The full profile
+# profile (every set the menu of `pnpm prometeo init` can make),
+# scripts/ci/profiles.mjs shapes a throwaway copy of the repository with
+# `pnpm prometeo init`, installs it and runs the gates that need no services
+# there: the consistency check, lint, type checking, the unit suites and the
+# script tests. A marker in the wrong place, an import of a dropped app or a
+# test that assumed every app was there fails here. The other sets the
+# requirements allow (`--targets`) get the consistency check. The full profile
 # is this repository itself, checked by CI. `pnpm prometeo init` deletes this
 # workflow: a project created from the template has chosen its profile.
 # Nothing here holds a secret or can publish anything.
@@ -35,7 +37,24 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [web, app, platform, web-audit, app-audit, platform-audit, audit, site]
+        # Every profile but full (scripts/ci/profiles.test.mjs checks the list).
+        profile:
+          - web
+          - app
+          - platform
+          - landing
+          - web-landing
+          - app-landing
+          - platform-landing
+          - web-audit
+          - app-audit
+          - platform-audit
+          - landing-audit
+          - web-landing-audit
+          - app-landing-audit
+          - platform-landing-audit
+          - audit
+          - site
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,3 +63,16 @@ jobs:
       - env:
           PROFILE: ${{ matrix.profile }}
         run: pnpm profiles:check --profile "$PROFILE"
+
+  every-set:
+    name: Every target set
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      # A copy shaped to each set the requirements allow, checked for what
+      # it would still refer to: seconds each, no install.
+      - run: pnpm prometeo check --all

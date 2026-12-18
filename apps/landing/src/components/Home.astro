@@ -1,16 +1,24 @@
 ---
 // The home page, the same in every language: the page files only say which
-// language (pages/index.astro, pages/es/index.astro).
+// language (pages/index.astro, pages/es/index.astro). The first screen and the
+// way to start on each client are every landing's; the sections that present
+// the product are the presentation's (the marketing target).
 import { messages, type Locale } from '../i18n';
 import Base from '../layouts/Base.astro';
 import { SITE_NAME } from '../lib/site';
+// prometeo:begin marketing
 import CallToAction from './CallToAction.astro';
 import Capabilities from './Capabilities.astro';
+// prometeo:end marketing
 import Footer from './Footer.astro';
+// prometeo:begin web,mobile
 import GetStarted from './GetStarted.astro';
+// prometeo:end web,mobile
 import Header from './Header.astro';
 import Hero from './Hero.astro';
+// prometeo:begin marketing
 import HowItWorks from './HowItWorks.astro';
+// prometeo:end marketing
 
 interface Props {
   locale: Locale;
@@ -31,10 +39,16 @@ const t = messages(locale);
   </div>
   <main id="content">
     <Hero locale={locale} />
+    {/* prometeo:begin marketing */}
     <Capabilities locale={locale} />
     <HowItWorks locale={locale} />
+    {/* prometeo:end marketing */}
+    {/* prometeo:begin web,mobile */}
     <GetStarted locale={locale} />
+    {/* prometeo:end web,mobile */}
+    {/* prometeo:begin marketing */}
     <CallToAction locale={locale} />
+    {/* prometeo:end marketing */}
   </main>
   <Footer locale={locale} path="/" />
 </Base>

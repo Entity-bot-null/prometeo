@@ -118,8 +118,10 @@ const servable = (names) =>
 
 describe('which routes the image serves, by the apps the repository holds', () => {
   test('every profile with a landing or a web app (docs/monorepo.md#profiles)', () => {
-    // web: api, web, landing; app: api, mobile, landing; platform and full: all.
+    // web-landing: api, web, landing; app: api, mobile, landing; platform and
+    // full: all; landing: the landing alone.
     assert.deepEqual(stagedRoutes(['api', 'web', 'landing']), servable(['landing', 'web']));
+    assert.deepEqual(stagedRoutes(['landing']), servable(['landing']));
     assert.deepEqual(
       stagedRoutes(['api', 'mobile', 'landing']),
       servable(['landing', 'app-links', 'open-in-app']),
@@ -188,7 +190,9 @@ describe('the landing', { skip: !hasApp('landing') && 'no apps/landing' }, () =>
 
   test('every language of the landing has each of its pages', () => {
     const { others } = landingLanguages();
-    const pages = ['index', '404', 'privacy', 'delete-account'];
+    const pages = ['index', '404', 'privacy'];
+    // The account deletion page, with the product API's accounts.
+    if (hasApp('api')) pages.push('delete-account');
     // The open-in-app page answers the mobile app's links when there is no web app.
     if (hasApp('mobile')) pages.push('open-in-app');
     for (const page of pages) assert.ok(exists(`apps/landing/src/pages/${page}.astro`), page);

@@ -2,6 +2,7 @@
 // The check itself shapes and installs copies of the repository: CI runs it
 // (`pnpm profiles:check`); these tests cover what it decides alone.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 
 import { PROFILES } from '../../tooling/prometeo/targets.mjs';
@@ -15,6 +16,16 @@ describe('profilesToCheck', () => {
       Object.keys(PROFILES).filter((name) => name !== 'full'),
     );
     assert.ok(names.length > 0);
+  });
+
+  test('are the matrix of the Profiles workflow, in the same order', () => {
+    const workflow = readFileSync(
+      new URL('../../.github/workflows/profiles.yml', import.meta.url),
+      'utf8',
+    );
+    const list = /\n {8}profile:\n((?: {10}- [\w-]+\n)+)/.exec(workflow)?.[1] ?? '';
+    const matrix = [...list.matchAll(/- ([\w-]+)/g)].map(([, name]) => name);
+    assert.deepEqual(matrix, profilesToCheck(undefined));
   });
 
   test('the ones asked for, refusing an unknown one', () => {

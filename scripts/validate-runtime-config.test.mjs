@@ -19,9 +19,9 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-// prometeo:begin web,mobile
+// prometeo:begin api,web,mobile
 import { hasApp } from './lib/workspace.mjs';
-// prometeo:end web,mobile
+// prometeo:end api,web,mobile
 
 /** A POSIX sh: on PATH, or on Windows the one Git ships (the hooks run with it). */
 function findShell() {
@@ -84,7 +84,11 @@ function validator(path, valid) {
   return { exists: existsSync(script), validate, assertRefused };
 }
 
-/** The settings both images take: the release and where /api goes. */
+/**
+ * The settings both images take: the release, where /api goes and what
+ * 15-local-resolvers.envsh exports to look it up (the public web image has an
+ * API behind /api only with the product API).
+ */
 const COMMON = {
   APP_RELEASE: 'unversioned',
   API_UPSTREAM: 'http://api:3000',
@@ -100,10 +104,36 @@ const SPA = {
 };
 
 /**
- * The checks every image shares.
+ * The checks of the release every image serves.
  * @param {ReturnType<typeof validator>} image
  */
-function commonChecks({ validate, assertRefused }) {
+function releaseChecks({ validate, assertRefused }) {
+  test('refuses a release that is not a plain build name: it is served inside JSON', () => {
+    // The image's default, a commit SHA, and a version name pass.
+    for (const release of ['unversioned', '97557ea1f0c2', 'v1.0.0+45', 'v1.4.0+build.7']) {
+      assert.equal(validate({ APP_RELEASE: release }).status, 0, release);
+    }
+    for (const value of ['', '-rc', 'a b', 'a/b', 'x'.repeat(129)])
+      assertRefused('APP_RELEASE', value);
+  });
+
+  test('refuses a release with a newline or a quote, a backslash or $, even when the rest is valid', () => {
+    // grep matches line by line: the first line would carry the rest in.
+    assertRefused('APP_RELEASE', 'unversioned\nevil');
+    assertRefused('APP_RELEASE', 'abc\n"};evil');
+    assertRefused('APP_RELEASE', 'abc\revil');
+    for (const character of ['"', "'", '\\', '$']) {
+      assertRefused('APP_RELEASE', `unversioned${character}evil`);
+    }
+  });
+}
+
+// prometeo:begin api,audit
+/**
+ * The checks of the API an image forwards /api to.
+ * @param {ReturnType<typeof validator>} image
+ */
+function apiChecks({ validate, assertRefused }) {
   test('refuses an API upstream that is not an origin: proxy_pass would send every call to its path', () => {
     // The image's default, the one of the browser tests, and an https one pass.
     for (const upstream of ['http://api:3000', 'http://127.0.0.1:9', 'https://api.internal']) {
@@ -124,23 +154,9 @@ function commonChecks({ validate, assertRefused }) {
     }
   });
 
-  test('refuses a release that is not a plain build name: it is served inside JSON', () => {
-    // The image's default, a commit SHA, and a version name pass.
-    for (const release of ['unversioned', '97557ea1f0c2', 'v1.0.0+45', 'v1.4.0+build.7']) {
-      assert.equal(validate({ APP_RELEASE: release }).status, 0, release);
-    }
-    for (const value of ['', '-rc', 'a b', 'a/b', 'x'.repeat(129)])
-      assertRefused('APP_RELEASE', value);
-  });
-
-  test('refuses a value with a newline or a quote, a backslash or $, even when the rest is valid', () => {
-    // grep matches line by line: the first line would carry the rest in.
-    assertRefused('APP_RELEASE', 'unversioned\nevil');
-    assertRefused('APP_RELEASE', 'abc\n"};evil');
-    assertRefused('APP_RELEASE', 'abc\revil');
+  test('refuses an API upstream with a newline or a quote, a backslash or $', () => {
     assertRefused('API_UPSTREAM', 'http://api:3000\nevil');
     for (const character of ['"', "'", '\\', '$']) {
-      assertRefused('APP_RELEASE', `unversioned${character}evil`);
       assertRefused('API_UPSTREAM', `http://api:3000${character}evil`);
     }
   });
@@ -149,6 +165,7 @@ function commonChecks({ validate, assertRefused }) {
     assertRefused('NGINX_LOCAL_RESOLVERS', '');
   });
 }
+// prometeo:end api,audit
 
 // prometeo:begin web,audit
 /**
@@ -233,7 +250,13 @@ describe(
       }
     });
 
-    commonChecks(web);
+    releaseChecks(web);
+
+    // prometeo:begin api
+    describe('the API behind /api', { skip: !hasApp('api') && 'no apps/api' }, () => {
+      apiChecks(web);
+    });
+    // prometeo:end api
 
     // prometeo:begin web
     describe('the web app', { skip: !hasApp('web') && 'no apps/web' }, () => {
@@ -313,7 +336,8 @@ describe(
     test('accepts the image defaults', () => {
       assert.deepEqual(panel.validate(), { status: 0, stderr: '' });
     });
-    commonChecks(panel);
+    releaseChecks(panel);
+    apiChecks(panel);
     spaChecks(panel);
   },
 );

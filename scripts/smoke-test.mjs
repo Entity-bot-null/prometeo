@@ -223,6 +223,7 @@ function runtimeConfig(body) {
 }
 // prometeo:end web,audit
 
+// prometeo:begin api,audit
 /** What the API answers through the web server, either platform. @param {string} origin */
 async function apiThroughWebServer(origin) {
   await expect(
@@ -242,6 +243,7 @@ async function probesNotPublic(origin) {
     status(response, 404);
   });
 }
+// prometeo:end api,audit
 
 if (site !== undefined && values.platform === 'product') {
   await expect('web server health', `${site}/healthz`, (response) => {
@@ -375,6 +377,7 @@ if (site !== undefined && values.platform === 'product') {
   }
   // prometeo:end mobile
 
+  // prometeo:begin api
   await apiThroughWebServer(site);
 
   await expect(
@@ -387,6 +390,7 @@ if (site !== undefined && values.platform === 'product') {
   );
 
   await probesNotPublic(site);
+  // prometeo:end api
 }
 
 // prometeo:begin audit

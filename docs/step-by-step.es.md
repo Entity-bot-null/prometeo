@@ -344,14 +344,17 @@ pnpm install
 ### Dale la forma de su perfil
 
 ```
-pnpm prometeo init --profile <profile> --name <repo> --dry-run
-pnpm prometeo init --profile <profile> --name <repo>
+pnpm prometeo init
 ```
 
-La ejecución de prueba (dry run) muestra lo que se elimina: las apps y las carpetas de los targets
-que el perfil deja fuera, los bloques de los ficheros compartidos marcados para ellos, sus scripts
-de la raíz. El segundo comando pregunta antes de cambiar nada, y después ejecuta `pnpm install`
-para actualizar el lockfile.
+Un menú pregunta qué tendrá el proyecto: **Mobile app**, **Web app**, **Landing page**, **Audit
+Hub**, **Portfolio**. Flechas para moverte, espacio para seleccionar, Enter para confirmar. Cada
+opción trae lo que necesita (la app móvil trae la API y las páginas de la landing que exigen las
+tiendas; la app web, la API), y la línea bajo las opciones muestra los targets que se conservan y el
+perfil. Después pregunta el nombre del proyecto (escribe `<repo>`), imprime un resumen de lo que se
+elimina con el mismo comando sin el menú, y pregunta antes de cambiar nada; después ejecuta
+`pnpm install` para actualizar el lockfile y formatea los archivos que cambió. Sin el menú:
+`pnpm prometeo init --profile <profile> --name <repo>`, antes con `--dry-run` para listar cada ruta.
 
 **Comprobación:** termina con
 ``The project is consistent. Next: `pnpm verify`, then commit the result.``;

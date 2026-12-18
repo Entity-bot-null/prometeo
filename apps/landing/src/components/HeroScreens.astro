@@ -1,0 +1,27 @@
+---
+// The product on each client the project has, beside the first screen's
+// statement: a browser window, a phone, or the phone in front of the window.
+// prometeo:begin web
+import BrowserHome from './fragments/BrowserHome.astro';
+// prometeo:end web
+// prometeo:begin mobile
+import HomeScreen from './fragments/HomeScreen.astro';
+// prometeo:end mobile
+import { messages, type Locale } from '../i18n';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = messages(locale);
+---
+
+<div class="screens reveal-load [--d:640ms] lg:col-span-4 lg:justify-items-end">
+  {/* prometeo:begin web */}
+  <BrowserHome label={t.home.browser} />
+  {/* prometeo:end web */}
+  {/* prometeo:begin mobile */}
+  <HomeScreen label={t.home.phone} />
+  {/* prometeo:end mobile */}
+</div>

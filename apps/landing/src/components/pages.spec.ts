@@ -1,8 +1,11 @@
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { LOCALES, messages, type Locale } from '../i18n';
+import { clientActions, mainActions } from '../lib/actions';
 import { PRIVACY_EMAIL } from '../lib/site';
+// prometeo:begin api
 import DeleteAccount from './DeleteAccount.astro';
+// prometeo:end api
 import Home from './Home.astro';
 import NotFound from './NotFound.astro';
 // prometeo:begin mobile
@@ -21,6 +24,13 @@ const render = (component: typeof Home, locale: Locale) =>
   container.renderToString(component, { props: { locale } });
 
 const count = (html: string, pattern: RegExp) => html.match(pattern)?.length ?? 0;
+
+/** How many times the presentation's closing section repeats the hero's actions. */
+const CLOSES = [
+  // prometeo:begin marketing
+  'the closing call to action',
+  // prometeo:end marketing
+].length;
 
 /** The address of a page in one language, absolute. */
 const at = (locale: Locale, path: string) =>
@@ -54,36 +64,68 @@ describe.each(LOCALES)('the home page in %s', (locale) => {
     expect(html).toContain(`hreflang="${locale}" lang="${locale}" aria-current="true"`);
   });
 
-  it('offers a way into each client, with a place to start from', async () => {
+  it('offers its main actions in the hero, and again in the close', async () => {
+    const html = await render(Home, locale);
+    for (const { href, label } of mainActions(locale)) {
+      expect(html.split(`<a href="${href}" class="button">`).length - 1).toBe(1 + CLOSES);
+      expect(html).toContain(label);
+    }
+  });
+
+  // prometeo:begin marketing
+  it('presents the product: what it does, how it works, and a closing call', async () => {
+    const html = await render(Home, locale);
+    expect(html).toContain(t.capabilities.heading);
+    expect(html).toContain(t.howItWorks.heading);
+    expect(html).toContain(t.callToAction.heading[0]);
+  });
+  // prometeo:end marketing
+
+  // prometeo:begin web,mobile
+  it('has a place to start from, on each client', async () => {
     const html = await render(Home, locale);
     expect(html).toContain('id="get-started"');
     expect(html).toContain(t.getStarted.heading);
-    // prometeo:begin web
-    // The web app: the header, the hero, the get-started section, the close
-    // and the footer open it.
-    expect(count(html, /href="\/app\/"/g)).toBe(5);
+  });
+  // prometeo:end web,mobile
+
+  // prometeo:begin web
+  it('opens the web app from the header, the hero, the place to start and the footer', async () => {
+    const html = await render(Home, locale);
+    // And from the presentation's close, where the landing has it.
+    expect(count(html, /href="\/app\/"/g)).toBe(4 + CLOSES);
     expect(html).toContain(t.actions.openWeb);
     expect(html).toContain(t.actions.signIn);
     expect(html).toContain(t.getStarted.web.heading);
-    // prometeo:end web
-    // prometeo:begin mobile
-    // The mobile app: the hero and the close lead to the store badges, as the
-    // header and the footer do from any page.
-    expect(count(html, /href="#get-started"/g)).toBe(2);
+  });
+  // prometeo:end web
+
+  // prometeo:begin mobile
+  it('leads to the store badges from the hero, the header and the footer', async () => {
+    const html = await render(Home, locale);
+    // The hero (and the presentation's close) on this page; the header and
+    // the footer from any page.
+    expect(count(html, /href="#get-started"/g)).toBe(1 + CLOSES);
     expect(html.split(`href="${home}#get-started"`).length - 1).toBe(2);
     expect(html).toContain(t.actions.getApp);
     expect(html).toContain(t.getStarted.mobile.heading);
     // No store listing yet (lib/stores.ts): no badge leads anywhere.
     expect(html).toContain(t.getStarted.mobile.soon);
     expect(html).not.toContain('data-store=');
-    // prometeo:end mobile
   });
+  // prometeo:end mobile
 
-  it('links to its privacy and account deletion pages in its language', async () => {
+  it('links to its privacy page in its language', async () => {
     const html = await render(Home, locale);
     expect(html).toContain(`href="${home}privacy/"`);
+  });
+
+  // prometeo:begin api
+  it('links to its account deletion page in its language', async () => {
+    const html = await render(Home, locale);
     expect(html).toContain(`href="${home}delete-account/"`);
   });
+  // prometeo:end api
 
   it('shows its picture when shared, described in its language', async () => {
     const html = await render(Home, locale);
@@ -94,7 +136,7 @@ describe.each(LOCALES)('the home page in %s', (locale) => {
     expect(html).toContain('<meta name="twitter:card" content="summary_large_image">');
   });
 
-  it('pictures the product on each client, described in its language', async () => {
+  it('pictures the product on each client it has, described in its language', async () => {
     const html = await render(Home, locale);
     const pictures = count(html, /data-ui role="img"/g);
     // prometeo:begin web
@@ -104,7 +146,7 @@ describe.each(LOCALES)('the home page in %s', (locale) => {
     expect(html).toContain(`aria-label="${t.home.phone}"`);
     // prometeo:end mobile
     expect(pictures).toBe(count(html, /aria-label="[^"]+" class="(?:browser|phone)"/g));
-    expect(pictures).toBeGreaterThanOrEqual(1);
+    expect(pictures).toBe(clientActions(locale).length);
   });
 
   it('ships no script: the pages are HTML and CSS', async () => {
@@ -162,6 +204,7 @@ describe.each(LOCALES)('the privacy page in %s', (locale) => {
   });
 });
 
+// prometeo:begin api
 describe.each(LOCALES)('the account deletion page in %s', (locale) => {
   const t = messages(locale).deleteAccount;
 
@@ -171,14 +214,8 @@ describe.each(LOCALES)('the account deletion page in %s', (locale) => {
     expect(html).not.toContain('noindex');
   });
 
-  it('explains each way to delete the account: by oneself and by email', async () => {
+  it('explains how to delete the account by email, and what is deleted and kept', async () => {
     const html = await render(DeleteAccount, locale);
-    // prometeo:begin mobile
-    for (const step of t.inApp.steps) expect(html).toContain(step);
-    // prometeo:end mobile
-    // prometeo:begin web
-    for (const step of t.onWeb.steps) expect(html).toContain(step);
-    // prometeo:end web
     expect(html).toContain(
       `href="mailto:${PRIVACY_EMAIL}?subject=${encodeURIComponent(t.byEmail.subject)}"`,
     );
@@ -186,3 +223,22 @@ describe.each(LOCALES)('the account deletion page in %s', (locale) => {
     expect(html).toContain(t.kept.heading);
   });
 });
+// prometeo:end api
+
+// prometeo:begin mobile
+describe.each(LOCALES)('the account deletion page in %s, for the app', (locale) => {
+  it('explains each step in the app', async () => {
+    const html = await render(DeleteAccount, locale);
+    for (const step of messages(locale).deleteInApp.steps) expect(html).toContain(step);
+  });
+});
+// prometeo:end mobile
+
+// prometeo:begin web
+describe.each(LOCALES)('the account deletion page in %s, for the web app', (locale) => {
+  it('explains each step on the web', async () => {
+    const html = await render(DeleteAccount, locale);
+    for (const step of messages(locale).deleteOnWeb.steps) expect(html).toContain(step);
+  });
+});
+// prometeo:end web

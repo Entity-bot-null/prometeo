@@ -103,7 +103,9 @@ listed in `prometeo.json`; `pnpm prometeo status` prints them.
 <!-- prometeo:begin api -->
 
 - **`api`**: `apps/api`, `openapi/api.json`, the product's server deployment (`deploy/vps`, the
-  `deploy.yml` workflow) and the API's signals in `observability/`. Needs nothing.
+  `deploy.yml` workflow), the API's signals in `observability/`, `/api` in the public web image and
+  the landing's account deletion page. Needs `web` or `mobile` (`requiresOneOf`): its sessions are
+  its clients', and with neither no one could sign in.
 
 <!-- prometeo:end api -->
 <!-- prometeo:begin web -->
@@ -123,11 +125,21 @@ listed in `prometeo.json`; `pnpm prometeo status` prints them.
 <!-- prometeo:end mobile -->
 <!-- prometeo:begin landing -->
 
-- **`landing`**: `apps/landing`, `e2e/landing`, its routes in the public web image. Needs `web`
-  or `mobile` (`requiresOneOf`): it offers the clients the project keeps, one or both
-  ([how-to.md](how-to.md#the-clients-on-the-landing)), and with neither it would have no way in.
+- **`landing`**: `apps/landing`, `e2e/landing`, its routes in the public web image: a home page
+  that leads into each client the project keeps (with none, to the project's contact address), the
+  privacy policy, the account deletion page (with `api`) and the app's link files and open-in-app
+  page (with `mobile`) ([how-to.md](how-to.md#the-clients-on-the-landing)). Needs nothing: alone,
+  it is a public site on its own.
 
 <!-- prometeo:end landing -->
+<!-- prometeo:begin marketing -->
+
+- **`marketing`**: the landing's presentation: the home page's sections that say what the product
+  does and how it works, and its closing call (`Capabilities.astro`, `HowItWorks.astro`,
+  `CallToAction.astro` and their texts). Needs `landing`. Without it, the landing keeps the pages
+  a published app needs: the stores require a public privacy policy and account deletion page.
+
+<!-- prometeo:end marketing -->
 <!-- prometeo:begin audit -->
 
 - **`audit`**: `apps/audit-api`, `apps/audit-panel`, `packages/audit-*`, `openapi/audit-api.json`,
@@ -143,7 +155,8 @@ listed in `prometeo.json`; `pnpm prometeo status` prints them.
 <!-- prometeo:end site -->
 
 The public web image (`deploy/web-image`) belongs to `landing` and `web` together: it goes only
-when both are dropped. A path shared by several targets goes only when every one of them is.
+when both are dropped, and it forwards `/api` only with `api`. A path shared by several targets
+goes only when every one of them is.
 
 <!-- prometeo:begin api,audit -->
 
@@ -163,30 +176,44 @@ its checks (without Docker) on every shaped profile
 
 ## Profiles
 
-A profile is a named set of targets. `pnpm prometeo profiles` prints them all, whatever this
-project keeps.
+A profile is a named set of targets: the sets a project usually keeps, each one the menu of
+`pnpm prometeo init` can make and each checked by the template's CI. `pnpm prometeo profiles` prints
+them all, whatever this project keeps.
 
-| Profile          | Targets                          | For                                                    |
-| ---------------- | -------------------------------- | ------------------------------------------------------ |
-| `web`            | api, web, landing                | a web product: the API, the SPA, the public site       |
-| `app`            | api, mobile, landing             | a mobile product (Android and iOS)                     |
-| `platform`       | api, web, mobile, landing        | a multiplatform product: one API, both apps            |
-| `web-audit`      | api, web, landing, audit         | a web product with its own Audit Hub                   |
-| `app-audit`      | api, mobile, landing, audit      | a mobile product with its own Audit Hub                |
-| `platform-audit` | api, web, mobile, landing, audit | a multiplatform product with its own Audit Hub         |
-| `audit`          | audit                            | an Audit Hub instance, for one or several applications |
-| `site`           | site                             | a static portfolio site, on its own                    |
-| `full`           | every target                     | the template itself                                    |
+| Profile                  | Targets                                     | For                                                    |
+| ------------------------ | ------------------------------------------- | ------------------------------------------------------ |
+| `web`                    | api, web                                    | a web product, no public site (`/` opens the app)      |
+| `app`                    | api, mobile, landing                        | a mobile product, with the pages the stores require    |
+| `platform`               | api, web, mobile, landing                   | a product on the web and on phones: one API            |
+| `landing`                | landing, marketing                          | a public site on its own                               |
+| `web-landing`            | api, web, landing, marketing                | a web product with its public site                     |
+| `app-landing`            | api, mobile, landing, marketing             | a mobile product with its public site                  |
+| `platform-landing`       | api, web, mobile, landing, marketing        | a product on the web and on phones, with its site      |
+| `web-audit`              | api, web, audit                             | a web product with its own Audit Hub                   |
+| `app-audit`              | api, mobile, landing, audit                 | a mobile product with its own Audit Hub                |
+| `platform-audit`         | api, web, mobile, landing, audit            | a product on the web and on phones, with Audit Hub     |
+| `landing-audit`          | landing, marketing, audit                   | a public site and an Audit Hub instance                |
+| `web-landing-audit`      | api, web, landing, marketing, audit         | a web product with its site and its own Audit Hub      |
+| `app-landing-audit`      | api, mobile, landing, marketing, audit      | a mobile product with its site and its own Audit Hub   |
+| `platform-landing-audit` | api, web, mobile, landing, marketing, audit | both clients, their site and their own Audit Hub       |
+| `audit`                  | audit                                       | an Audit Hub instance, for one or several applications |
+| `site`                   | site                                        | a static portfolio site, on its own                    |
+| `full`                   | every target                                | the template itself                                    |
 
-Only the product's clients combine: the web app, the mobile app or both, always with the product
-API and the public site. Audit Hub runs alone, or embedded in a product, where its connectors can
-audit the product's own apps. Embedded, it keeps the connectors of the product's own clients
+The product's clients combine: the web app, the mobile app or both, always with the product API.
+The mobile app keeps the landing's pages the stores require (its privacy policy, its account
+deletion page, its link files); `-landing` adds the landing's presentation, and the landing can
+stand alone. Audit Hub runs alone, or embedded in any of them, where its connectors can audit the
+product's own apps. Embedded, it keeps the connectors of the product's own clients
 (`packages/audit-web` with the web app, `packages/audit-expo` with the mobile app); alone, all of
-them, for the products it connects to. The portfolio site (`site`) stands alone: a person's or a studio's
-portfolio, unrelated to the product and to Audit Hub.
+them, for the products it connects to. The portfolio site (`site`) stands alone: a person's or a
+studio's portfolio, unrelated to the product and to Audit Hub.
 
-`--targets` takes any set whose requirements hold (`web` without `api` is refused); a set that
-matches no profile is recorded as `custom`.
+`--targets` takes any set, and brings the targets each one needs (`web` brings `api`, `mobile`
+brings `api` and `landing`, `marketing` brings `landing`); a set that matches no profile is recorded
+as `custom`. Only `api` cannot be completed by itself: with neither client it is refused. Every set
+the requirements allow (`pnpm prometeo check --all` lists how many) leaves nothing that refers to
+what it dropped.
 <!-- prometeo:begin template -->
 
 Choosing one, shaping a copy and checking it: the template guide,
@@ -203,17 +230,43 @@ which needs no install):
 | -------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `pnpm prometeo profiles`               | the profiles and the targets, with what each needs                                          |
 | `pnpm prometeo status`                 | this project's name, profile, targets, the targets it dropped, and whether it is consistent |
+| `pnpm prometeo init`                   | a menu: choose what the project keeps (below), then the plan, then apply it                 |
 | `pnpm prometeo init --profile <name>`  | keeps the profile's targets and drops the rest (below)                                      |
-| `pnpm prometeo init --targets <a,b>`   | the same, with an explicit list of targets                                                  |
-| `pnpm prometeo remove <target>`        | drops one more target from a project already shaped                                         |
+| `pnpm prometeo init --targets <a,b>`   | the same, with an explicit list of targets and the ones they need                           |
+| `pnpm prometeo remove <target>...`     | drops more targets from a project already shaped, and the targets that need them            |
 | `pnpm prometeo check`                  | every finding in this project: what still refers to a dropped target, malformed markers     |
 | `pnpm prometeo check --profile <name>` | the same for a throwaway copy shaped to a profile; this project is left alone               |
 | `pnpm prometeo check --targets <a,b>`  | the same, for an explicit list of targets                                                   |
+| `pnpm prometeo check --all`            | the same, for every set of this project's targets that the requirements allow               |
 
-Options of `init` and `remove`: `--dry-run` prints the plan and changes nothing; `--yes` applies
-without asking; `--force` runs on a working tree with uncommitted changes (refused otherwise, so
-`git` can undo the result); `--no-install` skips the `pnpm install` that updates the lockfile
-afterwards, and the `pnpm contract` that follows it; `--name <package name>` (`init` only) renames the root package.
+**The menu.** `pnpm prometeo init` without `--profile` or `--targets` asks what the project will
+have: the mobile app, the web app, the landing page, Audit Hub, the portfolio. Move with the arrow
+keys, select with the space bar (or a choice's number), confirm with Enter, leave with Esc. Each
+choice brings what it needs: the mobile app the API and the landing's required pages, the web app
+the API; the landing page is the landing with its presentation. The line under the choices shows
+the targets kept and the profile. Then it asks the project's name (the root package's; Enter keeps
+it), prints a summary of the plan with the same command without the menu, and asks before applying.
+Where the terminal cannot read single keys (input piped in), it asks for the numbers on one line
+and applies only with `--yes`.
+
+| Chosen                   | Keeps                                | Profile            |
+| ------------------------ | ------------------------------------ | ------------------ |
+| Mobile app               | api, mobile, landing                 | `app`              |
+| Web app                  | api, web                             | `web`              |
+| Landing page             | landing, marketing                   | `landing`          |
+| Mobile app, web app      | api, web, mobile, landing            | `platform`         |
+| Mobile app, landing page | api, mobile, landing, marketing      | `app-landing`      |
+| Web app, landing page    | api, web, landing, marketing         | `web-landing`      |
+| All three                | api, web, mobile, landing, marketing | `platform-landing` |
+| Any of them, Audit Hub   | the same, and audit                  | `<profile>-audit`  |
+| Audit Hub                | audit                                | `audit`            |
+| Portfolio                | site                                 | `site`             |
+
+Options of `init` and `remove`: `--dry-run` prints the plan, every path included, and changes
+nothing; `--yes` applies without asking; `--force` runs on a working tree with uncommitted changes
+(refused otherwise, so `git` can undo the result); `--no-install` skips the `pnpm install` that
+updates the lockfile afterwards, and the `pnpm contract` that follows it; `--name <package name>`
+(`init` only) renames the root package.
 
 What `init` and `remove` do, in order:
 
@@ -231,10 +284,15 @@ What `init` and `remove` do, in order:
    package.
 6. Run `pnpm install`, then `pnpm contract`: the APIs kept no longer serve what was dropped (the
    mobile sessions' routes without `mobile`), so their OpenAPI documents and the clients' types are
-   regenerated. Then `pnpm prometeo check`: it fails, listing each finding, when anything still
-   refers to what was dropped.
+   regenerated.
+7. Format the files it rewrote with Prettier (a stripped block can leave a blank line too many),
+   so `pnpm verify` starts clean; without the dependencies installed, it says to run `pnpm format`.
+   Then `pnpm prometeo check`: it fails, listing each finding, when anything still refers to what
+   was dropped.
 
-A dropped target cannot be added back: start again from the template. Run `pnpm verify` after
+`remove` takes away with a target every target that needs it, and the plan says so: removing
+`landing` drops `marketing` and `mobile` too, and removing the last client drops `api`. A dropped
+target cannot be added back: start again from the template. Run `pnpm verify` after
 shaping, then commit the result.
 
 `pnpm prometeo check` reports, per file and line: a malformed marker (unclosed, nested, an `end`
@@ -309,7 +367,8 @@ import { AuditModule } from './audit/audit.module.js';
 | `TEMPLATE_ONLY`    | paths, root scripts and the `template` marker only the template uses, deleted the first time a project drops a target                                                                  |
 | `JSON_EDITS`       | JSON files that list per-app paths, and how to drop a target's entries from each                                                                                                       |
 | `REFERENCE_EXEMPT` | files never searched for references to a dropped app (their markers are still checked): the CLI itself, the CI planner and the decision records (below)                                |
-| `PROFILES`         | each profile's targets                                                                                                                                                                 |
+| `PROFILES`         | each profile's targets, with `PROFILE_DESCRIPTIONS`                                                                                                                                    |
+| `CHOICES`          | the menu of `pnpm prometeo init`: each choice's label and the targets it keeps; `withRequirements` adds the ones they need, `profileOf` names the set                                  |
 
 `REFERENCE_EXEMPT` holds files that name every target by design or as a record of the past: the
 CLI and the CI planner (`scripts/ci/plan.mjs` maps every app the template knows to its jobs and

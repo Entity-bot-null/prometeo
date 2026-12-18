@@ -28,12 +28,18 @@ import {
 } from './project.mjs';
 
 import {
+  CHOICES,
   droppedPaths,
   OWNERSHIP,
+  profileOf,
   PROFILES,
   TARGET_NAMES,
   TARGETS,
   TEMPLATE_ONLY,
+  unmetRequirements,
+  validCombinations,
+  withoutDependents,
+  withRequirements,
 } from './targets.mjs';
 
 // The observability checker goes with the APIs (a portfolio-only project
@@ -132,7 +138,7 @@ describe('droppedPaths', () => {
       const paths = droppedPaths(new Set(PROFILES[profile] ?? []));
       return CONNECTORS.filter((path) => !paths.includes(path));
     };
-    for (const profile of ['audit', 'platform-audit', 'full']) {
+    for (const profile of ['audit', 'landing-audit', 'platform-audit', 'full']) {
       assert.deepEqual(connectorsOf(profile), CONNECTORS, profile);
     }
     assert.deepEqual(connectorsOf('web-audit'), ['packages/audit-nestjs', 'packages/audit-web']);
@@ -145,9 +151,25 @@ describe('droppedPaths', () => {
 
 describe('resolveTargets', () => {
   it('expands a profile and recognizes an explicit list as one', () => {
-    assert.deepEqual(resolveTargets({ profile: 'web' }).kept, ['api', 'web', 'landing']);
-    assert.equal(resolveTargets({ targets: 'landing,web,api' }).profile, 'web');
-    assert.equal(resolveTargets({ targets: 'api,landing' }).profile, 'custom');
+    assert.deepEqual(resolveTargets({ profile: 'web' }).kept, ['api', 'web']);
+    assert.equal(resolveTargets({ targets: 'landing,web,api,marketing' }).profile, 'web-landing');
+    assert.equal(resolveTargets({ targets: 'api,web,landing' }).profile, 'custom');
+  });
+
+  it('brings the targets an explicit list needs, and says which', () => {
+    assert.deepEqual(resolveTargets({ targets: 'mobile' }), {
+      profile: 'app',
+      kept: ['api', 'mobile', 'landing'],
+      added: [
+        { target: 'api', by: 'mobile' },
+        { target: 'landing', by: 'mobile' },
+      ],
+    });
+    assert.deepEqual(resolveTargets({ targets: 'marketing' }).kept, ['landing', 'marketing']);
+    assert.deepEqual(
+      resolveTargets({ targets: 'web,mobile,marketing' }).profile,
+      'platform-landing',
+    );
   });
 
   it('refuses unknown profiles and targets, and an empty list', () => {
@@ -161,7 +183,7 @@ describe('planInit and applyPlan', () => {
   it('drops the apps, owned paths, blocks and scripts of the dropped targets', () => {
     const root = fixture();
     const plan = planInit(root, ['api', 'web', 'landing']);
-    assert.deepEqual(plan.dropped, ['mobile', 'audit', 'site']);
+    assert.deepEqual(plan.dropped, ['mobile', 'marketing', 'audit', 'site']);
     assert.ok(plan.paths.includes('apps/mobile'));
     assert.ok(plan.paths.includes('apps/audit-api'));
     assert.ok(plan.paths.includes('packages/audit-contract'));
@@ -172,7 +194,11 @@ describe('planInit and applyPlan', () => {
       'docker-compose.yml',
     ]);
 
-    applyPlan(root, plan, { profile: 'web', name: 'my-product' });
+    const written = applyPlan(root, plan, { profile: 'web', name: 'my-product' });
+    for (const file of ['README.md', 'docker-compose.yml', 'package.json', 'prometeo.json']) {
+      assert.ok(written.includes(file), `${file} is listed for formatting`);
+    }
+    assert.deepEqual(written, [...written].sort());
     assert.equal(existsSync(join(root, 'apps/mobile')), false);
     assert.equal(existsSync(join(root, 'packages')), false, 'empty parents go too');
     assert.equal(existsSync(join(root, '.github')), false);
@@ -202,10 +228,72 @@ describe('planInit and applyPlan', () => {
   it('refuses a target set with an unmet requirement or a target already dropped', () => {
     const root = fixture();
     assert.throws(() => planInit(root, ['web', 'landing']), /web needs api/);
-    // A landing with no client to open: no way in.
-    assert.throws(() => planInit(root, ['api', 'landing']), /landing needs web or mobile/);
+    // An API with no client: no one could sign in.
+    assert.throws(() => planInit(root, ['api', 'landing']), /api needs web or mobile/);
+    assert.throws(() => planInit(root, ['marketing']), /marketing needs landing/);
     applyPlan(root, planInit(root, ['audit']), { profile: 'audit' });
     assert.throws(() => planInit(root, ['audit', 'landing']), /no longer has landing/);
+  });
+});
+
+describe('requirements', () => {
+  it('bring what a set needs, as far as it goes, in the registry order', () => {
+    assert.deepEqual(withRequirements(['marketing', 'web']), {
+      kept: ['api', 'web', 'landing', 'marketing'],
+      added: [
+        { target: 'api', by: 'web' },
+        { target: 'landing', by: 'marketing' },
+      ],
+    });
+    assert.deepEqual(withRequirements(['site']), { kept: ['site'], added: [] });
+  });
+
+  it('take away with a target the ones that need it, and say why', () => {
+    const platform = /** @type {const} */ (['api', 'web', 'mobile', 'landing', 'marketing']);
+    // The landing goes with its presentation, and the mobile app needs it.
+    assert.deepEqual(withoutDependents(platform, ['landing']), {
+      kept: ['api', 'web'],
+      also: [
+        { target: 'mobile', missing: 'landing' },
+        { target: 'marketing', missing: 'landing' },
+      ],
+    });
+    // Without its last client, the API has no one to sign in.
+    assert.deepEqual(withoutDependents(platform, ['web', 'mobile']), {
+      kept: ['landing', 'marketing'],
+      also: [{ target: 'api', missing: 'web or mobile' }],
+    });
+    assert.deepEqual(withoutDependents(platform, ['marketing']).also, []);
+  });
+
+  it('allow every set the menu can make, each a named profile', () => {
+    for (let mask = 1; mask < 2 ** CHOICES.length; mask += 1) {
+      const chosen = CHOICES.filter((_, index) => (mask >> index) & 1);
+      const { kept } = withRequirements(chosen.flatMap(({ targets }) => targets));
+      assert.deepEqual(unmetRequirements(new Set(kept)), [], kept.join(','));
+      // The portfolio stands alone: next to the others only in custom sets.
+      const named = !chosen.some(({ key }) => key === 'site') || chosen.length === 1;
+      if (named || kept.length === TARGET_NAMES.length) {
+        assert.notEqual(profileOf(kept), 'custom', kept.join(','));
+      }
+    }
+  });
+
+  it('list every set that meets them, and nothing else', () => {
+    const sets = validCombinations(TARGET_NAMES);
+    assert.equal(sets.length, 39);
+    for (const set of sets) assert.deepEqual(unmetRequirements(new Set(set)), [], set.join(','));
+    for (const targets of Object.values(PROFILES)) {
+      assert.ok(
+        sets.some((set) => set.join() === targets.join()),
+        `${targets.join(',')} is in the registry order and meets the requirements`,
+      );
+    }
+    assert.deepEqual(validCombinations(['api', 'web', 'landing']), [
+      ['api', 'web'],
+      ['landing'],
+      ['api', 'web', 'landing'],
+    ]);
   });
 });
 
@@ -377,20 +465,33 @@ describe('the landing of every profile that keeps it', () => {
           );
         }
       }
-      // The pictures and actions of the hero follow the clients
+      // The pictures and actions of the hero follow the clients, the
+      // presentation follows marketing, the deletion page the accounts
       // (docs/how-to.md#change-the-landing).
-      const read = (/** @type {string} */ file) =>
-        readFileSync(join(root, 'apps/landing/src/components', file), 'utf8');
-      assert.equal(read('Hero.astro').includes('<BrowserHome'), kept.has('web'), 'browser');
-      assert.equal(read('Hero.astro').includes('<HomeScreen'), kept.has('mobile'), 'phone');
-      assert.equal(read('Actions.astro').includes('APP_LINKS_PATH'), kept.has('web'), '/app/');
-      assert.equal(read('Actions.astro').includes('#get-started'), kept.has('mobile'), 'stores');
-      assert.equal(read('GetStarted.astro').includes('<StoreBadges'), kept.has('mobile'), 'badges');
-      assert.equal(
-        existsSync(join(root, 'apps/landing/src/pages/open-in-app.astro')),
-        kept.has('mobile'),
-        'open-in-app',
-      );
+      const at = (/** @type {string} */ file) => join(root, 'apps/landing/src', file);
+      const read = (/** @type {string} */ file) => readFileSync(at(file), 'utf8');
+      const clients = kept.has('web') || kept.has('mobile');
+      assert.equal(existsSync(at('components/HeroScreens.astro')), clients, 'screens');
+      assert.equal(read('components/Hero.astro').includes('<HeroScreens'), clients, 'screens');
+      if (clients) {
+        const screens = read('components/HeroScreens.astro');
+        assert.equal(screens.includes('<BrowserHome'), kept.has('web'), 'browser');
+        assert.equal(screens.includes('<HomeScreen'), kept.has('mobile'), 'phone');
+      }
+      assert.equal(read('lib/actions.ts').includes('APP_LINKS_PATH'), kept.has('web'), '/app/');
+      assert.equal(read('lib/actions.ts').includes('#get-started'), kept.has('mobile'), 'stores');
+      assert.equal(existsSync(at('components/GetStarted.astro')), clients, 'get started');
+      if (clients) {
+        assert.equal(
+          read('components/GetStarted.astro').includes('<StoreBadges'),
+          kept.has('mobile'),
+          'badges',
+        );
+      }
+      assert.equal(existsSync(at('components/Capabilities.astro')), kept.has('marketing'), 'shows');
+      assert.equal(read('components/Home.astro').includes('<CallToAction'), kept.has('marketing'));
+      assert.equal(existsSync(at('pages/delete-account.astro')), kept.has('api'), 'deletion');
+      assert.equal(existsSync(at('pages/open-in-app.astro')), kept.has('mobile'), 'open-in-app');
     });
   }
 });

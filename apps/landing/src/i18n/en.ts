@@ -1,3 +1,8 @@
+// Every text of the landing in English. REQUIERE CONFIGURACIÓN: the texts
+// marked below describe a sample product (one with accounts, sessions and its
+// own API); replace them with the project's own, here and in es.ts, in the
+// same change. The rest (header, footer, privacy, account deletion, not found)
+// fits any project.
 import { PRIVACY_EMAIL, SITE_NAME } from '../lib/site';
 import type { Messages } from './messages';
 
@@ -18,6 +23,7 @@ export const en = {
     getApp: 'Get the app',
     // prometeo:end mobile
   },
+  // REQUIERE CONFIGURACIÓN: the product's name and statement on the first screen.
   home: {
     title: 'Your product, within reach',
     description:
@@ -34,6 +40,7 @@ export const en = {
     // prometeo:end mobile
   },
   // prometeo:begin marketing
+  // REQUIERE CONFIGURACIÓN: what the product does, one entry per capability.
   capabilities: {
     heading: 'What it does',
     items: [
@@ -65,6 +72,7 @@ export const en = {
       },
     ],
   },
+  // REQUIERE CONFIGURACIÓN: the steps to start using the product.
   howItWorks: {
     heading: 'How it works',
     steps: [
@@ -102,6 +110,7 @@ export const en = {
     // prometeo:end mobile
   },
   // prometeo:begin marketing
+  // REQUIERE CONFIGURACIÓN: the closing call, in line with the page's main action.
   callToAction: {
     heading: ['Take it', 'with you.'],
     body: 'Create your account, and everything is ready wherever you are.',

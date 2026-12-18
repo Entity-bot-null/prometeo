@@ -363,7 +363,11 @@ Change what carries the template's name or a placeholder:
 - `apps/web/index.html`: the `<title>`, the meta description and `lang`.
   <!-- prometeo:end web -->
   <!-- prometeo:begin landing -->
-- `apps/landing/src/lib/site.ts`: `SITE_NAME` and `PRIVACY_EMAIL` (someone must read it).
+- `apps/landing/src/lib/site.ts`: `SITE_NAME`, `PRIVACY_EMAIL` and `CONTACT_EMAIL` (someone must
+  read them).
+- `apps/landing/src/i18n/en.ts` and `es.ts`: the sample product's texts (the first screen and,
+  with the presentation, what it does, how it works and the closing call), both languages in the
+  same change.
   <!-- prometeo:end landing -->
   <!-- prometeo:begin mobile -->
 - `apps/mobile/.maestro/flows/*.yaml` and `apps/mobile/.maestro/stack/**/*.yaml`:

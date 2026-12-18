@@ -219,6 +219,14 @@ overrides:
   # Native's development server (development tools; not in the app binary).
   'ws@8': ^8.23.0
   'ws@7': ^7.5.14
+  # GHSA-rfgr-cjwv-66j6 (moderate), fixed in 6.3.2 and 7.8.6 within the ranges
+  # their users accept. semver 6: Babel (the mobile app's and Jest's
+  # transforms), Istanbul and the ESLint import and React plugins (build and
+  # development tools). semver 7: jsonwebtoken in both APIs (only ranges of its
+  # own, never a request's input), Expo's CLI and config plugins, and most
+  # development tools.
+  'semver@6': ^6.3.2
+  'semver@7': ^7.8.6
 
 # Advisories `pnpm audit` (pnpm security, CI) skips, each reviewed: no fixed
 # version exists, and the package never reaches the app binary. `pnpm

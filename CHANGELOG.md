@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/Entity-bot-null/prometeo/compare/v0.2.0...v0.3.0) (2026-12-18)
+
+
+### Features
+
+* **prometeo:** choose a project's targets in a menu and shape any set ([#22](https://github.com/Entity-bot-null/prometeo/issues/22)) ([1451a4d](https://github.com/Entity-bot-null/prometeo/commit/1451a4d4aa053034b13abce54a0173c408847a68))
+
 ## [0.2.0](https://github.com/Entity-bot-null/prometeo/compare/v0.1.0...v0.2.0) (2026-12-14)
 
 

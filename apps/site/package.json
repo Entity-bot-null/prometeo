@@ -1,6 +1,6 @@
 {
   "name": "site",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "A standalone static website for a portfolio: Astro and Tailwind CSS, in English and Spanish, with its projects as Markdown, built to static files with no JavaScript and served by its own nginx image or any static host.",
   "type": "module",

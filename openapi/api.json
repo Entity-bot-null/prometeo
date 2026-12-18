@@ -3187,7 +3187,7 @@
   "info": {
     "title": "API",
     "description": "REST API under /api. Every response body is { data, message }; errors carry data: null, and a 400 that names its fields lists them in errors. Authenticated routes take the access token of a session as a bearer token. The web app signs in with POST /api/auth/sign-in and renews with POST /api/auth/refresh, the refresh token an httpOnly cookie that no body carries. The mobile app uses the routes under /api/mobile, which refuse browsers, with the refresh token in the bodies. It sends X-App-Platform (ios, android) and X-App-Version with every request: below the oldest version the API serves, it answers 426.",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "contact": {}
   },
   "tags": [],

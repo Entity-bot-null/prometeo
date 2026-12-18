@@ -382,7 +382,11 @@ Cambia lo que lleva el nombre de la plantilla o un valor de ejemplo:
 - `apps/web/index.html`: el `<title>`, la meta description y `lang`.
   <!-- prometeo:end web -->
   <!-- prometeo:begin landing -->
-- `apps/landing/src/lib/site.ts`: `SITE_NAME` y `PRIVACY_EMAIL` (alguien tiene que leerlo).
+- `apps/landing/src/lib/site.ts`: `SITE_NAME`, `PRIVACY_EMAIL` y `CONTACT_EMAIL` (alguien tiene
+  que leerlos).
+- `apps/landing/src/i18n/en.ts` y `es.ts`: los textos del producto de ejemplo (la primera pantalla
+  y, con la presentación, lo que hace, cómo funciona y el cierre), los dos idiomas en el mismo
+  cambio.
   <!-- prometeo:end landing -->
   <!-- prometeo:begin mobile -->
 - `apps/mobile/.maestro/flows/*.yaml` y `apps/mobile/.maestro/stack/**/*.yaml`:

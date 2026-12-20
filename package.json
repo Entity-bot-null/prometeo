@@ -61,7 +61,7 @@
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.0",
     "@prometeo/eslint-config": "workspace:*",
     "@types/node": "catalog:",
     "eslint": "catalog:",

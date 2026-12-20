@@ -64,7 +64,7 @@ services:
   # `docker compose down`. Chaos (MP_ENABLE_CHAOS) only arms Mailpit's API to
   # inject SMTP errors on demand (the outbox specs do, then disarm it).
   mailpit:
-    image: axllent/mailpit:v1.33.0@sha256:9b3a463be15354c0f0eba91697d80e3e0d8a5623ef0e627cacc836bc17fd5231
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
     restart: unless-stopped
     environment:
       MP_MAX_MESSAGES: 500
@@ -92,7 +92,7 @@ services:
   # future keys without a TTL (queues) are never dropped. `exec` makes
   # redis-server PID 1: SIGTERM reaches it and it saves before exiting.
   redis:
-    image: redis:8-alpine@sha256:71885d8cc6e42f2bc0aa2eb853bfc4be200b5108a46ac50e117ae1df0531fb80
+    image: redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
     restart: unless-stopped
     user: redis
     environment:
@@ -125,7 +125,7 @@ services:
   # service). docs/observability.md#local-backend.
   otel-lgtm:
     profiles: [observability]
-    image: grafana/otel-lgtm:0.39.0@sha256:4c8056c9c05fcb3c8fd93800e85334bfd79b4d0271b47a54a121a64af41fe1fe
+    image: grafana/otel-lgtm:0.43.0@sha256:6e5adca86c16a083ab3b0b64a2b023e0edf2ab4aafd2135482fabc2e0e443de2
     ports:
       - '127.0.0.1:${OTLP_HTTP_PORT:-4378}:4318'
       - '127.0.0.1:${GRAFANA_PORT:-3072}:3000'

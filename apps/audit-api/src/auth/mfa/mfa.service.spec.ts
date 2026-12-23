@@ -184,8 +184,7 @@ function setup({
       }) => {
         const row = state.factor;
         const hit =
-          row !== null &&
-          row.userId === where.userId &&
+          row?.userId === where.userId &&
           (!('lastUsedStep' in where) || row.lastUsedStep === where.lastUsedStep) &&
           (!('confirmedAt' in where) || row.confirmedAt === where.confirmedAt) &&
           (where.secret === undefined || Buffer.from(row.secret).equals(where.secret));

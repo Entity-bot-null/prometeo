@@ -44,7 +44,7 @@ function setup(row: Row | null = null, count = 1) {
   const mfaChallenge = {
     create: vi.fn(() => Promise.resolve({})),
     findUnique: vi.fn(({ where }: { where: { tokenHash: string } }) =>
-      Promise.resolve(row !== null && row.tokenHash === where.tokenHash ? row : null),
+      Promise.resolve(row?.tokenHash === where.tokenHash ? row : null),
     ),
     updateMany: vi.fn(() => Promise.resolve({ count })),
     deleteMany: vi.fn(() => Promise.resolve({ count })),

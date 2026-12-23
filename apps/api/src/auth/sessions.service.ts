@@ -338,7 +338,8 @@ export class SessionsService implements OnModuleInit, OnModuleDestroy {
     // prometeo:begin mobile
     // The app's renewal whose answer was lost: its successor was never used.
     const successor = current.replacedBy;
-    if (client === 'mobile' && withinWindow && successor !== null && successor.revokedAt === null) {
+    const successorRevokedAt = successor?.revokedAt;
+    if (client === 'mobile' && withinWindow && successor !== null && successorRevokedAt === null) {
       // A family ends at its end whatever the activity, a retry included:
       // expiryWithin would only clamp the successor's expiry, and the retry
       // would still get a fresh access token past it.

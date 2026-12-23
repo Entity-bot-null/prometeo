@@ -64,7 +64,7 @@ catalog:
   astro: ^7.4.14
   eslint: ^10.15.0
   eslint-plugin-jsx-a11y-x: ^0.2.1
-  helmet: ^8.3.0
+  helmet: ^9.0.0
   import-in-the-middle: ^3.7.1
   jsdom: ^31.0.1
   nodemailer: ^10.6.4

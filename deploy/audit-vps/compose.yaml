@@ -46,7 +46,7 @@ services:
     <<: *hardening
     logging: *logging
     # Tag for readers, digest for the server (Dependabot updates both).
-    image: caddy:2.11.7-alpine@sha256:e70b164da81ef698b3ad19af799ea6086ce6d9e48ed4079eb9fe26f6fbf14ee5
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     restart: unless-stopped
     # Ports 80 and 443 are privileged: the one capability Caddy keeps.
     cap_add: [NET_BIND_SERVICE]
@@ -252,7 +252,7 @@ services:
     logging: *logging
     # Tag for readers, digest for the server (Dependabot updates both): the
     # Redis of development and CI.
-    image: redis:8-alpine@sha256:71885d8cc6e42f2bc0aa2eb853bfc4be200b5108a46ac50e117ae1df0531fb80
+    image: redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
     restart: unless-stopped
     user: redis
     # REDIS_PASSWORD, the app user's; the API's REDIS_URL carries the same.

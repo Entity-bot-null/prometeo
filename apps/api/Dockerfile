@@ -12,7 +12,7 @@
 # reproducible and a moved tag changes nothing; Dependabot proposes tag and
 # digest together. From ECR Public's mirror of Docker's official images: the
 # same image as Docker Hub, without its anonymous pull limit.
-FROM public.ecr.aws/docker/library/node:24-bookworm-slim@sha256:c86ecead9e55a5210ac1727de38a4ca840bf03dcaf34dc9749addbf383b1920c AS base
+FROM public.ecr.aws/docker/library/node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS base
 # CHECKPOINT_DISABLE: no update check or usage data from the Prisma CLI
 # (prisma generate, the engine install) while the image builds.
 ENV PNPM_HOME=/pnpm \
@@ -68,7 +68,7 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm --filter api rebuil
 # fixable HIGH or CRITICAL advisory), and without the Node.js package
 # managers bundled in it (npm, corepack, yarn): only node is needed, and they
 # are attack surface with advisories of their own.
-FROM public.ecr.aws/docker/library/node:24-bookworm-slim@sha256:c86ecead9e55a5210ac1727de38a4ca840bf03dcaf34dc9749addbf383b1920c AS hardened
+FROM public.ecr.aws/docker/library/node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS hardened
 # The day of those fixes (CI passes today's date). It is part of the cache key
 # of the RUN below: a build cache would otherwise replay the upgrade of the
 # first build until the base digest changes, and ship none of the fixes
